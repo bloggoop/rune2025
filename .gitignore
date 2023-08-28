@@ -50,5 +50,7 @@ qtcreator-*
 # Emacs
 .#*
 
-# Catkin custom files
-CATKIN_IGNORE
+#Self add
+install/
+log/
+.vscode/
