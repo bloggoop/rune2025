@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:36:54
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-08-28 19:16:42
+ * @LastEditTime: 2023-08-28 23:59:53
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition/findLightbar.cpp
  * @Description: Find Lightbar.
  *
@@ -17,14 +17,14 @@ namespace rm
     {
         LightbarDetect &lightbar_params = autoaim_params.lightbar_detect;
 
-        std::vector<std::vector<cv::Point2d>> light_contours = {};
+        std::vector<std::vector<cv::Point>> light_contours = {};
         cv::findContours(binary_img, light_contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_NONE); // find lightbar contours
 
         for (const auto &light_contour : light_contours)
         {
             if (5 >= light_contour.size())
                 continue;
-            double contour_area = cv::contourArea(light_contour);
+            const double contour_area = cv::contourArea(light_contour);
 
             if (contour_area < lightbar_params.CONTOUR_AREA_MIN ||
                 contour_area > lightbar_params.CONTOUR_AREA_MAX)
@@ -92,12 +92,12 @@ namespace rm
             }
             
             if (enemy_color != judgeColor(channel_imgs, light_rect_rebuild))
-                    continue;
+                continue;
 
             lightbars.emplace_back(light_rect_rebuild);
-            std::sort(lightbars.begin(), lightbars.end(),
-                      [](const LightBar &left, const LightBar &right) {return left.center.x < right.center.x;});
         }
+        std::sort(lightbars.begin(), lightbars.end(),
+                  [](const LightBar &left, const LightBar &right) {return left.center.x < right.center.x;});
 
         return rm::Status::OK;
     }
