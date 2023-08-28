@@ -1,0 +1,37 @@
+/*
+ * @Author: Vergissmeinnicht zjz0@outlook.com
+ * @Date: 2023-08-28 18:48:09
+ * @LastEditors: Vergissmeinnicht zjz0@outlook.com
+ * @LastEditTime: 2023-08-28 20:08:24
+ * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition/judgeColor.cpp
+ * @Description: Judge lightbar color.
+ * 
+ * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved. 
+ */
+
+#include "recognition_package/recognition.hpp"
+
+namespace rm
+{
+    LightColor Recognition::judgeColor(const std::array<cv::Mat, 3>& channel_imgs, const cv::RotatedRect &lightbar) const
+    {
+        cv::Rect2f roi = lightbar.boundingRect2f();
+        makeRectSafe(roi, cv::Size(channel_imgs[0].cols, channel_imgs[0].rows));
+        // 截取灯条
+        cv::Mat mark = cv::Mat::zeros(channel_imgs[0](roi).size(), CV_8UC1);
+        cv::Point2f rRectPoint[4];
+        lightbar.points(rRectPoint);
+
+        cv::line(mark, rRectPoint[0] - roi.tl(), rRectPoint[1] - roi.tl(), cv::Scalar(255));
+        cv::line(mark, rRectPoint[1] - roi.tl(), rRectPoint[2] - roi.tl(), cv::Scalar(255));
+        cv::line(mark, rRectPoint[2] - roi.tl(), rRectPoint[3] - roi.tl(), cv::Scalar(255));
+        cv::line(mark, rRectPoint[3] - roi.tl(), rRectPoint[0] - roi.tl(), cv::Scalar(255));
+
+        cv::floodFill(mark, lightbar.center - roi.tl(), 255, nullptr); //  255像素填充旋转矩形
+
+        cv::Scalar scalar_red = cv::mean(channel_imgs[2](roi), mark);
+        cv::Scalar scalar_blue = cv::mean(channel_imgs[0](roi), mark);
+
+        return scalar_red[0] > scalar_blue[0] ? RED : BLUE;
+    }
+}
