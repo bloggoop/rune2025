@@ -14,11 +14,10 @@ find_package(ament_cmake_auto REQUIRED)
 find_package(OpenCV 4.2.0 REQUIRED)
 ament_auto_find_build_dependencies()
 
-aux_source_directory(src/recognition RECOGNITION_SRC)
+aux_source_directory(src SRC)
 
 add_executable(recognition_node 
-src/recognition_node.cpp
-${RECOGNITION_SRC})
+${SRC})
 ament_target_dependencies(recognition_node rclcpp std_msgs sensor_msgs geometry_msgs cv_bridge OpenCV)
 target_include_directories(recognition_node PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>

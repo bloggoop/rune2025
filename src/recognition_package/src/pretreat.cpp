@@ -2,18 +2,18 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:20:58
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-08-28 14:33:49
- * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition/pretreat.cpp
+ * @LastEditTime: 2023-08-29 18:58:58
+ * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/pretreat.cpp
  * @Description: Image pretreatment.
  * 
  * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved. 
  */
 
-#include "recognition_package/recognition.hpp"
+#include "recognition_package/recognition_node.hpp"
 
 namespace rm
 {
-    int Recognition::pretreat(const cv::Mat &src_img, cv::Mat &dst_img)
+    int RecognitionNode::pretreat(const cv::Mat &src_img, cv::Mat &dst_img)
     {
         try
         {

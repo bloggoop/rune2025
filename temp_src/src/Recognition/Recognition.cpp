@@ -12,12 +12,12 @@
 
 namespace rm
 {
-    Recognition::Recognition(/* args */)
+    RecognitionNode::Recognition(/* args */)
     {
 
     }
     
-    Recognition::~Recognition()
+    RecognitionNode::~Recognition()
     {
         
     }

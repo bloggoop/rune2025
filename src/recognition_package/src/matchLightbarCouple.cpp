@@ -1,9 +1,19 @@
+/*
+ * @Author: Vergissmeinnicht zjz0@outlook.com
+ * @Date: 2023-08-28 21:28:28
+ * @LastEditors: Vergissmeinnicht zjz0@outlook.com
+ * @LastEditTime: 2023-08-29 18:59:26
+ * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/matchLightbarCouple.cpp
+ * @Description: 
+ * 
+ * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved. 
+ */
 
-#include "recognition_package/recognition.hpp"
+#include "recognition_package/recognition_node.hpp"
 
 namespace rm
 {
-    int Recognition::matchLightbarCouple(const std::vector<LightBar> &lightbars, std::vector<LightBarCouple> &lightbar_couples)
+    int RecognitionNode::matchLightbarCouple(const std::vector<LightBar> &lightbars, std::vector<LightBarCouple> &lightbar_couples)
     {
         ArmorMatch &armor_match_params = autoaim_params.armor_match;
 

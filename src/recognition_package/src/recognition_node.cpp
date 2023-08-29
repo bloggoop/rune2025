@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 20:39:41
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-08-28 21:17:34
+ * @LastEditTime: 2023-08-29 23:03:37
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition_node.cpp
  * @Description:
  *
@@ -25,12 +25,31 @@ namespace rm
   {
   }
 
+  int RecognitionNode::detect(const cv::Mat &src_img, std::vector<Armor> &armors)
+  {
+    if (rm::Status::OK != pretreat(src_img, binary_img))
+    {
+      return rm::Status::ERROR;
+    }
+    std::vector<LightBar> lightbars = {};
+    if (rm::Status::OK != findLightbar(binary_img, lightbars))
+    {
+      return rm::Status::ERROR;
+    }
+    std::vector<LightBarCouple> lightbar_couples = {};
+    if (rm::Status::OK != matchLightbarCouple(lightbars, lightbar_couples))
+    {
+      return rm::Status::ERROR;
+    }
+    return rm::Status::OK;
+  }
+
   void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr &image_msg)
   {
     // Convert ROS img to cv::Mat
     cv::Mat image_src = cv_bridge::toCvShare(image_msg, "rgb8")->image;
 
-    //debug
+    // debug
     cv::imshow("image", image_src);
     cv::waitKey(1);
 
@@ -40,24 +59,19 @@ namespace rm
       return;
     }
     std::vector<rm::Armor> armors = {};
-    if (rm::Status::OK == recognition_.detect(image_src, armors))
+    if (rm::Status::OK != detect(image_src, armors))
     {
-      RCLCPP_INFO(this->get_logger(), "detect success!");
+      RCLCPP_INFO(this->get_logger(), "detect error!");
     }
   }
 
   void RecognitionNode::cameraInfoCallback(const sensor_msgs::msg::CameraInfo::ConstSharedPtr &camera_info_msg)
   {
     // // Get camera intrinsic parameters
-    // camera_info_.k1 = camera_info_msg->k[0];
-    // camera_info_.k2 = camera_info_msg->k[4];
-    // camera_info_.u0 = camera_info_msg->k[2];
-    // camera_info_.v0 = camera_info_msg->k[5];
-    // camera_info_.fx = camera_info_msg->k[0];
-    // camera_info_.fy = camera_info_msg->k[4];
-    // camera_info_.width = camera_info_msg->width;
-    // camera_info_.height = camera_info_msg->height;
-    (void)camera_info_msg;
+    camera_info.camera_matrix = cv::Mat(camera_info_msg->k);
+    camera_info.dist_coeffs = camera_info_msg->d;
+    camera_info.image_height = camera_info_msg->height;
+    camera_info.image_width = camera_info_msg->width;
   }
 }
 

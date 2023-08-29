@@ -2,18 +2,18 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:36:54
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-08-28 23:59:53
- * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition/findLightbar.cpp
+ * @LastEditTime: 2023-08-29 18:57:54
+ * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/findLightbar.cpp
  * @Description: Find Lightbar.
  *
  * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved.
  */
 
-#include "recognition_package/recognition.hpp"
+#include "recognition_package/recognition_node.hpp"
 
 namespace rm
 {
-    int Recognition::findLightbar(const cv::Mat &binary_img, std::vector<LightBar> &lightbars)
+    int RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<LightBar> &lightbars)
     {
         LightbarDetect &lightbar_params = autoaim_params.lightbar_detect;
 
@@ -77,7 +77,7 @@ namespace rm
                 light_rect.points(light_rect_points);
                 light_rect_rebuild = cv::RotatedRect(light_rect_points[0],
                                                      light_rect_points[1],
-                                                     light_rect_points[3]);
+                                                     light_rect_points[2]);
 
                 if (light_rect_rebuild.size.height < lightbar_params.LENGTH)
                     lightbar_params.CONTOUR_H_W_RATIO_MIN_LONG = lightbar_params.CONTOUR_H_W_RATIO_MIN - 0.075 * (lightbar_params.LENGTH - light_rect_rebuild.size.height);
