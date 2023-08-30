@@ -68,7 +68,7 @@ public:
 
         bool use_sensor_data_qos = this->declare_parameter("use_sensor_data_qos", false);
         auto qos = use_sensor_data_qos ? rmw_qos_profile_sensor_data : rmw_qos_profile_default;
-        camPub = image_transport::create_camera_publisher(this, "image_raw", qos);
+        camPub = image_transport::create_camera_publisher(this, "image", qos);
 
         // Load camera info
         cameraName = this->declare_parameter("cameraName", acSn);
