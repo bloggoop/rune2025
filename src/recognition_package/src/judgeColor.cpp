@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 18:48:09
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-08-29 18:59:12
+ * @LastEditTime: 2023-09-01 00:19:27
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/judgeColor.cpp
  * @Description: Judge lightbar color.
  * 
@@ -29,9 +29,9 @@ namespace rm
 
         cv::floodFill(mark, lightbar.center - roi.tl(), 255, nullptr); //  255像素填充旋转矩形
 
-        cv::Scalar scalar_red = cv::mean(channel_imgs[2](roi), mark);
+        cv::Scalar scalar_red  = cv::mean(channel_imgs[2](roi), mark);
         cv::Scalar scalar_blue = cv::mean(channel_imgs[0](roi), mark);
 
-        return scalar_red[0] > scalar_blue[0] ? RED : BLUE;
+        return scalar_red[0] > scalar_blue[0] ? LightColor::RED : LightColor::BLUE;
     }
 }

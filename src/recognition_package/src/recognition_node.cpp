@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 20:39:41
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-08-29 23:03:37
+ * @LastEditTime: 2023-09-01 02:03:16
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition_node.cpp
  * @Description:
  *
@@ -25,7 +25,7 @@ namespace rm
   {
   }
 
-  int RecognitionNode::detect(const cv::Mat &src_img, std::vector<Armor> &armors)
+  Status RecognitionNode::detect(const cv::Mat &src_img, std::vector<Armor> &armors)
   {
     if (rm::Status::OK != pretreat(src_img, binary_img))
     {
@@ -38,6 +38,10 @@ namespace rm
     }
     std::vector<LightBarCouple> lightbar_couples = {};
     if (rm::Status::OK != matchLightbarCouple(lightbars, lightbar_couples))
+    {
+      return rm::Status::ERROR;
+    }
+    if (rm::Status::OK != getArmor(lightbar_couples, armors))
     {
       return rm::Status::ERROR;
     }

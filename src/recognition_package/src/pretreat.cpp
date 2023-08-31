@@ -13,7 +13,7 @@
 
 namespace rm
 {
-    int RecognitionNode::pretreat(const cv::Mat &src_img, cv::Mat &dst_img)
+    Status RecognitionNode::pretreat(const cv::Mat &src_img, cv::Mat &dst_img)
     {
         try
         {
