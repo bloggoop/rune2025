@@ -2,18 +2,18 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 21:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-08-29 18:59:26
+ * @LastEditTime: 2023-09-01 02:18:58
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/matchLightbarCouple.cpp
- * @Description: 
- * 
- * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved. 
+ * @Description:
+ *
+ * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved.
  */
 
 #include "recognition_package/recognition_node.hpp"
 
 namespace rm
 {
-    int RecognitionNode::matchLightbarCouple(const std::vector<LightBar> &lightbars, std::vector<LightBarCouple> &lightbar_couples)
+    Status RecognitionNode::matchLightbarCouple(const std::vector<LightBar> &lightbars, std::vector<LightBarCouple> &lightbar_couples)
     {
         ArmorMatch &armor_match_params = autoaim_params.armor_match;
 
@@ -28,7 +28,7 @@ namespace rm
                 k_left_lightbar.points(left_lightbar_points);
                 k_right_lightbar.points(right_lightbar_points);
 
-                cv::Vec2d v0(left_lightbar_points[0].x - left_lightbar_points[1].x, left_lightbar_points[0].y - left_lightbar_points[1].y);
+                cv::Vec2d v0(left_lightbar_points[0].x  - left_lightbar_points[1].x,  left_lightbar_points[0].y  - left_lightbar_points[1].y);
                 cv::Vec2d v1(right_lightbar_points[0].x - right_lightbar_points[1].x, right_lightbar_points[0].y - right_lightbar_points[1].y);
                 cv::Vec2d v0_normalize = cv::normalize(v0);
                 cv::Vec2d v1_normalize = cv::normalize(v1);
@@ -36,7 +36,7 @@ namespace rm
                 if (0.3 < abs(v0_normalize.dot(v1_normalize)))
                     continue;
 
-                const double left_light_length = dist2D(left_lightbar_points[0], left_lightbar_points[1]);
+                const double left_light_length  = dist2D(left_lightbar_points[0],  left_lightbar_points[1]);
                 const double right_light_length = dist2D(right_lightbar_points[0], right_lightbar_points[1]);
                 const double angle_diff = cv::abs(k_left_lightbar.angle - k_right_lightbar.angle);
                 // real长度比
@@ -62,7 +62,7 @@ namespace rm
                 // 左右灯条相距距离
                 const double left_right_dist = dist2D(k_left_lightbar.center, k_right_lightbar.center);
                 // 相距距离与灯条长度比值
-                const double dist_leight_ratio = left_right_dist / cv::min(left_light_length, right_light_length); 
+                const double dist_leight_ratio = left_right_dist / cv::min(left_light_length, right_light_length);
 
                 if (armor_match_params.LENGTH > mean_length)
                     armor_match_params.MEAN_LENGTH_DIST_RATIO_MAX_LONG = armor_match_params.MEAN_LENGTH_DIST_RATIO_MAX + 0.05 * (armor_match_params.LENGTH - mean_length);

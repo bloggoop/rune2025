@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-29 20:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-08-29 23:01:34
+ * @LastEditTime: 2023-09-01 02:33:40
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/SolvePose.hpp
  * @Description: Solve Object Pose.
  *
@@ -21,11 +21,14 @@ namespace rm
         std::vector<double> dist_coeffs = {};
 
     public:
-        explicit SolvePose(const cv::Mat &_camera_matrix, const cv::Mat &_dist_coeffs);
-        explicit SolvePose(const std::array<double, 9> &_camera_matrix, const std::vector<double> &_dist_coeffs);
+        SolvePose() = default;
+        SolvePose(const cv::Mat &_camera_matrix, const std::vector<double> &_dist_coeffs);
+        SolvePose(const std::array<double, 9> &_camera_matrix, const std::vector<double> &_dist_coeffs);
+        void update(const cv::Mat &_camera_matrix, const std::vector<double> &_dist_coeffs);
+        void update(const std::array<double, 9> &_camera_matrix, const std::vector<double> &_dist_coeffs);
         ~SolvePose();
 
-        int solvePnP(const std::array<cv::Point3f, 4> &object_points, const std::array<cv::Point2f, 4> &image_points, cv::Mat &t_vec, cv::Mat &r_vec);
+        bool solvePnP(const std::array<cv::Point3f, 4> &object_points, const std::array<cv::Point2f, 4> &image_points, cv::Mat &t_vec, cv::Mat &r_vec);
     };
 } // namespace rm
 

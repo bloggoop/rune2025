@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 21:08:05
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-08-29 23:01:43
+ * @LastEditTime: 2023-09-01 02:27:21
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/recognition_node.hpp
  * @Description:
  *
@@ -22,11 +22,38 @@
 // OpenCV
 #include <opencv2/opencv.hpp>
 
+//
+#include <ranges>
+
+#include "NumClassifier.hpp"
+#include "SolvePose.hpp"
 #include "recognition_package/utools.hpp"
 
 namespace rm
 {
-    enum Status
+    constexpr double LIGHT_BAR_LENGTH = 55.0; /**< 灯条长度 */
+    constexpr double SMALL_ARMOR_WIDTH = 135.0;  /**< 小装甲板宽度 */
+    constexpr double BIG_ARMOR_WIDTH = 229.0;   /**< 大装甲板宽度 */
+
+    const std::array<cv::Point3f, 4> OBJECT_SMALL_ARMOR = 
+    {
+        cv::Point3f(-SMALL_ARMOR_WIDTH / 2.0, -LIGHT_BAR_LENGTH / 2.0, 0.0),
+        cv::Point3f( SMALL_ARMOR_WIDTH / 2.0, -LIGHT_BAR_LENGTH / 2.0, 0.0),
+        cv::Point3f( SMALL_ARMOR_WIDTH / 2.0,  LIGHT_BAR_LENGTH / 2.0, 0.0),
+        cv::Point3f(-SMALL_ARMOR_WIDTH / 2.0,  LIGHT_BAR_LENGTH / 2.0, 0.0)
+    }; /**< 小装甲板3D点 */
+    const std::array<cv::Point3f, 4> OBJECT_BIG_ARMOR = 
+    {
+        cv::Point3f(-BIG_ARMOR_WIDTH / 2.0, -LIGHT_BAR_LENGTH / 2.0, 0.0),
+        cv::Point3f( BIG_ARMOR_WIDTH / 2.0, -LIGHT_BAR_LENGTH / 2.0, 0.0),
+        cv::Point3f( BIG_ARMOR_WIDTH / 2.0,  LIGHT_BAR_LENGTH / 2.0, 0.0),
+        cv::Point3f(-BIG_ARMOR_WIDTH / 2.0,  LIGHT_BAR_LENGTH / 2.0, 0.0)
+    }; /**< 大装甲板3D点 */
+
+    /**
+     * @brief 状态
+     */
+    enum class Status
     {
         OK = 1,   /**< 正常*/
         ERROR = 0 /**< 错误*/
@@ -34,7 +61,7 @@ namespace rm
     /**
      * @brief 物体颜色
      */
-    enum LightColor
+    enum class LightColor
     {
         UNKNOW = 0, /**< 未知颜色*/
         RED = 1,    /**< 红色*/
@@ -43,12 +70,12 @@ namespace rm
     /**
      * @brief 装甲板尺寸
      */
-    enum ArmorSize
+    enum class ArmorSize
     {
         SMALL = 0, /**< 小装甲板*/
         BIG = 1    /**< 大装甲板*/
     };
-    enum ArmorLabel
+    enum class ArmorLabel
     {
         NEGATIVE = 0, /**< 负样本*/
         ONE = 1,      /**< 一号装甲板*/
@@ -60,6 +87,7 @@ namespace rm
         SENTRY = 7,   /**< 哨兵装甲板*/
         BASE = 8      /**< 基地装甲板*/
     };
+
     // /**
     //  * @brief 机器人类型
     //  */
@@ -101,13 +129,18 @@ namespace rm
     {
         std::array<cv::Point2d, 4> angle_points;                                /**< 装甲板四个角点*/
         cv::Point2d center_2d;                                                  /**< 装甲板2D中心点*/
-        cv::Point3d center_3d;                                                  /**< 装甲板3D中心点*/
-        cv::Point3d rotation_3d;                                                /**< 装甲板3D旋转向量*/
+        cv::Mat center_3d;                                                  /**< 装甲板3D中心点*/
+        cv::Mat rotation_3d;                                                /**< 装甲板3D旋转向量*/
         ArmorLabel armor_label = ArmorLabel::NEGATIVE;                          /**< 装甲板类型*/
         double label_confidencel = 0.0;                                         /**< 装甲板类型置信度*/
-        std::chrono::time_point<std::chrono::high_resolution_clock> time_stamp; /**< 时间戳 */
+        rclcpp::Time time_stamp; /**< 时间戳 */
     };
 
+    // struct Pose
+    // {
+    //     cv::Point3d translation; /**< 位置 */
+    //     cv::Point3d rotation;    /**< 旋转 */
+    // };
     // /**
     //  * @brief 机器人
     //  */
@@ -187,13 +220,17 @@ namespace rm
             int image_height = 1280;
         } camera_info;
 
+        NumClassifier num_classifier; /**< 数字分类器 */
+        SolvePose solve;         /**< 姿态解算器 */
+
         /**
          * @brief 识别
          * @param src_img 原图
          * @param armors 装甲板
          * @return Status 状态
          */
-        int detect(const cv::Mat &src_img, std::vector<Armor> &armors);
+        [[nodiscard("For safety")]]
+        Status detect(const cv::Mat &src_img, std::vector<Armor> &armors);
 
         /**
          * @brief 预处理
@@ -201,7 +238,8 @@ namespace rm
          * @param dst_img 目标图
          * @return Status 状态
          */
-        int pretreat(const cv::Mat &src_img, cv::Mat &dst_img);
+        [[nodiscard("For safety")]]
+        Status pretreat(const cv::Mat &src_img, cv::Mat &dst_img);
 
         /**
          * @brief 查找灯条
@@ -209,7 +247,8 @@ namespace rm
          * @param lightbars 目标灯条
          * @return Status 状态
          */
-        int findLightbar(const cv::Mat &binary_img, std::vector<LightBar> &lightbars);
+        [[nodiscard("For safety")]]
+        Status findLightbar(const cv::Mat &binary_img, std::vector<LightBar> &lightbars);
 
         /**
          * @brief 匹配灯条对
@@ -217,7 +256,8 @@ namespace rm
          * @param lightbar_couples 灯条对
          * @return Status 状态
          */
-        int matchLightbarCouple(const std::vector<LightBar> &lightbars, std::vector<LightBarCouple> &lightbar_couples);
+        [[nodiscard("For safety")]]
+        Status matchLightbarCouple(const std::vector<LightBar> &lightbars, std::vector<LightBarCouple> &lightbar_couples);
 
         /**
          * @brief 匹配装甲板
@@ -225,7 +265,8 @@ namespace rm
          * @param armors 装甲板
          * @return Status 状态
          */
-        int getArmor(const std::vector<LightBarCouple> &lightbar_couples, std::vector<Armor> &armors);
+        [[nodiscard("For safety")]]
+        Status getArmor(const std::vector<LightBarCouple> &lightbar_couples, std::vector<Armor> &armors);
 
         // // /**
         // //  * @brief 匹配机器人
@@ -240,7 +281,7 @@ namespace rm
          * @param armor 装甲板
          * @return ArmorSize 装甲板尺寸
          */
-        ArmorSize judgeArmorSize(const std::array<cv::Point2d, 4> &angle_points) const;
+        ArmorSize judgeArmorSize(const std::array<cv::Point2f, 4> &angle_points) const;
 
         // /**
         //  * @brief 判断装甲板类型
