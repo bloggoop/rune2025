@@ -1,0 +1,49 @@
+{
+    // 使用 IntelliSense 了解相关属性。 
+    // 悬停以查看现有属性的描述。
+    // 欲了解更多信息，请访问: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        // Example launch of a python file
+        {
+          "name": "Launch",
+          "type": "python",
+          "request": "launch",
+          "program": "${workspaceFolder}/install/${input:package}/bringup/launch/cleaner_gazebo.py",
+          "console": "integratedTerminal",
+        },
+        // Example gdb launch of a ros executable
+        {
+          "name": "(gdb) Launch",
+          "type": "cppdbg",
+          "request": "launch",
+          "program": "${workspaceFolder}/install/${input:package}/lib/${input:package}/${input:program}",
+          "args": [],
+          "stopAtEntry": true,
+          "cwd": "${workspaceFolder}",
+          "externalConsole": false,
+          "MIMode": "gdb",
+          "setupCommands": [
+            {
+              "description": "Enable pretty-printing for gdb",
+              "text": "-enable-pretty-printing",
+              "ignoreFailures": true
+            }
+          ]
+        }
+      ],
+      "inputs": [
+        {
+          "id": "package",
+          "type": "promptString",
+          "description": "Package name",
+          "default": "recognition_package"
+        },
+        {
+          "id": "program",
+          "type": "promptString",
+          "description": "Program name",
+          "default": "recognition_node"
+        }
+      ]
+}
