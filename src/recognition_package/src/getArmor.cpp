@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-29 20:17:40
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-01 02:40:58
+ * @LastEditTime: 2023-09-02 21:48:25
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/getArmor.cpp
  * @Description:
  *
@@ -39,21 +39,22 @@ namespace rm
             if (true != num_classifier.classify(channel_imgs[1], armor_angle_points, armor_label, armor_label_confidence))
                 continue;
 
-            cv::Mat armor_pose;
-            cv::Mat armor_position;
 
+            const ArmorSize armor_size = judgeArmorSize(lightbar_couple_angle_points);
             const std::array<cv::Point3f, 4> &object_points = 
-            ArmorSize::SMALL == judgeArmorSize(lightbar_couple_angle_points) ? OBJECT_SMALL_ARMOR : OBJECT_BIG_ARMOR;
-            
-            if (true != solve.solvePnP(object_points, lightbar_couple_angle_points, armor_position, armor_pose))
+            ArmorSize::SMALL == armor_size ? OBJECT_SMALL_ARMOR : OBJECT_BIG_ARMOR;
+
+            cv::Mat r_vec, t_vec;
+            if (true != solve.solvePnP(object_points, lightbar_couple_angle_points, r_vec, t_vec))
                 continue;
 
             Armor armor;
             armor.angle_points = armor_angle_points;
             armor.armor_label = ArmorLabel(armor_label);
             armor.label_confidencel = armor_label_confidence;
-            armor.center_3d = armor_position;
-            armor.rotation_3d = armor_pose;
+            armor.t_vec = t_vec;
+            armor.r_vec = r_vec;
+            armor.armor_size = armor_size;
             armor.time_stamp = this->now();
 
             armors.emplace_back(armor);
