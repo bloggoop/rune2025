@@ -12,19 +12,31 @@ find_package(ament_cmake_auto REQUIRED)
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
 find_package(OpenCV 4.2.0 REQUIRED)
+# find_package(autoaim_sys_interfaces REQUIRED)
 ament_auto_find_build_dependencies()
 
 aux_source_directory(src SRC)
 
 add_executable(recognition_node 
 ${SRC})
-ament_target_dependencies(recognition_node rclcpp std_msgs sensor_msgs geometry_msgs cv_bridge OpenCV)
+# ament_auto_add_library(${PROJECT_NAME} SHARED
+#   DIRECTORY src
+# )
+ament_target_dependencies(recognition_node 
+rclcpp
+std_msgs
+sensor_msgs
+geometry_msgs
+cv_bridge
+OpenCV
+autoaim_sys_interfaces
+tf2_geometry_msgs)
 target_include_directories(recognition_node PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>)
 target_compile_features(recognition_node PUBLIC c_std_99 cxx_std_20)  # Require C99 and C++17
 
-install(TARGETS 
+install(TARGETS
   recognition_node
   DESTINATION lib/${PROJECT_NAME})
 

@@ -1,3 +1,3 @@
 int8 number
-string type
+int8 size
 geometry_msgs/Pose pose
