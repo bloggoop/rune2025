@@ -1,0 +1,66 @@
+// Copyright (c) 2022 ChenJun
+// Licensed under the Apache-2.0 License.
+
+#ifndef RM_SERIAL_DRIVER__RM_SERIAL_DRIVER_HPP_
+#define RM_SERIAL_DRIVER__RM_SERIAL_DRIVER_HPP_
+
+#include <tf2_ros/transform_broadcaster.h>
+
+#include <geometry_msgs/msg/transform_stamped.hpp>
+#include <geometry_msgs/msg/pose.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
+#include <rclcpp/publisher.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <rclcpp/subscription.hpp>
+#include <serial_driver/serial_driver.hpp>
+#include <std_msgs/msg/float64.hpp>
+#include <std_srvs/srv/trigger.hpp>
+#include <visualization_msgs/msg/marker.hpp>
+
+// C++ system
+#include <future>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+
+
+namespace rm_serial_driver
+{
+class RMSerialDriver : public rclcpp::Node
+{
+public:
+  explicit RMSerialDriver(const rclcpp::NodeOptions & options);
+
+  ~RMSerialDriver() override;
+
+private:
+  void getParams();
+
+  void receiveData();
+
+  void sendData(const geometry_msgs::msg::PoseStamped::SharedPtr msg);
+
+  void reopenPort();
+
+  // Serial port
+  std::unique_ptr<IoContext> owned_ctx_;
+  std::string device_name_;
+  std::unique_ptr<drivers::serial_driver::SerialPortConfig> device_config_;
+  std::unique_ptr<drivers::serial_driver::SerialDriver> serial_driver_;
+
+  uint8_t previous_receive_color_ = 0;
+
+  double timestamp_offset_ = 0;
+  rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr target_sub_;
+  rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr target_pub_;
+
+  std::thread receive_thread_;
+  const uint8_t SENT_SOF = 0x66;
+  const uint8_t SENT_EOF = 0x88;
+  const uint8_t RECV_SOF = 0x66;
+  const uint8_t RECV_EOF = 0x88;
+};
+}  // namespace rm_serial_driver
+
+#endif  // RM_SERIAL_DRIVER__RM_SERIAL_DRIVER_HPP_
