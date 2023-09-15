@@ -22,16 +22,5 @@ def generate_launch_description():
         respawn_delay=5
         
     )
-    # restart_node = ExecuteProcess(
-    #     output='screen',
-    #     cmd=['ros2','launch' ,'rm_serial_driver','serial_driver.launch.py'],
-    # )
 
-    return LaunchDescription([serial_node
-                            # ,RegisterEventHandler(
-                            # OnProcessExit(
-                            #     target_action=rm_serial_driver_node,
-                            #     on_exit=[LogInfo(msg=(EnvironmentVariable(name='USER'),
-                            # 'Node error,Try to restart')),restart_node] )
-                            # )
-                           ])
+    return LaunchDescription([serial_node])

@@ -46,7 +46,7 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
 
   // Create Subscription
   //----------------------
-  target_sub_ = this->create_subscription<geometry_msgs::msg::PoseStamped>(
+  target_sub_ = this->create_subscription<autoaim_sys_interfaces::msg::SerialData>(
     "/serial/expect_PT_pose", rclcpp::SensorDataQoS(),
     std::bind(&RMSerialDriver::sendData, this, std::placeholders::_1));
 }
@@ -68,8 +68,8 @@ RMSerialDriver::~RMSerialDriver()
 void RMSerialDriver::receiveData()
 {
   std::vector<uint8_t> data(sizeof(ReceivePacket));
-  geometry_msgs::msg::PoseStamped target;
-  target_pub_=this->create_publisher<geometry_msgs::msg::PoseStamped>("/serial/PT_pose",rclcpp::SensorDataQoS());
+  autoaim_sys_interfaces::msg::SerialData target;
+  target_pub_=this->create_publisher<autoaim_sys_interfaces::msg::SerialData>("/serial/PT_pose",rclcpp::SensorDataQoS());
   data.resize(sizeof(ReceivePacket));
   while (rclcpp::ok()) {
     try {
@@ -77,14 +77,15 @@ void RMSerialDriver::receiveData()
         ReceivePacket packet = fromVector(data);
       if(packet._SOF == RECV_SOF && packet._EOF == RECV_EOF)
       {
-        RCLCPP_INFO(get_logger(), "x=%d y=%d z=%d roll=%d pitch=%d yaw=%d size=%d",packet.x,packet.y,packet.z,packet.roll,packet.pitch,packet.yaw,sizeof(packet));
-        tf2::Quaternion qt;
-        qt.setRPY(packet.roll,packet.pitch,packet.yaw);
-        target.pose.orientation = tf2::toMsg(qt);
+        RCLCPP_INFO(get_logger(), "x=%lf y=%lf z=%lf w=%lf time=%lf size=%d",packet.x_q,packet.y_q,packet.z_q,packet.w_q,packet.time_stamp,sizeof(packet));
         target.pose.position.x = packet.x;
         target.pose.position.y = packet.y;
         target.pose.position.z = packet.z;
-        target.header.stamp.sec = packet.time_stamp;
+        target.pose.orientation.x = packet.x_q;
+        target.pose.orientation.y = packet.y_q;
+        target.pose.orientation.z = packet.z_q;
+        target.pose.orientation.w = packet.w_q;
+        target.cost= packet.time_stamp/1000;
         target_pub_->publish(target);
       } else {
         RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 20, "Invalid header: %02X", packet._SOF);
@@ -97,7 +98,7 @@ void RMSerialDriver::receiveData()
   }
 }
 
-void RMSerialDriver::sendData(const geometry_msgs::msg::PoseStamped::SharedPtr msg)
+void RMSerialDriver::sendData(const autoaim_sys_interfaces::msg::SerialData::SharedPtr msg)
 {
   auto start = this->now();
   tf2::Quaternion q(
@@ -108,7 +109,7 @@ void RMSerialDriver::sendData(const geometry_msgs::msg::PoseStamped::SharedPtr m
   );
   tf2::Matrix3x3 rotation;
   rotation.setRotation(q);
-  tf2::Vector3 Vec = rotation.getColumn(2)*1000;
+  tf2::Vector3 Vec = rotation.getColumn(2)*1000;//相当于旋转矩阵右乘z轴方向的向量
   try {
     SendPacket packet;
     packet._SOF = SENT_SOF;
@@ -120,7 +121,7 @@ void RMSerialDriver::sendData(const geometry_msgs::msg::PoseStamped::SharedPtr m
     packet.ry = Vec[1];
     packet.rz = Vec[2];
     packet._EOF = SENT_EOF;
-    packet.time_stamp = msg->header.stamp.sec;
+    packet.time_stamp = msg->cost;
     std::vector<uint8_t> data = toVector(packet);
     serial_driver_->port()->send(data);
 

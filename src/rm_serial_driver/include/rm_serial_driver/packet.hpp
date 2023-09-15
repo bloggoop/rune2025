@@ -20,7 +20,7 @@ struct SendPacket
     int16_t rx;          // vector x
     int16_t ry;          // vector y
     int16_t rz;          // vector z
-    uint16_t time_stamp; // time_stamp
+    double time_stamp; // time_stamp
     //uint8_t type;        // Target type
     uint8_t _EOF;         // End of frame
 } __attribute__((packed));
@@ -32,10 +32,11 @@ struct ReceivePacket
   int16_t x;           // x
   uint16_t y;          // y
   int16_t z;           // z
-  short roll;
-  short yaw;
-  short pitch;
-  uint16_t time_stamp;
+  double x_q;          //四元数
+  double y_q;
+  double z_q;
+  double w_q;
+  double time_stamp;
   uint8_t _EOF;             // End of frame
 } __attribute__((packed));//之后还会添加参数
 

@@ -24,7 +24,7 @@
 #include <thread>
 #include <vector>
 
-
+#include "autoaim_sys_interfaces/msg/serial_data.hpp"
 namespace rm_serial_driver
 {
 class RMSerialDriver : public rclcpp::Node
@@ -39,7 +39,7 @@ private:
 
   void receiveData();
 
-  void sendData(const geometry_msgs::msg::PoseStamped::SharedPtr msg);
+  void sendData(const autoaim_sys_interfaces::msg::SerialData::SharedPtr msg);
 
   void reopenPort();
 
@@ -52,8 +52,8 @@ private:
   uint8_t previous_receive_color_ = 0;
 
   double timestamp_offset_ = 0;
-  rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr target_sub_;
-  rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr target_pub_;
+  rclcpp::Subscription<autoaim_sys_interfaces::msg::SerialData>::SharedPtr target_sub_;
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::SerialData>::SharedPtr target_pub_;
 
   std::thread receive_thread_;
   const uint8_t SENT_SOF = 0x66;
