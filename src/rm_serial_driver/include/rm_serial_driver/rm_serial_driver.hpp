@@ -49,8 +49,7 @@ private:
   std::unique_ptr<drivers::serial_driver::SerialPortConfig> device_config_;
   std::unique_ptr<drivers::serial_driver::SerialDriver> serial_driver_;
 
-  uint8_t previous_receive_color_ = 0;
-
+  std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
   double timestamp_offset_ = 0;
   rclcpp::Subscription<autoaim_sys_interfaces::msg::SerialData>::SharedPtr target_sub_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::SerialData>::SharedPtr target_pub_;
