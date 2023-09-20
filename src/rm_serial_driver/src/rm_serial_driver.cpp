@@ -86,10 +86,6 @@ void RMSerialDriver::receiveData()
         target.pose.position.x = packet.x;
         target.pose.position.y = packet.y;
         target.pose.position.z = packet.z;
-        target.pose.orientation.x = packet.x_q;
-        target.pose.orientation.y = packet.y_q;
-        target.pose.orientation.z = packet.z_q;
-        target.pose.orientation.w = packet.w_q;
         tf2::Quaternion q_(packet.x_q,packet.y_q,packet.z_q,packet.w_q);
         q_.normalized();
         target.pose.orientation = tf2::toMsg(q_);
