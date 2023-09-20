@@ -90,6 +90,9 @@ void RMSerialDriver::receiveData()
         target.pose.orientation.y = packet.y_q;
         target.pose.orientation.z = packet.z_q;
         target.pose.orientation.w = packet.w_q;
+        tf2::Quaternion q_(packet.x_q,packet.y_q,packet.z_q,packet.w_q);
+        q_.normalized();
+        target.pose.orientation = tf2::toMsg(q_);
         target.cost = packet.time_stamp/1000;
         target.header.stamp = this->now();
         //set tf2 broadcast

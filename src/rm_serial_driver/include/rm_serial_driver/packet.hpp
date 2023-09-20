@@ -32,11 +32,11 @@ struct ReceivePacket
   int16_t x;           // x
   uint16_t y;          // y
   int16_t z;           // z
-  double x_q;          //四元数
-  double y_q;
-  double z_q;
-  double w_q;
-  double time_stamp;
+  float w_q;          //四元数
+  float x_q;
+  float y_q;
+  float z_q;
+  float time_stamp;
   uint8_t _EOF;             // End of frame
 } __attribute__((packed));//之后还会添加参数
 
