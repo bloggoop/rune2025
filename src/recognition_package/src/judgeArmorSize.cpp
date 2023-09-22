@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 21:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-08-29 19:33:41
+ * @LastEditTime: 2023-09-23 00:17:22
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/judgeArmorSize.cpp
  * @Description: 
  * 
@@ -23,4 +23,4 @@ namespace rm
 
         return square(1.5 * 2) < w_h_ratio ? ArmorSize::SMALL : ArmorSize::BIG;
     }
-}
+}  // namespace rm

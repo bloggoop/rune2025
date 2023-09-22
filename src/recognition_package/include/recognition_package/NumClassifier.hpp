@@ -2,29 +2,28 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-09-01 00:50:40
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-01 02:45:31
+ * @LastEditTime: 2023-09-23 00:27:40
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/NumClassifier.hpp
  * @Description: Number classifier.
  * 
  * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved. 
  */
 
-#ifndef NUMCLASSIFIER_HPP_
-#define NUMCLASSIFIER_HPP_
+#ifndef SRC_RECOGNITION_PACKAGE_INCLUDE_RECOGNITION_PACKAGE_NUMCLASSIFIER_HPP_
+#define SRC_RECOGNITION_PACKAGE_INCLUDE_RECOGNITION_PACKAGE_NUMCLASSIFIER_HPP_
 
 namespace rm
 {
-    class NumClassifier
-    {
-    private:
-        /* data */
-    public:
-        NumClassifier(/* args */){};
-        [[maybe_unused]]
-        int classify([[maybe_unused]]const cv::Mat &src, [[maybe_unused]]const std::array<cv::Point2d, 4> &angle_points, [[maybe_unused]]int &label, [[maybe_unused]]double &label_confidence){return 1;}
-        ~NumClassifier(){};
-    };
-    
-} // namespace rm
+class NumClassifier
+{
+ private:
+    /* data */
+ public:
+    NumClassifier(/* args */) {}
+    [[maybe_unused]]
+    int classify([[maybe_unused]]const cv::Mat &src, [[maybe_unused]]const std::array<cv::Point2d, 4> &angle_points, [[maybe_unused]]int label, [[maybe_unused]]double label_confidence) {return 1;}
+    ~NumClassifier() {}
+};
+}  // namespace rm
 
-#endif // NUMCLASSIFIER_HPP_
+#endif  // SRC_RECOGNITION_PACKAGE_INCLUDE_RECOGNITION_PACKAGE_NUMCLASSIFIER_HPP_

@@ -2,15 +2,15 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 18:13:02
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-08-28 20:06:51
+ * @LastEditTime: 2023-09-23 00:42:45
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/utools.hpp
  * @Description: Utools.
  * 
  * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved. 
  */
 
-#ifndef UTOOLS_HPP_
-#define UTOOLS_HPP_
+#ifndef SRC_RECOGNITION_PACKAGE_INCLUDE_RECOGNITION_PACKAGE_UTOOLS_HPP_
+#define SRC_RECOGNITION_PACKAGE_INCLUDE_RECOGNITION_PACKAGE_UTOOLS_HPP_
 
 #include <opencv2/opencv.hpp>
 
@@ -111,6 +111,4 @@ inline bool makeRectSafe(T &t, const cv::Size &size)
     }
     return true;
 }
-
-
-#endif // UTOOLS_HPP_
+#endif  // SRC_RECOGNITION_PACKAGE_INCLUDE_RECOGNITION_PACKAGE_UTOOLS_HPP_

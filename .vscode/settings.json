@@ -17,7 +17,8 @@
         "*.repos": "yaml",
         "*.world": "xml",
         "*.xacro": "xml",
-        "chrono": "cpp"
+        "chrono": "cpp",
+        "charconv": "cpp"
     },
     // Autocomplete from ros python packages
     "python.autoComplete.extraPaths": [
