@@ -1,26 +1,19 @@
 {
-	"version": "2.0.0",
-	"tasks": [
-		{
-			"type": "colcon",
-			"args": [
-				"build",
-				"--symlink-install",
-				"--event-handlers",
-				"console_cohesion+",
-				"--base-paths",
-				"/home/ubuntu/Documents/gitwork/Sentry_AutoSystem",
-				"--cmake-args",
-				"-DCMAKE_BUILD_TYPE=RelWithDebInfo"
-			],
-			"problemMatcher": [
-				"$catkin-gcc"
-			],
-			"group": {
-				"kind": "build",
-				"isDefault": true
-			},
-			"label": "colcon: build"
-		}
-	]
+    // See https://go.microsoft.com/fwlink/?LinkId=733558
+    // for the documentation about the tasks.json format
+    "version": "2.0.0",
+    "tasks": [
+        // Build tasks
+        {
+            "label": "colcon make",
+            "detail": "Build workspace (default)",
+            "type": "shell",
+            "command": "colcon build --merge-install --cmake-args '-DCMAKE_BUILD_TYPE=RelWithDebInfo' -Wall -Wextra -Wpedantic",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "problemMatcher": "$gcc"
+        }
+    ]
 }
