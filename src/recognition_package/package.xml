@@ -18,7 +18,6 @@
   <depend>camera_info_manager</depend>
   <depend>tf2_geometry_msgs</depend>
   <depend>autoaim_sys_interfaces</depend>
-  <depend>OpenCV</depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>
