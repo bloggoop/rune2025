@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 20:39:41
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-23 00:21:36
+ * @LastEditTime: 2023-09-24 06:21:11
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition_node.cpp
  * @Description:
  *
@@ -39,17 +39,27 @@ Status RecognitionNode::detect(const cv::Mat &src_img, std::vector<Armor> &armor
     RCLCPP_ERROR(this->get_logger(), "pretreat error!");
     return Status::ERROR;
   }
-  std::vector<LightBar> lightbars = {};
+  std::vector<LightBar> lightbars;
   if (Status::OK != findLightbar(binary_img, lightbars))
   {
     RCLCPP_ERROR(this->get_logger(), "findLightbar error!");
     return Status::ERROR;
   }
-  std::vector<LightBarCouple> lightbar_couples = {};
+  
+  if (true == lightbars.empty())
+  {
+    RCLCPP_WARN(this->get_logger(), "The lightbars is empty");
+  }
+  std::vector<LightBarCouple> lightbar_couples;
   if (Status::OK != matchLightbarCouple(lightbars, lightbar_couples))
   {
     RCLCPP_ERROR(this->get_logger(), "matchLightbarCouple error!");
     return Status::ERROR;
+  }
+
+  if (true == lightbar_couples.empty())
+  {
+    RCLCPP_WARN(this->get_logger(), "The lightbar couples is empty");
   }
   if (Status::OK != getArmor(lightbar_couples, armors))
   {

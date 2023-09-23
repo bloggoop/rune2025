@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-29 20:17:40
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-02 21:48:25
+ * @LastEditTime: 2023-09-24 06:24:43
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/getArmor.cpp
  * @Description:
  *
@@ -37,7 +37,9 @@ Status RecognitionNode::getArmor(const std::vector<LightBarCouple> &lightbar_cou
         int armor_label = 0;
         double armor_label_confidence = 0.0;
         if (true != num_classifier.classify(channel_imgs[1], armor_angle_points, armor_label, armor_label_confidence))
+        {
             continue;
+        }
 
 
         const ArmorSize armor_size = judgeArmorSize(lightbar_couple_angle_points);
@@ -46,7 +48,9 @@ Status RecognitionNode::getArmor(const std::vector<LightBarCouple> &lightbar_cou
 
         cv::Mat r_vec, t_vec;
         if (true != solve.solvePnP(object_points, lightbar_couple_angle_points, r_vec, t_vec))
+        {
             continue;
+        }
 
         Armor armor;
         armor.angle_points = armor_angle_points;

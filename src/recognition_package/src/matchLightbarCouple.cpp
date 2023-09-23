@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 21:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-23 00:19:06
+ * @LastEditTime: 2023-09-24 06:25:36
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/matchLightbarCouple.cpp
  * @Description:
  *
@@ -29,12 +29,11 @@ Status RecognitionNode::matchLightbarCouple(const std::vector<LightBar> &lightba
             k_right_lightbar.points(right_lightbar_points);
 
             cv::Vec2d v0(left_lightbar_points[0].x  - left_lightbar_points[1].x,  left_lightbar_points[0].y  - left_lightbar_points[1].y);
-            cv::Vec2d v1(right_lightbar_points[0].x - right_lightbar_points[1].x, right_lightbar_points[0].y - right_lightbar_points[1].y);
+            cv::Vec2d v1(right_lightbar->center.x - left_lightbar->center.x, right_lightbar->center.y - left_lightbar->center.y);
             cv::Vec2d v0_normalize = cv::normalize(v0);
             cv::Vec2d v1_normalize = cv::normalize(v1);
 
-            if (0.3 < abs(v0_normalize.dot(v1_normalize)))
-                continue;
+            if (0.3 < abs(v0_normalize.dot(v1_normalize))) continue;
 
             const double left_light_length  = dist2D(left_lightbar_points[0],  left_lightbar_points[1]);
             const double right_light_length = dist2D(right_lightbar_points[0], right_lightbar_points[1]);

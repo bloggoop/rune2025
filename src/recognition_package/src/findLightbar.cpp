@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:36:54
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-23 00:15:02
+ * @LastEditTime: 2023-09-24 06:24:07
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/findLightbar.cpp
  * @Description: Find Lightbar.
  *
@@ -17,18 +17,20 @@ Status RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<Ligh
 {
     LightbarDetect &lightbar_params = autoaim_params.lightbar_detect;
 
-    std::vector<std::vector<cv::Point>> light_contours = {};
+    std::vector<std::vector<cv::Point>> light_contours;
     cv::findContours(binary_img, light_contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_NONE);  // find lightbar contours
 
     for (const auto &light_contour : light_contours)
     {
-        if (5 >= light_contour.size()) {continue;}
+        if (5 >= light_contour.size()) continue;
 
         const double contour_area = cv::contourArea(light_contour);
 
         if (contour_area < lightbar_params.CONTOUR_AREA_MIN ||
             contour_area > lightbar_params.CONTOUR_AREA_MAX)
-        {continue;}
+        {
+            continue;
+        }
 
         const cv::RotatedRect light_rect_minArea = cv::minAreaRect(light_contour);
         const cv::RotatedRect light_rect_ellipse = cv::fitEllipse(light_contour);
@@ -41,14 +43,16 @@ Status RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<Ligh
         cv::RotatedRect light_rect(light_rect_minArea.center, light_rect_minArea.size, light_rect_ellipse.angle);
 
         if (contour_area / light_rect.size.area() < lightbar_params.CONTOUR_FIT_DEGREE_MIN * (1 - 0.3 * (enemy_color == LightColor::RED)))
+        {
             continue;
+        }
 
-        if (140.0 > light_rect.angle && 40.0 < light_rect.angle) {continue;}
+        if (140.0 > light_rect.angle && 40.0 < light_rect.angle) continue;
 
         if (90.0 < light_rect.angle) {light_rect.angle -= 180.0;}
 
-        cv::RotatedRect light_rect_rebuild = {};
-        if (dist01 < dist12)
+        cv::RotatedRect light_rect_rebuild;
+        if (dist01 > dist12)
         {
             light_rect_rebuild = cv::RotatedRect(light_rect.center, light_rect.size, light_rect.angle);
 
@@ -82,12 +86,12 @@ Status RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<Ligh
             }
         }
 
-        if (enemy_color != judgeColor(channel_imgs, light_rect_rebuild))
-            continue;
+        if (enemy_color != judgeColor(channel_imgs, light_rect_rebuild)) continue;
 
         lightbars.emplace_back(light_rect_rebuild);
     }
-    std::ranges::sort(lightbars, [](const LightBar &left, const LightBar &right) {return left.center.x < right.center.x;});
+    std::ranges::sort(lightbars, [](const LightBar &left, const LightBar &right)
+                                   {return left.center.x < right.center.x;});
 
     return rm::Status::OK;
 }

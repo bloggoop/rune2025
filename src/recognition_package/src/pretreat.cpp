@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:20:58
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-23 00:22:20
+ * @LastEditTime: 2023-09-24 06:26:16
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/pretreat.cpp
  * @Description: Image pretreatment.
  * 
@@ -18,8 +18,7 @@ Status RecognitionNode::pretreat(const cv::Mat &src_img, cv::Mat &dst_img)
     {
         cv::split(src_img, channel_imgs);
         cv::cvtColor(src_img, gray_img, cv::COLOR_BGR2GRAY);
-        cv::threshold(gray_img, binary_img, threshold_min_value, 255, cv::THRESH_BINARY);
-        dst_img = binary_img;
+        cv::threshold(gray_img, dst_img, threshold_min_value, 255, cv::THRESH_BINARY);
     }
     catch (const std::exception &e)
     {
