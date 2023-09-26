@@ -53,7 +53,7 @@ private:
   std::shared_ptr<tf2_ros::MessageFilter<autoaim_sys_interfaces::msg::SerialData>> filter;
   rclcpp::Subscription<autoaim_sys_interfaces::msg::SerialData>::SharedPtr target_sub_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::SerialData>::SharedPtr target_pub_;
-
+  int tmp = 1;
   std::thread receive_thread_;
   const uint8_t SENT_SOF = 0x66;
   const uint8_t SENT_EOF = 0x88;

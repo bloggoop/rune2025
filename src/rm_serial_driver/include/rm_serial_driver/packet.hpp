@@ -12,26 +12,20 @@ namespace rm_serial_driver
 {
 struct SendPacket
 {
-    uint8_t _SOF;         // Start of frame
-    //uint8_t flg;         // Flag
-    int16_t x;           // x
-    uint16_t y;          // y
-    int16_t z;           // z
-    int16_t rx;          // vector x
-    int16_t ry;          // vector y
-    int16_t rz;          // vector z
-    double time_stamp; // time_stamp
-    //uint8_t type;        // Target type
-    uint8_t _EOF;         // End of frame
-} __attribute__((packed));
-
+  uint8_t CF_SOF; // 0
+  uint8_t TgtStatus;
+  uint16_t PH1;
+  uint16_t Yaw;
+  uint16_t Pitch;
+  uint32_t posPredictTrackingCount;
+  uint16_t PH2;
+  uint8_t PH3;
+  uint8_t CF_EOF; // 15
+};
 
 struct ReceivePacket
 {
   uint8_t _SOF;             // Start of frame
-  int16_t x;           // x
-  uint16_t y;          // y
-  int16_t z;           // z
   float time_stamp;
   float w_q;          //四元数
   float x_q;
@@ -47,12 +41,13 @@ inline ReceivePacket fromVector(const std::vector<uint8_t> & data)
   return packet;
 }
 
-inline std::vector<uint8_t> toVector(const SendPacket & data)
+template<typename T>
+inline std::vector<uint8_t> toVector(const T & data)
 {
-  std::vector<uint8_t> packet(sizeof(SendPacket));
+  std::vector<uint8_t> packet(sizeof(T));
   std::copy(
     reinterpret_cast<const uint8_t *>(&data),
-    reinterpret_cast<const uint8_t *>(&data) + sizeof(SendPacket), packet.begin());
+    reinterpret_cast<const uint8_t *>(&data) + sizeof(T), packet.begin());
   return packet;
 }
 

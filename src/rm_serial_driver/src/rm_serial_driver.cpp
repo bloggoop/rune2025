@@ -80,7 +80,7 @@ void RMSerialDriver::receiveData()
   target_pub_=this->create_publisher<autoaim_sys_interfaces::msg::SerialData>("/serial/PT_pose",rclcpp::SensorDataQoS());
   std::vector<uint8_t> data(sizeof(ReceivePacket));
   data.resize(sizeof(ReceivePacket));
-
+  
   while (rclcpp::ok()) {
     try {
         serial_driver_->port()->receive(data);
@@ -90,11 +90,9 @@ void RMSerialDriver::receiveData()
       {
         autoaim_sys_interfaces::msg::SerialData target;
         //set publish msg
-        target.pose.position.x = packet.x;
-        target.pose.position.z = packet.y;
-        target.pose.position.y = packet.z;
         tf2::Quaternion q_(packet.x_q,packet.y_q,packet.z_q,packet.w_q);
         q_.normalized();
+        
         target.pose.orientation = tf2::toMsg(q_);
         target.cost = packet.time_stamp;
         target.header.stamp =  this->now();
@@ -115,28 +113,25 @@ void RMSerialDriver::receiveData()
 
 void RMSerialDriver::sendData(const autoaim_sys_interfaces::msg::SerialData::SharedPtr msg)
 {
-  auto start = this->now();
   tf2::Quaternion q(
     msg->pose.orientation.x,
     msg->pose.orientation.y,
     msg->pose.orientation.z,
     msg->pose.orientation.w
   );
-  tf2::Matrix3x3 rotation;
-  rotation.setRotation(q);
-  tf2::Vector3 Vec = rotation.getColumn(2)*1000;//相当于旋转矩阵右乘z轴方向的向量
+  float roll = 0,yaw = 0,pitch = 0;
+  q.setRPY(roll,pitch,yaw);
   try {
     SendPacket packet;
-    packet._SOF = SENT_SOF;
-    
-    packet.x = msg->pose.position.x;
-    packet.y = msg->pose.position.y;
-    packet.z = msg->pose.position.z;
-    packet.rx = Vec[0];
-    packet.ry = Vec[1];
-    packet.rz = Vec[2];
-    packet._EOF = SENT_EOF;
-    packet.time_stamp = msg->cost;
+    packet.CF_SOF = 0;
+    packet.PH1 = 0;//暂时都设为0
+    packet.PH2 = 0;
+    packet.PH3 = 0;
+    packet.TgtStatus = tmp%4;
+    packet.posPredictTrackingCount = (tmp++)%7;//发一些数
+    packet.Pitch = pitch*10000;
+    packet.Yaw = yaw*10000;  
+    packet.CF_EOF = 15;
     std::vector<uint8_t> data = toVector(packet);
     serial_driver_->port()->send(data);
     
