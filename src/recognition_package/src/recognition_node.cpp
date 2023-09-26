@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 20:39:41
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-24 06:21:11
+ * @LastEditTime: 2023-09-26 21:42:41
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition_node.cpp
  * @Description:
  *
@@ -12,54 +12,51 @@
 
 namespace rm
 {
-RecognitionNode::RecognitionNode() : Node("recognition_node")
+RecognitionNode::RecognitionNode() : Node("recognition_node"),
+                                     num_classifier_(std::make_shared<NumClassifier>()),
+                                     solve_(std::make_shared<SolvePose>())
 {
   RCLCPP_INFO(this->get_logger(), "Recognition node start...");
 
-  // Create a subscriber to receive image messages.
-  sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(SUB_IMAGE_TOPIC,
-                                                                  rclcpp::SensorDataQoS(),
-                                                                  std::bind(&RecognitionNode::imageCallback, this, std::placeholders::_1));
-  // Create a subscriber to receive camera_info messages.
-  sub_camera_info_ = this->create_subscription<sensor_msgs::msg::CameraInfo>(SUB_CAMERA_INFO_TOPIC,
-                                                                              rclcpp::SensorDataQoS(),
-                                                                              std::bind(&RecognitionNode::cameraInfoCallback, this, std::placeholders::_1));
-  // Create a publisher to publish armors messages.
-  pub_armors_ = this->create_publisher<autoaim_sys_interfaces::msg::Armors>(PUB_ARMORS_TOPIC,
-                                                                            rclcpp::SensorDataQoS());
+  // Subscription image messages.
+  sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(
+      kSubImageTopicName_,
+      rclcpp::SensorDataQoS(),
+      std::bind(&RecognitionNode::imageCallback, this, std::placeholders::_1));
+  // Subscription camera_info_ messages.
+  sub_camera_info_ = this->create_subscription<sensor_msgs::msg::CameraInfo>(
+      kSubCameraInfoTopicName_,
+      rclcpp::SensorDataQoS(),
+      std::bind(&RecognitionNode::cameraInfoCallback, this, std::placeholders::_1));
+  // Publish armors messages.
+  pub_armors_ = this->create_publisher<autoaim_sys_interfaces::msg::Armors>(
+      kPubArmorsTopicName_,
+      rclcpp::SensorDataQoS());
 }
 RecognitionNode::~RecognitionNode()
 {
 }
 
-Status RecognitionNode::detect(const cv::Mat &src_img, std::vector<Armor> &armors)
+Status RecognitionNode::detect(const cv::Mat &src_img, std::vector<Armor> *armors)
 {
-  if (Status::OK != pretreat(src_img, binary_img))
+  // 图像预处理
+  if (Status::OK != pretreat(src_img, binary_img_))
   {
     RCLCPP_ERROR(this->get_logger(), "pretreat error!");
     return Status::ERROR;
   }
   std::vector<LightBar> lightbars;
-  if (Status::OK != findLightbar(binary_img, lightbars))
+  if (Status::OK != findLightbar(binary_img_, &lightbars))
   {
     RCLCPP_ERROR(this->get_logger(), "findLightbar error!");
     return Status::ERROR;
   }
-  
-  if (true == lightbars.empty())
-  {
-    RCLCPP_WARN(this->get_logger(), "The lightbars is empty");
-  }
+
   std::vector<LightBarCouple> lightbar_couples;
-  if (Status::OK != matchLightbarCouple(lightbars, lightbar_couples))
+  if (Status::OK != matchLightbarCouple(lightbars, &lightbar_couples))
   {
     RCLCPP_ERROR(this->get_logger(), "matchLightbarCouple error!");
     return Status::ERROR;
-  }
-
-  if (true == lightbar_couples.empty())
-  {
-    RCLCPP_WARN(this->get_logger(), "The lightbar couples is empty");
   }
   if (Status::OK != getArmor(lightbar_couples, armors))
   {
@@ -71,12 +68,8 @@ Status RecognitionNode::detect(const cv::Mat &src_img, std::vector<Armor> &armor
 
 void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr &image_msg)
 {
-  // Convert ROS2 Image message to cv::Mat
+  // 将 ROS2 sensor_msgs::msg::Image message 转换为 cv::Mat
   const cv::Mat image_src = cv_bridge::toCvShare(image_msg, "rgb8")->image;
-
-  // debug
-  cv::imshow("image", image_src);
-  cv::waitKey(1);
 
   if (true == image_src.empty())
   {
@@ -84,40 +77,45 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     return;
   }
 
-  std::vector<rm::Armor> armors = {};
-  if (Status::OK != detect(image_src, armors))
+  // debug
+  // cv::imshow("image", image_src);
+  // cv::waitKey(1);
+
+  std::vector<rm::Armor> armors;
+  // 从图像中识别装甲板
+  if (Status::OK != detect(image_src, &armors))
   {
     RCLCPP_INFO(this->get_logger(), "detect error!");
   }
-  if (armors.empty())
+  if (true == armors.empty())
   {
-    RCLCPP_ERROR(this->get_logger(), "No armor!");
+    RCLCPP_WARN(this->get_logger(), "No armor!");
     return;
   }
 
   // Publish armors
   autoaim_sys_interfaces::msg::Armors armors_msg;
-  autoaim_sys_interfaces::msg::Armor armor_msg;
+  armors_msg.header.stamp = image_msg->header.stamp;
+
   for (const auto &armor : armors)
   {
     cv::Mat rot_mat;
     cv::Rodrigues(armor.r_vec, rot_mat);
 
-    const tf2::Matrix3x3 tf2_rot_mat(rot_mat.at<double>(0, 0), rot_mat.at<double>(0, 1), rot_mat.at<double>(0, 2),
-                                      rot_mat.at<double>(1, 0), rot_mat.at<double>(1, 1), rot_mat.at<double>(1, 2),
-                                      rot_mat.at<double>(2, 0), rot_mat.at<double>(2, 1), rot_mat.at<double>(2, 2));
+    const tf2::Matrix3x3 tf2_rot_mat(
+        rot_mat.at<double>(0, 0), rot_mat.at<double>(0, 1), rot_mat.at<double>(0, 2),
+        rot_mat.at<double>(1, 0), rot_mat.at<double>(1, 1), rot_mat.at<double>(1, 2),
+        rot_mat.at<double>(2, 0), rot_mat.at<double>(2, 1), rot_mat.at<double>(2, 2));
     tf2::Quaternion tf2_quaternion;
     tf2_rot_mat.getRotation(tf2_quaternion);
 
-    {
-      armor_msg.number = static_cast<int8_t>(armor.armor_label);
-      armor_msg.size = static_cast<int8_t>(armor.armor_size);
-      armor_msg.pose.position.x = armor.t_vec.at<double>(0);
-      armor_msg.pose.position.y = armor.t_vec.at<double>(1);
-      armor_msg.pose.position.z = armor.t_vec.at<double>(2);
-      armor_msg.pose.orientation = tf2::toMsg(tf2_quaternion);
-      armors_msg.header.stamp = image_msg->header.stamp;
-    }
+    autoaim_sys_interfaces::msg::Armor armor_msg;
+    armor_msg.number = static_cast<int8_t>(armor.armor_label);
+    armor_msg.size = static_cast<int8_t>(armor.armor_size);
+    armor_msg.pose.position.x = armor.t_vec.at<double>(0);
+    armor_msg.pose.position.y = armor.t_vec.at<double>(1);
+    armor_msg.pose.position.z = armor.t_vec.at<double>(2);
+    armor_msg.pose.orientation = tf2::toMsg(tf2_quaternion);
     armors_msg.armors.emplace_back(armor_msg);
   }
   pub_armors_->publish(armors_msg);
@@ -125,11 +123,11 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
 
 void RecognitionNode::cameraInfoCallback(const sensor_msgs::msg::CameraInfo::ConstSharedPtr &camera_info_msg)
 {
-  // // Get camera intrinsic parameters
-  camera_info.camera_matrix = cv::Mat(camera_info_msg->k);
-  camera_info.dist_coeffs = camera_info_msg->d;
-  camera_info.image_height = camera_info_msg->height;
-  camera_info.image_width = camera_info_msg->width;
+  // 从相机节点获取相机参数
+  camera_info_.camera_matrix = cv::Mat(camera_info_msg->k);
+  camera_info_.dist_coeffs = camera_info_msg->d;
+  camera_info_.image_height = camera_info_msg->height;
+  camera_info_.image_width = camera_info_msg->width;
 }
 }  // namespace rm
 

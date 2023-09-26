@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 18:48:09
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-23 00:17:58
+ * @LastEditTime: 2023-09-26 21:41:53
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/judgeColor.cpp
  * @Description: Judge lightbar color.
  * 
@@ -16,9 +16,9 @@ namespace rm
 LightColor RecognitionNode::judgeColor(const std::array<cv::Mat, 3>& channel_imgs, const cv::RotatedRect &lightbar) const
 {
     cv::Rect2f roi = lightbar.boundingRect2f();
-    makeRectSafe(roi, cv::Size(channel_imgs[0].cols, channel_imgs[0].rows));
+    makeRectSafe(&roi, cv::Size(channel_imgs[0].cols, channel_imgs[0].rows));
     // 截取灯条
-    cv::Mat mark = cv::Mat::zeros(channel_imgs[0](roi).size(), CV_8UC1);
+    const cv::Mat mark = cv::Mat::zeros(channel_imgs[0](roi).size(), CV_8UC1);
     cv::Point2f rRectPoint[4];
     lightbar.points(rRectPoint);
 
@@ -29,8 +29,8 @@ LightColor RecognitionNode::judgeColor(const std::array<cv::Mat, 3>& channel_img
 
     cv::floodFill(mark, lightbar.center - roi.tl(), 255, nullptr);  // 255像素填充旋转矩形
 
-    cv::Scalar scalar_red  = cv::mean(channel_imgs[2](roi), mark);
-    cv::Scalar scalar_blue = cv::mean(channel_imgs[0](roi), mark);
+    const cv::Scalar scalar_red  = cv::mean(channel_imgs[2](roi), mark);
+    const cv::Scalar scalar_blue = cv::mean(channel_imgs[0](roi), mark);
 
     return scalar_red[0] > scalar_blue[0] ? LightColor::RED : LightColor::BLUE;
 }

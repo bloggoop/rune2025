@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 21:08:05
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-23 00:34:01
+ * @LastEditTime: 2023-09-26 20:05:12
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/recognition_node.hpp
  * @Description:
  *
@@ -18,6 +18,8 @@
 #include <ranges>
 #include <charconv>
 #include <string>
+#include <memory>
+#include <vector>
 #include <rclcpp/rclcpp.hpp>
 #include <std_msgs/msg/string.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
@@ -162,9 +164,9 @@ struct Armor
  */
 class RecognitionNode : public rclcpp::Node
 {
-    const std::string SUB_IMAGE_TOPIC = "/camera/image_raw";
-    const std::string SUB_CAMERA_INFO_TOPIC = "/camera/camera_info";
-    const std::string PUB_ARMORS_TOPIC = "/autoaim/armors";
+    const std::string kSubImageTopicName_ = "/camera/image_raw";
+    const std::string kSubCameraInfoTopicName_ = "/camera/camera_info";
+    const std::string kPubArmorsTopicName_ = "/autoaim/armors";
     /**
      * @brief 单个灯条检测参数
      */
@@ -211,26 +213,26 @@ class RecognitionNode : public rclcpp::Node
     ~RecognitionNode();
 
  private:
-    cv::Mat src_img;                          /**< 原图 */
-    std::array<cv::Mat, 3> channel_imgs;      /**< 通道图 */
-    cv::Mat gray_img;                         /**< 灰度图 */
-    cv::Mat binary_img;                       /**< 二值图 */
-    Armor armor;                              /**< 装甲板 */
-    int threshold_min_value = 100;            /**< 二值化阈值 */
-    AutoAimParams autoaim_params;             /**< 自瞄参数 */
-    LightColor enemy_color = LightColor::RED; /**< 敌方颜色 */
+    cv::Mat src_img_;                          /**< 原图 */
+    std::array<cv::Mat, 3> channel_imgs_;      /**< 通道图 */
+    cv::Mat gray_img_;                         /**< 灰度图 */
+    cv::Mat binary_img_;                       /**< 二值图 */
+    Armor armor_;                              /**< 装甲板 */
+    int threshold_min_value_ = 100;            /**< 二值化阈值 */
+    AutoAimParams autoaim_params_;             /**< 自瞄参数 */
+    LightColor enemy_color_ = LightColor::RED; /**< 敌方颜色 */
 
     // builtin_interfaces::msg::Time image_timestamp; /**< 时间戳 */
     struct CameraInfo
     {
         cv::Mat camera_matrix = cv::Mat::ones(3, 3, CV_64FC1);
-        std::vector<double> dist_coeffs = {};
+        std::vector<double> dist_coeffs;
         int image_width = 1440;
         int image_height = 1280;
-    } camera_info;
+    } camera_info_;
 
-    NumClassifier num_classifier; /**< 数字分类器 */
-    SolvePose solve;              /**< 姿态解算器 */
+    std::shared_ptr<NumClassifier> num_classifier_;  /**< 数字分类器 */
+    std::shared_ptr<SolvePose> solve_;  /**< 姿态解算器 */
 
     /**
      * @brief 识别
@@ -238,7 +240,7 @@ class RecognitionNode : public rclcpp::Node
      * @param armors 装甲板
      * @return Status 状态
      */
-    [[nodiscard("For safety")]] Status detect(const cv::Mat &src_img, std::vector<Armor> &armors);
+    [[nodiscard("For safety")]] Status detect(const cv::Mat &src_img, std::vector<Armor> *armors);
 
     /**
      * @brief 预处理
@@ -246,7 +248,7 @@ class RecognitionNode : public rclcpp::Node
      * @param dst_img 目标图
      * @return Status 状态
      */
-    [[nodiscard("For safety")]] Status pretreat(const cv::Mat &src_img, cv::Mat &dst_img);
+    [[nodiscard("For safety")]] Status pretreat(const cv::Mat &src_img, cv::Mat dst_img);
 
     /**
      * @brief 查找灯条
@@ -254,7 +256,7 @@ class RecognitionNode : public rclcpp::Node
      * @param lightbars 目标灯条
      * @return Status 状态
      */
-    [[nodiscard("For safety")]] Status findLightbar(const cv::Mat &binary_img, std::vector<LightBar> &lightbars);
+    [[nodiscard("For safety")]] Status findLightbar(const cv::Mat &binary_img, std::vector<LightBar> *lightbars);
 
     /**
      * @brief 匹配灯条对
@@ -262,7 +264,7 @@ class RecognitionNode : public rclcpp::Node
      * @param lightbar_couples 灯条对
      * @return Status 状态
      */
-    [[nodiscard("For safety")]] Status matchLightbarCouple(const std::vector<LightBar> &lightbars, std::vector<LightBarCouple> &lightbar_couples);
+    [[nodiscard("For safety")]] Status matchLightbarCouple(const std::vector<LightBar> &lightbars, std::vector<LightBarCouple> *lightbar_couples);
 
     /**
      * @brief 匹配装甲板
@@ -270,7 +272,7 @@ class RecognitionNode : public rclcpp::Node
      * @param armors 装甲板
      * @return Status 状态
      */
-    [[nodiscard("For safety")]] Status getArmor(const std::vector<LightBarCouple> &lightbar_couples, std::vector<Armor> &armors);
+    [[nodiscard("For safety")]] Status getArmor(const std::vector<LightBarCouple> &lightbar_couples, std::vector<Armor> *armors);
 
     // /**
     //  * @brief 匹配机器人

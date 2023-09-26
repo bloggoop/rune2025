@@ -53,3 +53,5 @@ CATKIN_IGNORE
 #Self add
 install/
 log/
+
+.vscode/

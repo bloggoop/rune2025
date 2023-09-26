@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:36:54
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-24 06:24:07
+ * @LastEditTime: 2023-09-26 21:32:49
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/findLightbar.cpp
  * @Description: Find Lightbar.
  *
@@ -13,9 +13,9 @@
 
 namespace rm
 {
-Status RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<LightBar> &lightbars)
+Status RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<LightBar> *lightbars)
 {
-    LightbarDetect &lightbar_params = autoaim_params.lightbar_detect;
+    LightbarDetect &lightbar_params = autoaim_params_.lightbar_detect;
 
     std::vector<std::vector<cv::Point>> light_contours;
     cv::findContours(binary_img, light_contours, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_NONE);  // find lightbar contours
@@ -42,7 +42,7 @@ Status RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<Ligh
 
         cv::RotatedRect light_rect(light_rect_minArea.center, light_rect_minArea.size, light_rect_ellipse.angle);
 
-        if (contour_area / light_rect.size.area() < lightbar_params.CONTOUR_FIT_DEGREE_MIN * (1 - 0.3 * (enemy_color == LightColor::RED)))
+        if (contour_area / light_rect.size.area() < lightbar_params.CONTOUR_FIT_DEGREE_MIN * (1 - 0.3 * (enemy_color_ == LightColor::RED)))
         {
             continue;
         }
@@ -57,9 +57,14 @@ Status RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<Ligh
             light_rect_rebuild = cv::RotatedRect(light_rect.center, light_rect.size, light_rect.angle);
 
             if (light_rect_rebuild.size.height < lightbar_params.LENGTH)
-                lightbar_params.CONTOUR_H_W_RATIO_MIN_LONG = lightbar_params.CONTOUR_H_W_RATIO_MIN - 0.075 * (lightbar_params.LENGTH - light_rect.size.height);
+            {
+                lightbar_params.CONTOUR_H_W_RATIO_MIN_LONG = lightbar_params.CONTOUR_H_W_RATIO_MIN
+                                                             - 0.075 * (lightbar_params.LENGTH - light_rect.size.height);
+            }
             else
+            {
                 lightbar_params.CONTOUR_H_W_RATIO_MIN_LONG = lightbar_params.CONTOUR_H_W_RATIO_MIN;
+            }
 
             if (light_rect_rebuild.size.height / light_rect_rebuild.size.width < lightbar_params.CONTOUR_H_W_RATIO_MIN_LONG ||
                 light_rect_rebuild.size.height / light_rect_rebuild.size.width > lightbar_params.CONTOUR_H_W_RATIO_MAX)
@@ -85,13 +90,13 @@ Status RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<Ligh
                 continue;
             }
         }
+        // 颜色筛选
+        if (enemy_color_ != judgeColor(channel_imgs_, light_rect_rebuild)) continue;
 
-        if (enemy_color != judgeColor(channel_imgs, light_rect_rebuild)) continue;
-
-        lightbars.emplace_back(light_rect_rebuild);
+        lightbars->emplace_back(light_rect_rebuild);
     }
-    std::ranges::sort(lightbars, [](const LightBar &left, const LightBar &right)
-                                   {return left.center.x < right.center.x;});
+    std::ranges::sort(*lightbars, [](const LightBar &left, const LightBar &right)
+                                    {return left.center.x < right.center.x;});
 
     return rm::Status::OK;
 }

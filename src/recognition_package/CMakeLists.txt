@@ -11,34 +11,38 @@ find_package(ament_cmake_auto REQUIRED)
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
-find_package(OpenCV 4.2.0 REQUIRED)
+# set(OpenCV_DIR /usr/local/share/opencv4)
+find_package(OpenCV 4.5.4 REQUIRED)
 # find_package(autoaim_sys_interfaces REQUIRED)
 ament_auto_find_build_dependencies()
 
-aux_source_directory(src SRC)
+ament_auto_add_executable(recognition_node 
+DIRECTORY src
+# $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+# $<INSTALL_INTERFACE:include>
+)
 
-add_executable(recognition_node 
-${SRC})
+target_link_libraries(recognition_node ${OpenCV_LIBS})
 # ament_auto_add_library(${PROJECT_NAME} SHARED
 #   DIRECTORY src
 # )
-ament_target_dependencies(recognition_node 
-rclcpp
-std_msgs
-sensor_msgs
-geometry_msgs
-cv_bridge
-OpenCV
-autoaim_sys_interfaces
-tf2_geometry_msgs)
-target_include_directories(recognition_node PUBLIC
-  $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-  $<INSTALL_INTERFACE:include>)
-target_compile_features(recognition_node PUBLIC c_std_99 cxx_std_20)  # Require C99 and C++17
+# ament_target_dependencies(recognition_node 
+# rclcpp
+# std_msgs
+# sensor_msgs
+# geometry_msgs
+# cv_bridge
+# autoaim_sys_interfaces
+# tf2_geometry_msgs)
 
-install(TARGETS
-  recognition_node
-  DESTINATION lib/${PROJECT_NAME})
+# target_include_directories(recognition_node PUBLIC
+#   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+#   $<INSTALL_INTERFACE:include>)
+target_compile_features(recognition_node PUBLIC c_std_99 cxx_std_20)  # Require C99 and C++20
+
+# install(TARGETS
+#   recognition_node
+#   DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -52,4 +56,6 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-ament_package()
+ament_auto_package(
+  INSTALL_TO_SHARE
+)

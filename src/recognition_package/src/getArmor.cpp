@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-29 20:17:40
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-24 06:24:43
+ * @LastEditTime: 2023-09-26 20:06:36
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/getArmor.cpp
  * @Description:
  *
@@ -13,8 +13,13 @@
 
 namespace rm
 {
-Status RecognitionNode::getArmor(const std::vector<LightBarCouple> &lightbar_couples, std::vector<Armor> &armors)
+Status RecognitionNode::getArmor(const std::vector<LightBarCouple> &lightbar_couples, std::vector<Armor> *armors)
 {
+    if (true == lightbar_couples.empty())
+    {
+        RCLCPP_WARN(this->get_logger(), "The lightbar_couples is empty");
+        return rm::Status::ERROR;
+    }
     // 遍历灯条对
     for (auto &lightbar_couple : lightbar_couples)
     {
@@ -36,7 +41,7 @@ Status RecognitionNode::getArmor(const std::vector<LightBarCouple> &lightbar_cou
 
         int armor_label = 0;
         double armor_label_confidence = 0.0;
-        if (true != num_classifier.classify(channel_imgs[1], armor_angle_points, armor_label, armor_label_confidence))
+        if (true != num_classifier_->classify(channel_imgs_[1], armor_angle_points, armor_label, armor_label_confidence))
         {
             continue;
         }
@@ -47,7 +52,7 @@ Status RecognitionNode::getArmor(const std::vector<LightBarCouple> &lightbar_cou
         ArmorSize::SMALL == armor_size ? OBJECT_SMALL_ARMOR : OBJECT_BIG_ARMOR;
 
         cv::Mat r_vec, t_vec;
-        if (true != solve.solvePnP(object_points, lightbar_couple_angle_points, r_vec, t_vec))
+        if (true != solve_->solvePnP(object_points, lightbar_couple_angle_points, r_vec, t_vec))
         {
             continue;
         }
@@ -61,7 +66,7 @@ Status RecognitionNode::getArmor(const std::vector<LightBarCouple> &lightbar_cou
         armor.armor_size = armor_size;
         armor.time_stamp = this->now();
 
-        armors.emplace_back(armor);
+        armors->emplace_back(armor);
     }
 
     return rm::Status::OK;

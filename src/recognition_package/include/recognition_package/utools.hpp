@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 18:13:02
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-23 00:42:45
+ * @LastEditTime: 2023-09-26 21:40:45
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/utools.hpp
  * @Description: Utools.
  * 
@@ -86,27 +86,27 @@ inline bool checkRectSafe(const T &t, const cv::Size &size)
  * @return false 调整后的矩形超出图像范围，调整为完全包含图像
  */
 template <typename T>
-inline bool makeRectSafe(T &t, const cv::Size &size)
+inline bool makeRectSafe(T *t, const cv::Size &size)
 {
-    if (t.x < 0)
-        t.x = 0;
-    if (t.width > size.width)
-        t.width = size.width;
-    if (t.x + t.width > size.width)
-        t.x = size.width - t.width;
-    if (t.y < 0)
-        t.y = 0;
-    if (t.height > size.height)
-        t.height = size.height;
-    if (t.y + t.height > size.height)
-        t.y = size.height - t.height;
-    if (t.width <= 0 || t.height <= 0)
+    if (t->x < 0)
+        t->x = 0;
+    if (t->width > size.width)
+        t->width = size.width;
+    if (t->x + t->width > size.width)
+        t->x = size.width - t->width;
+    if (t->y < 0)
+        t->y = 0;
+    if (t->height > size.height)
+        t->height = size.height;
+    if (t->y + t->height > size.height)
+        t->y = size.height - t->height;
+    if (t->width <= 0 || t->height <= 0)
     {
         // 如果矩形的宽度或高度小于等于0，将矩形调整为完全包含图像
-        t.x = 0;
-        t.y = 0;
-        t.width = size.width;
-        t.height = size.height;
+        t->x = 0;
+        t->y = 0;
+        t->width = size.width;
+        t->height = size.height;
         return false;
     }
     return true;
