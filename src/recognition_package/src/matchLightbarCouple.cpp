@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 21:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-26 21:29:34
+ * @LastEditTime: 2023-09-28 20:38:14
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/matchLightbarCouple.cpp
  * @Description:
  *
@@ -15,7 +15,11 @@ namespace rm
 {
 Status RecognitionNode::matchLightbarCouple(const std::vector<LightBar> &lightbars, std::vector<LightBarCouple> *lightbar_couples)
 {
-    if (nullptr == lightbar_couples) return rm::Status::ERROR;
+    if (nullptr == lightbar_couples)
+    {
+        RCLCPP_ERROR(this->get_logger(), "Input a null point to lightbar_couples");
+        return rm::Status::ERROR;
+    }
     if (true == lightbars.empty())
     {
         RCLCPP_WARN(this->get_logger(), "The lightbars is empty");

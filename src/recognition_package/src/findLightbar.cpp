@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:36:54
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-26 21:32:49
+ * @LastEditTime: 2023-09-28 20:37:04
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/findLightbar.cpp
  * @Description: Find Lightbar.
  *
@@ -15,6 +15,17 @@ namespace rm
 {
 Status RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<LightBar> *lightbars)
 {
+    if (nullptr == lightbars)
+    {
+        RCLCPP_ERROR(this->get_logger(), "Input a null point to lightbars");
+        return Status::ERROR;
+    }
+    if (true == binary_img.empty())
+    {
+        RCLCPP_ERROR(this->get_logger(), "Input binary_img is empty");
+        return Status::ERROR;
+    }
+
     LightbarDetect &lightbar_params = autoaim_params_.lightbar_detect;
 
     std::vector<std::vector<cv::Point>> light_contours;
@@ -47,9 +58,15 @@ Status RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<Ligh
             continue;
         }
 
-        if (140.0 > light_rect.angle && 40.0 < light_rect.angle) continue;
+        if (140.0 > light_rect.angle && 40.0 < light_rect.angle)
+        {
+            continue;
+        }
 
-        if (90.0 < light_rect.angle) {light_rect.angle -= 180.0;}
+        if (90.0 < light_rect.angle)
+        {
+                light_rect.angle -= 180.0;
+        }
 
         cv::RotatedRect light_rect_rebuild;
         if (dist01 > dist12)
@@ -93,10 +110,22 @@ Status RecognitionNode::findLightbar(const cv::Mat &binary_img, std::vector<Ligh
         // 颜色筛选
         if (enemy_color_ != judgeColor(channel_imgs_, light_rect_rebuild)) continue;
 
+        RCLCPP_INFO(this->get_logger(), "Find lightbar");
         lightbars->emplace_back(light_rect_rebuild);
     }
     std::ranges::sort(*lightbars, [](const LightBar &left, const LightBar &right)
                                     {return left.center.x < right.center.x;});
+
+    // 150 167 60
+    for (auto &lighbar : *lightbars)
+    {
+        cv::Point2f lightbar_points[4];
+        lighbar.points(lightbar_points);
+        for (int i = 0; i < 4; ++i)
+        {
+            cv::line(debug_img_, lightbar_points[i], lightbar_points[(i+1)%4], cv::Scalar(150, 167, 60), 2);
+        }
+    }
 
     return rm::Status::OK;
 }

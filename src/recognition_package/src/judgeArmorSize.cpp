@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 21:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-26 21:33:58
+ * @LastEditTime: 2023-09-28 20:37:21
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/judgeArmorSize.cpp
  * @Description: 
  * 
@@ -21,6 +21,6 @@ namespace rm
         const double height2 = square((angle_points[0].x - angle_points[3].x)) + square((angle_points[0].y - angle_points[3].y));
         const double w_h_ratio = cv::max(width1, width2) / cv::min(height1, height2);
 
-        return square(1.5 * 2) < w_h_ratio ? ArmorSize::SMALL : ArmorSize::BIG;
+        return square(1.5 * 2) < w_h_ratio ? ArmorSize::BIG : ArmorSize::SMALL;
     }
 }  // namespace rm

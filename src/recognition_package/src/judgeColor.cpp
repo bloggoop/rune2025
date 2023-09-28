@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 18:48:09
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-26 21:41:53
+ * @LastEditTime: 2023-09-28 20:37:37
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/judgeColor.cpp
  * @Description: Judge lightbar color.
  * 
@@ -13,7 +13,7 @@
 
 namespace rm
 {
-LightColor RecognitionNode::judgeColor(const std::array<cv::Mat, 3>& channel_imgs, const cv::RotatedRect &lightbar) const
+LightColor RecognitionNode::judgeColor(const std::array<cv::Mat, 3> &channel_imgs, const cv::RotatedRect &lightbar) const
 {
     cv::Rect2f roi = lightbar.boundingRect2f();
     makeRectSafe(&roi, cv::Size(channel_imgs[0].cols, channel_imgs[0].rows));

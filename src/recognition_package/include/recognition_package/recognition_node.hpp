@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 21:08:05
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-26 20:05:12
+ * @LastEditTime: 2023-09-28 20:39:57
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/recognition_node.hpp
  * @Description:
  *
@@ -132,7 +132,8 @@ struct LightBarCouple
  */
 struct Armor
 {
-    std::array<cv::Point2d, 4> angle_points;       /**< 装甲板四个角点*/
+    std::array<cv::Point2d, 4> armor_angle_points;       /**< 装甲板四个角点*/
+    std::array<cv::Point2f, 4> lightbar_angle_points;
     cv::Point2d center_2d;                         /**< 装甲板2D中心点*/
     cv::Mat t_vec;                             /**< 装甲板3D中心点*/
     cv::Mat r_vec;                           /**< 装甲板3D旋转向量*/
@@ -222,6 +223,8 @@ class RecognitionNode : public rclcpp::Node
     AutoAimParams autoaim_params_;             /**< 自瞄参数 */
     LightColor enemy_color_ = LightColor::RED; /**< 敌方颜色 */
 
+    cv::Mat debug_img_;                        // 调试照片
+
     // builtin_interfaces::msg::Time image_timestamp; /**< 时间戳 */
     struct CameraInfo
     {
@@ -248,7 +251,7 @@ class RecognitionNode : public rclcpp::Node
      * @param dst_img 目标图
      * @return Status 状态
      */
-    [[nodiscard("For safety")]] Status pretreat(const cv::Mat &src_img, cv::Mat dst_img);
+    [[nodiscard("For safety")]] Status pretreat(const cv::Mat &src_img, cv::Mat *dst_img);
 
     /**
      * @brief 查找灯条
@@ -325,6 +328,8 @@ class RecognitionNode : public rclcpp::Node
     rclcpp::Publisher<autoaim_sys_interfaces::msg::Armors>::SharedPtr pub_armors_;
     rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr sub_image_;
     rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr sub_camera_info_;
+
+    rclcpp::Publisher<sensor_msgs::msg::Image>::SharedPtr debug_image_pub_;
 };
 }  // namespace rm
 #endif  // SRC_RECOGNITION_PACKAGE_INCLUDE_RECOGNITION_PACKAGE_RECOGNITION_NODE_HPP_
