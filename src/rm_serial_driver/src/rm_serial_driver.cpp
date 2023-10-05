@@ -1,25 +1,25 @@
 // Copyright (c) 2022 ChenJun
 // Licensed under the Apache-2.0 License.
 
+#include "rm_serial_driver/rm_serial_driver.hpp"
+// ROS2 .h
 #include <tf2/LinearMath/Quaternion.h>
-
-#include <rclcpp/logging.hpp>
-#include <rclcpp/qos.hpp>
-#include <rclcpp/utilities.hpp>
-#include <serial_driver/serial_driver.hpp>
-#include <tf2_geometry_msgs/tf2_geometry_msgs.h>
-
 // C++ system
-#include<iostream>
 #include <cstdint>
 #include <functional>
+#include <iostream>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
-#include <string>
+// ROS2
+#include <rclcpp/logging.hpp>
+#include <rclcpp/qos.hpp>
+#include <rclcpp/utilities.hpp>
+#include <serial_driver/serial_driver.hpp>
+#include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
+
 #include "rm_serial_driver/packet.hpp"
-#include "rm_serial_driver/rm_serial_driver.hpp"
 
 #define PI 3.1415926
 
@@ -34,13 +34,6 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
 
   getParams();
   tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
-  auto timer_interface = std::make_shared<tf2_ros::CreateTimerROS>(
-    this->get_node_base_interface(), this->get_node_timers_interface());
-  tf_buffer_->setCreateTimerInterface(timer_interface);
-  std::chrono::duration<int> time_buffer(10);
-  filter = std::make_shared<tf2_ros::MessageFilter<autoaim_sys_interfaces::msg::SerialData>>(
-    *tf_buffer_, frame_name_, 100, this->get_node_logging_interface(),
-    this->get_node_clock_interface(),time_buffer);
   tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
   try {
     serial_driver_->init_port(device_name_, *device_config_);
@@ -51,16 +44,33 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
   } catch (const std::exception & ex) {
     RCLCPP_ERROR(
       get_logger(), "Error creating serial port: %s - %s", device_name_.c_str(), ex.what());
-      throw ex;
+    throw ex;
   }
-  
+
   // Create Subscription
   //----------------------
   target_sub_ = this->create_subscription<autoaim_sys_interfaces::msg::SerialData>(
-    "/serial/expect_PT_pose", rclcpp::SensorDataQoS(),
+    "/serial/expect_PT_pose_test", rclcpp::SensorDataQoS(),
     std::bind(&RMSerialDriver::sendData, this, std::placeholders::_1));
-}
 
+  debug_dt_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
+
+  this->declare_parameter("timestamp_offset", 0.0);
+  tf2_static_broadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
+  geometry_msgs::msg::TransformStamped t;
+  t.header.stamp = rclcpp::Time(0);
+  t.header.frame_id = "camera_frame";
+  t.child_frame_id = "gimbal_frame";
+  t.transform.translation.x = 0;
+  t.transform.translation.y = 0;
+  t.transform.translation.z = 0;
+  t.transform.rotation.x = 0;
+  t.transform.rotation.y = 0;
+  t.transform.rotation.z = 0;
+  t.transform.rotation.w = 1;
+  tf2_static_broadcaster_->sendTransform(t);
+}
 RMSerialDriver::~RMSerialDriver()
 {
   if (receive_thread_.joinable()) {
@@ -77,35 +87,52 @@ RMSerialDriver::~RMSerialDriver()
 }
 void RMSerialDriver::receiveData()
 {
-  target_pub_=this->create_publisher<autoaim_sys_interfaces::msg::SerialData>("/serial/PT_pose",rclcpp::SensorDataQoS());
+  target_pub_ = this->create_publisher<autoaim_sys_interfaces::msg::SerialData>(
+    "/serial/PT_pose", rclcpp::SensorDataQoS());
   std::vector<uint8_t> data(sizeof(ReceivePacket));
   data.resize(sizeof(ReceivePacket));
-  
+
   while (rclcpp::ok()) {
     try {
-        serial_driver_->port()->receive(data);
-        auto start = this->now();
-        ReceivePacket packet = fromVector(data);
-      if(packet._SOF == RECV_SOF && packet._EOF == RECV_EOF)
-      {
+      serial_driver_->port()->receive(data);
+      auto start = this->now();
+      ReceivePacket packet = fromVector(data);
+      if (packet._SOF == RECV_SOF && packet._EOF == RECV_EOF) {
         autoaim_sys_interfaces::msg::SerialData target;
-        //set publish msg
-        tf2::Quaternion q_(packet.x_q,packet.y_q,packet.z_q,packet.w_q);
-        q_.normalized();
-        
+        // set publish msg
+        tf2::Quaternion q_(packet.x_q, packet.y_q, packet.z_q, packet.w_q);
+        q_.normalize();
+
         target.pose.orientation = tf2::toMsg(q_);
         target.cost = packet.time_stamp;
-        target.header.stamp =  this->now();
+        target.header.stamp = this->now();
         target.header.frame_id = frame_name_;
-        filter ->add(std::make_shared<autoaim_sys_interfaces::msg::SerialData>(target));
+        // const rclcpp::Time now_stamp = this->now();
+        // const double dt = (now_stamp - last_rec_stamp).seconds();
+        // last_rec_stamp = now_stamp;
+        // RCLCPP_INFO(this->get_logger(), "The dt is %lf", dt);
+        // std_msgs::msg::Float64 _dt;
+        // _dt.data = dt;
+        // debug_dt_->publish(_dt);
         target_pub_->publish(target);
+        geometry_msgs::msg::TransformStamped t;
+        t.header.stamp = start - rclcpp::Duration::from_seconds(packet.time_stamp);
+        t.header.frame_id = "gimbal_frame";
+        t.child_frame_id = "odom_frame";
+        // RCLCPP_INFO(this->get_logger(), "Quaternion: %lf, %lf, %lf, %lf", packet.x_q,
+        // packet.y_q , packet.z_q, packet.w_q);
+        tf2::Quaternion q(packet.x_q, packet.y_q, packet.z_q, packet.w_q);
+        // tf2::Quaternion q(0, 0, 0, 1);
+        q.normalize();
+        t.transform.rotation = tf2::toMsg(q);
+
+        tf_broadcaster_->sendTransform(t);
       } else {
         RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 20, "Invalid header: %02X", packet._SOF);
       }
-       
     } catch (const std::exception & ex) {
       RCLCPP_ERROR_THROTTLE(
-      get_logger(), *get_clock(), 20, "Error while receiving data: %s", ex.what());
+        get_logger(), *get_clock(), 20, "Error while receiving data: %s", ex.what());
       reopenPort();
     }
   }
@@ -114,27 +141,23 @@ void RMSerialDriver::receiveData()
 void RMSerialDriver::sendData(const autoaim_sys_interfaces::msg::SerialData::SharedPtr msg)
 {
   tf2::Quaternion q(
-    msg->pose.orientation.x,
-    msg->pose.orientation.y,
-    msg->pose.orientation.z,
-    msg->pose.orientation.w
-  );
-  float roll = 0,yaw = 0,pitch = 0;
-  q.setRPY(roll,pitch,yaw);
+    msg->pose.orientation.x, msg->pose.orientation.y, msg->pose.orientation.z,
+    msg->pose.orientation.w);
+  float roll = 0, yaw = 0, pitch = 0;
+  q.setRPY(roll, pitch, yaw);
   try {
     SendPacket packet;
     packet.CF_SOF = 0;
-    packet.PH1 = 0;//暂时都设为0
+    packet.PH1 = 0;  // 暂时都设为0
     packet.PH2 = 0;
     packet.PH3 = 0;
-    packet.TgtStatus = tmp%4;
-    packet.posPredictTrackingCount = (tmp++)%7;//发一些数
-    packet.Pitch = pitch*10000;
-    packet.Yaw = yaw*10000;  
+    packet.TgtStatus = tmp % 4;
+    packet.posPredictTrackingCount = (tmp++) % 7;  // 发一些数
+    packet.Pitch = pitch * 1000;
+    packet.Yaw = yaw * 1000;
     packet.CF_EOF = 15;
     std::vector<uint8_t> data = toVector(packet);
     serial_driver_->port()->send(data);
-    
   } catch (const std::exception & ex) {
     RCLCPP_ERROR(get_logger(), "Error while sending data: %s", ex.what());
     reopenPort();
@@ -239,7 +262,6 @@ void RMSerialDriver::reopenPort()
     }
   }
 }
-
 
 }  // namespace rm_serial_driver
 

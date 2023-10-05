@@ -1,3 +1,13 @@
+/*
+ * @Author: Vergissmeinnicht zjz0@outlook.com
+ * @Date: 2023-10-05 20:49:48
+ * @LastEditors: Vergissmeinnicht zjz0@outlook.com
+ * @LastEditTime: 2023-10-05 20:58:24
+ * @FilePath: /Sentry_AutoSystem/src/rm_serial_driver/include/rm_serial_driver/packet.hpp
+ * @Description: 
+ * 
+ * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved. 
+ */
 // Copyright (c) 2022 ChenJun
 // Licensed under the Apache-2.0 License.
 
@@ -12,7 +22,7 @@ namespace rm_serial_driver
 {
 struct SendPacket
 {
-  uint8_t CF_SOF; // 0
+  uint8_t CF_SOF;  // 0
   uint8_t TgtStatus;
   uint16_t PH1;
   uint16_t Yaw;
@@ -20,19 +30,19 @@ struct SendPacket
   uint32_t posPredictTrackingCount;
   uint16_t PH2;
   uint8_t PH3;
-  uint8_t CF_EOF; // 15
+  uint8_t CF_EOF;  // 15
 };
 
 struct ReceivePacket
 {
-  uint8_t _SOF;             // Start of frame
+  uint8_t _SOF;  // Start of frame
   float time_stamp;
-  float w_q;          //四元数
+  float w_q;  // 四元数
   float x_q;
   float y_q;
   float z_q;
   uint8_t _EOF;             // End of frame
-} __attribute__((packed));//之后还会添加参数
+} __attribute__((packed));  // 之后还会添加参数
 
 inline ReceivePacket fromVector(const std::vector<uint8_t> & data)
 {
@@ -41,13 +51,13 @@ inline ReceivePacket fromVector(const std::vector<uint8_t> & data)
   return packet;
 }
 
-template<typename T>
+template <typename T>
 inline std::vector<uint8_t> toVector(const T & data)
 {
   std::vector<uint8_t> packet(sizeof(T));
   std::copy(
-    reinterpret_cast<const uint8_t *>(&data),
-    reinterpret_cast<const uint8_t *>(&data) + sizeof(T), packet.begin());
+    reinterpret_cast<const uint8_t *>(&data), reinterpret_cast<const uint8_t *>(&data) + sizeof(T),
+    packet.begin());
   return packet;
 }
 
