@@ -2,15 +2,15 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 18:13:02
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-09-26 21:40:45
+ * @LastEditTime: 2023-10-06 19:51:10
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/utools.hpp
  * @Description: Utools.
  * 
  * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved. 
  */
 
-#ifndef SRC_RECOGNITION_PACKAGE_INCLUDE_RECOGNITION_PACKAGE_UTOOLS_HPP_
-#define SRC_RECOGNITION_PACKAGE_INCLUDE_RECOGNITION_PACKAGE_UTOOLS_HPP_
+#ifndef RECOGNITION_PACKAGE__UTOOLS_HPP_
+#define RECOGNITION_PACKAGE__UTOOLS_HPP_
 
 #include <opencv2/opencv.hpp>
 
@@ -22,9 +22,9 @@
  * @return double 参数的平方值
  */
 template <typename T>
-inline double square(const T &t)
+inline double square(const T & t)
 {
-    return t * t;
+  return t * t;
 }
 
 /**
@@ -36,9 +36,9 @@ inline double square(const T &t)
  * @return double 两个点之间的欧几里德距离
  */
 template <typename T>
-inline double dist2D(const T &t1, const T &t2)
+inline double dist2D(const T & t1, const T & t2)
 {
-    return std::sqrt(square(t1.x - t2.x) + square(t1.y - t2.y));
+  return std::sqrt(square(t1.x - t2.x) + square(t1.y - t2.y));
 }
 
 /**
@@ -50,9 +50,9 @@ inline double dist2D(const T &t1, const T &t2)
  * @return double 两个点之间的欧几里德距离
  */
 template <typename T>
-inline double dist3D(const T &t1, const T &t2)
+inline double dist3D(const T & t1, const T & t2)
 {
-    return std::sqrt(square(t1.x - t2.x) + square(t1.y - t2.y) + square(t1.z - t2.z));
+  return std::sqrt(square(t1.x - t2.x) + square(t1.y - t2.y) + square(t1.z - t2.z));
 }
 
 /**
@@ -64,16 +64,15 @@ inline double dist3D(const T &t1, const T &t2)
  * @return 矩形是否图像范围内
  */
 template <typename T>
-inline bool checkRectSafe(const T &t, const cv::Size &size)
+inline bool checkRectSafe(const T & t, const cv::Size & size)
 {
-    if (t.x < 0 || t.y < 0 ||
-        t.width < 0 || t.width > size.width ||
-        t.height < 0 || t.height > size.height ||
-        t.x + t.width > size.width || t.y + t.height > size.height ||
-        t.height > size.height)
-        return false;
+  if (
+    t.x < 0 || t.y < 0 || t.width < 0 || t.width > size.width || t.height < 0 ||
+    t.height > size.height || t.x + t.width > size.width || t.y + t.height > size.height ||
+    t.height > size.height)
+    return false;
 
-    return true;
+  return true;
 }
 
 /**
@@ -86,29 +85,23 @@ inline bool checkRectSafe(const T &t, const cv::Size &size)
  * @return false 调整后的矩形超出图像范围，调整为完全包含图像
  */
 template <typename T>
-inline bool makeRectSafe(T *t, const cv::Size &size)
+inline bool makeRectSafe(T * t, const cv::Size & size)
 {
-    if (t->x < 0)
-        t->x = 0;
-    if (t->width > size.width)
-        t->width = size.width;
-    if (t->x + t->width > size.width)
-        t->x = size.width - t->width;
-    if (t->y < 0)
-        t->y = 0;
-    if (t->height > size.height)
-        t->height = size.height;
-    if (t->y + t->height > size.height)
-        t->y = size.height - t->height;
-    if (t->width <= 0 || t->height <= 0)
-    {
-        // 如果矩形的宽度或高度小于等于0，将矩形调整为完全包含图像
-        t->x = 0;
-        t->y = 0;
-        t->width = size.width;
-        t->height = size.height;
-        return false;
-    }
-    return true;
+  if (t->x < 0) t->x = 0;
+  if (t->width > size.width) t->width = size.width;
+  if (t->x + t->width > size.width) t->x = size.width - t->width;
+  if (t->y < 0) t->y = 0;
+  if (t->height > size.height) t->height = size.height;
+  if (t->y + t->height > size.height) t->y = size.height - t->height;
+  if (t->width <= 0 || t->height <= 0)
+  {
+    // 如果矩形的宽度或高度小于等于0，将矩形调整为完全包含图像
+    t->x = 0;
+    t->y = 0;
+    t->width = size.width;
+    t->height = size.height;
+    return false;
+  }
+  return true;
 }
-#endif  // SRC_RECOGNITION_PACKAGE_INCLUDE_RECOGNITION_PACKAGE_UTOOLS_HPP_
+#endif  // RECOGNITION_PACKAGE__UTOOLS_HPP_
