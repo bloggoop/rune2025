@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 21:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-06 19:51:56
+ * @LastEditTime: 2023-10-11 19:06:02
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/matchLightbarCouple.cpp
  * @Description:
  *
@@ -62,12 +62,7 @@ Status RecognitionNode::matchLightbarCouple(
       const double right_light_length = dist2D(right_lightbar_points[0], right_lightbar_points[1]);
       const double length_ratio = cv::min(left_light_length, right_light_length) /
                                   cv::max(left_light_length, right_light_length);
-      if ((angle_diff > armor_match_params.ANGLE_DIFF_MAX_LONG *
-                          (1 + 0.6 * (enemy_color_ == LightColor::RED)) ||
-           length_ratio < armor_match_params.LENGTH_RATIO))
-      {
-        continue;
-      }
+
       // 左右灯条长度的平均值
       const double mean_length = (left_light_length + right_light_length) / 2.0;
       // 修正灯条角度差最大值
@@ -79,6 +74,13 @@ Status RecognitionNode::matchLightbarCouple(
       else
       {
         armor_match_params.ANGLE_DIFF_MAX_LONG = armor_match_params.ANGLE_DIFF_MAX;
+      }
+
+      if ((angle_diff > armor_match_params.ANGLE_DIFF_MAX_LONG *
+                          (1 + 0.6 * (enemy_color_ == LightColor::RED)) ||
+           length_ratio < armor_match_params.LENGTH_RATIO))
+      {
+        continue;
       }
 
       // 左右灯条相距距离
