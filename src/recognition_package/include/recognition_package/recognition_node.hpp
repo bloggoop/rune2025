@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 21:08:05
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-06 15:25:57
+ * @LastEditTime: 2023-10-26 21:27:22
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/recognition_node.hpp
  * @Description:
  *
@@ -11,6 +11,9 @@
 
 #ifndef RECOGNITION_PACKAGE__RECOGNITION_NODE_HPP_
 #define RECOGNITION_PACKAGE__RECOGNITION_NODE_HPP_
+
+#define LIKELY(x) __builtin_expect(!!(x), 1)
+#define UNLIKELY(x) __builtin_expect(!!(x), 0)
 
 // CV_Bridge
 #include <cv_bridge/cv_bridge.h>

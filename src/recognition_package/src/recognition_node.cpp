@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 20:39:41
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-06 19:52:09
+ * @LastEditTime: 2023-10-29 18:56:12
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition_node.cpp
  * @Description:
  *
@@ -36,25 +36,25 @@ RecognitionNode::~RecognitionNode() {}
 Status RecognitionNode::detect(const cv::Mat & src_img, std::vector<Armor> * armors)
 {
   // 图像预处理
-  if (Status::OK != pretreat(src_img, &binary_img_))
+  if (UNLIKELY(Status::OK != pretreat(src_img, &binary_img_)))
   {
     RCLCPP_ERROR(this->get_logger(), "pretreat error!");
     return Status::ERROR;
   }
   std::vector<LightBar> lightbars;
-  if (Status::OK != findLightbar(binary_img_, &lightbars))
+  if (UNLIKELY(Status::OK != findLightbar(binary_img_, &lightbars)))
   {
     RCLCPP_ERROR(this->get_logger(), "findLightbar error!");
     return Status::ERROR;
   }
 
   std::vector<LightBarCouple> lightbar_couples;
-  if (Status::OK != matchLightbarCouple(lightbars, &lightbar_couples))
+  if (UNLIKELY(Status::OK != matchLightbarCouple(lightbars, &lightbar_couples)))
   {
     RCLCPP_ERROR(this->get_logger(), "matchLightbarCouple error!");
     return Status::ERROR;
   }
-  if (Status::OK != getArmor(lightbar_couples, armors))
+  if (UNLIKELY(Status::OK != getArmor(lightbar_couples, armors)))
   {
     RCLCPP_ERROR(this->get_logger(), "getArmor error!");
     return Status::ERROR;
@@ -68,7 +68,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   const cv::Mat image_src = cv_bridge::toCvShare(image_msg, "rgb8")->image;
 
   debug_img_ = image_src.clone();
-  if (true == image_src.empty())
+  if (UNLIKELY(true == image_src.empty()))
   {
     RCLCPP_ERROR(this->get_logger(), "image is empty!");
     return;
@@ -76,13 +76,13 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
 
   std::vector<rm::Armor> armors;
   // 从图像中识别装甲板
-  if (Status::OK != detect(image_src, &armors))
+  if (UNLIKELY(Status::OK != detect(image_src, &armors)))
   {
     RCLCPP_INFO(this->get_logger(), "detect error!");
     return;
   }
 
-  if (true == armors.empty())
+  if (UNLIKELY(true == armors.empty()))
   {
     RCLCPP_WARN(this->get_logger(), "No armor!");
     return;

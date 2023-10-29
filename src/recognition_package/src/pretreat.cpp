@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:20:58
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-06 19:52:03
+ * @LastEditTime: 2023-10-26 21:30:51
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/pretreat.cpp
  * @Description: Image pretreatment.
  * 
@@ -15,12 +15,12 @@ namespace rm
 Status RecognitionNode::pretreat(const cv::Mat & src_img, cv::Mat * dst_img)
 {
   // 检查输入
-  if (nullptr == dst_img)
+  if (UNLIKELY(nullptr == dst_img))
   {
     RCLCPP_ERROR(this->get_logger(), "Input a null point to dst_img");
     return rm::Status::ERROR;
   }
-  if (true == src_img.empty())
+  if (UNLIKELY(true == src_img.empty()))
   {
     RCLCPP_WARN(this->get_logger(), "The src_img is empty");
     return rm::Status::ERROR;

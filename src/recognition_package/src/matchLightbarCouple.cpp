@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 21:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-11 19:06:02
+ * @LastEditTime: 2023-10-26 22:30:50
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/matchLightbarCouple.cpp
  * @Description:
  *
@@ -16,12 +16,12 @@ namespace rm
 Status RecognitionNode::matchLightbarCouple(
   const std::vector<LightBar> & lightbars, std::vector<LightBarCouple> * lightbar_couples)
 {
-  if (nullptr == lightbar_couples)
+  if (UNLIKELY(nullptr == lightbar_couples))
   {
     RCLCPP_ERROR(this->get_logger(), "Input a null point to lightbar_couples");
     return rm::Status::ERROR;
   }
-  if (true == lightbars.empty())
+  if (UNLIKELY(true == lightbars.empty()))
   {
     RCLCPP_WARN(this->get_logger(), "The lightbars is empty");
     return rm::Status::ERROR;
@@ -52,7 +52,10 @@ Status RecognitionNode::matchLightbarCouple(
         const cv::Vec2d v1_normalize = cv::normalize(v1);
 
         // 垂直度筛选
-        if (0.3 < abs(v0_normalize.dot(v1_normalize))) continue;
+        if (0.3 < abs(v0_normalize.dot(v1_normalize)))
+        {
+          continue;
+        }
       }
 
       // 左右灯条角度差
@@ -111,6 +114,7 @@ Status RecognitionNode::matchLightbarCouple(
       }
       // 存入
       lightbar_couples->emplace_back(*left_lightbar, *right_lightbar);
+      break;
     }
   }
 

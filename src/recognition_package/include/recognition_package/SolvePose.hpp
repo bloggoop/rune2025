@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-29 20:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-06 19:50:57
+ * @LastEditTime: 2023-10-26 21:33:26
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/SolvePose.hpp
  * @Description: Solve target pose.
  *
@@ -10,6 +10,9 @@
  */
 #ifndef RECOGNITION_PACKAGE__SOLVEPOSE_HPP_
 #define RECOGNITION_PACKAGE__SOLVEPOSE_HPP_
+
+#define LIKELY(x) __builtin_expect(!!(x), 1)
+#define UNLIKELY(x) __builtin_expect(!!(x), 0)
 
 #include <opencv2/opencv.hpp>
 #include <vector>

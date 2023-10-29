@@ -1,0 +1,18 @@
+/rm_serial_driver:
+  ros__parameters:
+    contour_h_w_ratio_min: 2.5
+    contour_h_w_ratio_max: 13.0
+    contour_h_w_ratio_min_long: 0.0
+    contour_area_min: 15.0
+    contour_area_max: 15000.0
+    contour_fit_degree_min: 0.37
+    lightbar_length: 20.0
+    angle_diff_max: 8.0
+    length_ratio: 0.75
+    mean_length_dist_ratio_min: 1.8
+    mean_length_dist_ratio_max: 5.7
+    mean_length_dist_ratio_max_long: 0.0
+    angle_diff_max_long: 0.0
+    blue_length_scale: 1.225
+    red_length_scale: 1.15
+    dnn_threshold: 0.6

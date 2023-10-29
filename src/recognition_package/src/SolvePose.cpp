@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-30 14:29:50
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-06 19:52:15
+ * @LastEditTime: 2023-10-26 22:28:55
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/SolvePose.cpp
  * @Description: Solve target pose
  * 
@@ -44,24 +44,29 @@ bool SolvePose::solvePnP(
   cv::Mat * rotation_vector, cv::Mat * translation_vector)
 {
   // 检查输入
-  if (nullptr == rotation_vector || nullptr == translation_vector)
+  if (UNLIKELY(nullptr == rotation_vector || nullptr == translation_vector))
   {
     return false;
   }
 
   // 解算目标位姿
-  if (
-    false == cv::solvePnP(
-               object_points, image_points, camera_matrix, dist_coeffs, *rotation_vector,
-               *translation_vector, false, cv::SOLVEPNP_IPPE))
+  // clang-format off
+  if (UNLIKELY(false == cv::solvePnP(
+      	object_points,
+				image_points,
+				camera_matrix,
+				dist_coeffs,
+				*rotation_vector,
+      	*translation_vector,
+				false,
+				cv::SOLVEPNP_IPPE)))
   {
     rotation_vector = nullptr;
     translation_vector = nullptr;
     return false;
   }
-  else
-  {
-    return true;
-  }
+
+  return true;
+  // clang-format on
 }
 }  // namespace rm

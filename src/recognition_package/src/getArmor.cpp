@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-29 20:17:40
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-06 19:51:28
+ * @LastEditTime: 2023-10-26 21:29:41
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/getArmor.cpp
  * @Description: Get Armor.
  *
@@ -17,12 +17,12 @@ Status RecognitionNode::getArmor(
   const std::vector<LightBarCouple> & lightbar_couples, std::vector<Armor> * armors)
 {
   // 检查输入
-  if (nullptr == armors)
+  if (UNLIKELY(nullptr == armors))
   {
     RCLCPP_ERROR(this->get_logger(), "Input a null point to armors");
     return Status::ERROR;
   }
-  if (true == lightbar_couples.empty())
+  if (UNLIKELY(true == lightbar_couples.empty()))
   {
     RCLCPP_WARN(this->get_logger(), "Input lightbar_couples is empty");
     return rm::Status::ERROR;

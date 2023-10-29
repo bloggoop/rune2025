@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:36:54
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-06 19:51:20
+ * @LastEditTime: 2023-10-29 18:26:28
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/findLightbar.cpp
  * @Description: Find Lightbar.
  *
@@ -16,12 +16,12 @@ namespace rm
 Status RecognitionNode::findLightbar(const cv::Mat & binary_img, std::vector<LightBar> * lightbars)
 {
   // 检查输入
-  if (nullptr == lightbars)
+  if (UNLIKELY(nullptr == lightbars))
   {
     RCLCPP_ERROR(this->get_logger(), "Input a null point to lightbars");
     return Status::ERROR;
   }
-  if (true == binary_img.empty())
+  if (UNLIKELY(true == binary_img.empty()))
   {
     RCLCPP_ERROR(this->get_logger(), "Input binary_img is empty");
     return Status::ERROR;
@@ -39,7 +39,10 @@ Status RecognitionNode::findLightbar(const cv::Mat & binary_img, std::vector<Lig
   for (const auto & light_contour : light_contours)
   {
     // 轮廓点数量小于等于5时无法进行椭圆拟合
-    if (5 >= light_contour.size()) continue;
+    if (5 >= light_contour.size())
+    {
+      continue;
+    }
 
     // 面积
     const double contour_area = cv::contourArea(light_contour);
