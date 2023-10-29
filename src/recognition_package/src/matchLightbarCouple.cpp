@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 21:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-26 22:30:50
+ * @LastEditTime: 2023-10-29 20:56:02
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/matchLightbarCouple.cpp
  * @Description:
  *
@@ -28,7 +28,7 @@ Status RecognitionNode::matchLightbarCouple(
   }
 
   // 加载灯条对匹配参数
-  ArmorMatch & armor_match_params = autoaim_params_.armor_match;
+  // ArmorMatch & armor_match_params = autoaim_params_.armor_match;
 
   // 筛选出灯条对
   for (auto left_lightbar = lightbars.cbegin(); left_lightbar != lightbars.cend(); ++left_lightbar)
@@ -69,19 +69,24 @@ Status RecognitionNode::matchLightbarCouple(
       // 左右灯条长度的平均值
       const double mean_length = (left_light_length + right_light_length) / 2.0;
       // 修正灯条角度差最大值
-      if (armor_match_params.LENGTH > mean_length)
-      {
-        armor_match_params.ANGLE_DIFF_MAX_LONG =
-          armor_match_params.ANGLE_DIFF_MAX + 0 * (armor_match_params.LENGTH - mean_length);
-      }
-      else
-      {
-        armor_match_params.ANGLE_DIFF_MAX_LONG = armor_match_params.ANGLE_DIFF_MAX;
-      }
+      const double lightbar_length_min = this->get_parameter("lightbar_length_min").as_double();
+      const double angle_diff_max = this->get_parameter("angle_diff_max").as_double();
+      const double length_ratio_max = this->get_parameter("length_ratio_max").as_double();
+      // double angle_diff_max_long = 0.0;
+      // if (lightbar_length_min > mean_length)
+      // {
+      //   angle_diff_max_long = angle_diff_max + 0 * (armor_match_params.LENGTH - mean_length);
+      // }
+      // else
+      // {
+      //   angle_diff_max_long = angle_diff_max;
+      // }
 
-      if ((angle_diff > armor_match_params.ANGLE_DIFF_MAX_LONG *
-                          (1 + 0.6 * (enemy_color_ == LightColor::RED)) ||
-           length_ratio < armor_match_params.LENGTH_RATIO))
+      if (angle_diff > angle_diff_max * (1 + 0.6 * (enemy_color_ == LightColor::RED)))
+      {
+        continue;
+      }
+      if (length_ratio < length_ratio_max)
       {
         continue;
       }
@@ -93,25 +98,35 @@ Status RecognitionNode::matchLightbarCouple(
         left_right_dist / cv::min(left_light_length, right_light_length);
 
       // 修正灯条长度比例最大值
-      if (armor_match_params.LENGTH > mean_length)
+      const double mean_length_dist_ratio_max =
+        this->get_parameter("mean_length_dist_ratio_max").as_double();
+      double mean_length_dist_ratio_max_long = 0.0;
+
+      if (lightbar_length_min > mean_length)
       {
-        armor_match_params.MEAN_LENGTH_DIST_RATIO_MAX_LONG =
-          armor_match_params.MEAN_LENGTH_DIST_RATIO_MAX +
-          0.05 * (armor_match_params.LENGTH - mean_length);
+        mean_length_dist_ratio_max_long =
+          mean_length_dist_ratio_max + 0.05 * (lightbar_length_min - mean_length);
       }
       else
       {
-        armor_match_params.MEAN_LENGTH_DIST_RATIO_MAX_LONG =
-          armor_match_params.MEAN_LENGTH_DIST_RATIO_MAX;
+        mean_length_dist_ratio_max_long = mean_length_dist_ratio_max;
       }
 
       // 相距距离与灯条长度比值
+      const double mean_length_dist_ratio_min =
+        this->get_parameter("mean_length_dist_ratio_min").as_double();
       if (
-        armor_match_params.MEAN_LENGTH_DIST_RATIO_MAX_LONG < dist_leight_ratio ||
-        armor_match_params.MEAN_LENGTH_DIST_RATIO_MIN > dist_leight_ratio)
+        false == (mean_length_dist_ratio_min < dist_leight_ratio &&
+                  dist_leight_ratio < mean_length_dist_ratio_max_long))
       {
         continue;
       }
+      // if (
+      //   mean_length_dist_ratio_max_long < dist_leight_ratio ||
+      //   mean_length_dist_ratio_min > dist_leight_ratio)
+      // {
+      //   continue;
+      // }
       // 存入
       lightbar_couples->emplace_back(*left_lightbar, *right_lightbar);
       break;

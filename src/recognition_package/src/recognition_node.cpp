@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 20:39:41
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-29 18:56:12
+ * @LastEditTime: 2023-10-29 22:27:44
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition_node.cpp
  * @Description:
  *
@@ -19,6 +19,50 @@ RecognitionNode::RecognitionNode()
 {
   RCLCPP_INFO(this->get_logger(), "Recognition node start...");
 
+  RCLCPP_INFO(this->get_logger(), "Declare Params...");
+  try
+  {
+    this->declare_parameter<double>("contour_h_w_ratio_min", 0.0);
+    this->declare_parameter<double>("contour_h_w_ratio_max", 0.0);
+    this->declare_parameter<double>("contour_area_min", 0.0);
+    this->declare_parameter<double>("contour_area_max", 0.0);
+    this->declare_parameter<double>("contour_fit_degree_min", 0.0);
+    this->declare_parameter<double>("lightbar_length_min", 0.0);
+    this->declare_parameter<double>("angle_diff_max", 0.0);
+    this->declare_parameter<double>("length_ratio_max", 0.0);
+    this->declare_parameter<double>("mean_length_dist_ratio_min", 0.0);
+    this->declare_parameter<double>("mean_length_dist_ratio_max", 0.0);
+    this->declare_parameter<double>("mean_length_dist_ratio_max_long", 0.0);
+    this->declare_parameter<double>("angle_diff_max_long", 0.0);
+    this->declare_parameter<double>("blue_length_scale", 0.0);
+    this->declare_parameter<double>("red_length_scale", 0.0);
+    this->declare_parameter<double>("dnn_threshold", 0.0);
+  }
+  catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException & e)
+  {
+    RCLCPP_ERROR(this->get_logger(), "Declare Params error: %s", e.what());
+  }
+
+  RCLCPP_INFO(this->get_logger(), "Check Params...");
+  try
+  {
+    std::vector<rclcpp::Parameter> show_params = this->get_parameters(
+      {"contour_h_w_ratio_min", "contour_h_w_ratio_max", "contour_area_min", "contour_area_max",
+       "contour_fit_degree_min", "lightbar_length_min", "angle_diff_max", "length_ratio_max",
+       "mean_length_dist_ratio_min", "mean_length_dist_ratio_max",
+       "mean_length_dist_ratio_max_long", "angle_diff_max_long", "blue_length_scale",
+       "red_length_scale", "dnn_threshold"});
+    for (const auto & param : show_params)
+    {
+      RCLCPP_INFO(this->get_logger(), "%s = %f", param.get_name().c_str(), param.as_double());
+    }
+  }
+  catch (const rclcpp::exceptions::ParameterNotDeclaredException & e)
+  {
+    RCLCPP_ERROR(this->get_logger(), "Load Params error: %s", e.what());
+  }
+
+  RCLCPP_INFO(this->get_logger(), "Create subscription and publisher...");
   // Subscription image messages.
   sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(
     kSubImageTopicName_, rclcpp::SensorDataQoS(),
@@ -30,6 +74,8 @@ RecognitionNode::RecognitionNode()
   // Publish armors messages.
   pub_armors_ =
     this->create_publisher<autoaim_sys_interfaces::msg::Armors>(kPubArmorsTopicName_, 10);
+
+  RCLCPP_INFO(this->get_logger(), "Constructor over.");
 }
 RecognitionNode::~RecognitionNode() {}
 

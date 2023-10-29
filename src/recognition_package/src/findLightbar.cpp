@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:36:54
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-29 18:26:28
+ * @LastEditTime: 2023-10-29 20:55:35
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/findLightbar.cpp
  * @Description: Find Lightbar.
  *
@@ -28,10 +28,10 @@ Status RecognitionNode::findLightbar(const cv::Mat & binary_img, std::vector<Lig
   }
 
   // 加载灯条检测参数
-  LightbarDetect & lightbar_params = autoaim_params_.lightbar_detect;
+  // LightbarDetect & lightbar_params = autoaim_params_.lightbar_detect;
 
   // 查找轮廓
-  std::vector<std::vector<cv::Point>> light_contours;
+  std::vector<std::vector<cv::Point>> light_contours{};
   cv::findContours(
     binary_img, light_contours, cv::RETR_EXTERNAL,
     cv::CHAIN_APPROX_NONE);  // find lightbar contours
@@ -46,12 +46,13 @@ Status RecognitionNode::findLightbar(const cv::Mat & binary_img, std::vector<Lig
 
     // 面积
     const double contour_area = cv::contourArea(light_contour);
-    if (
-      contour_area < lightbar_params.CONTOUR_AREA_MIN ||
-      contour_area > lightbar_params.CONTOUR_AREA_MAX)
+    const double contour_area_min = this->get_parameter("contour_area_min").as_double();
+    const double contour_area_max = this->get_parameter("contour_area_max").as_double();
+    if (false == (contour_area_min < contour_area && contour_area < contour_area_max))
     {
       continue;
     }
+
     // 使用最小外接矩形拟合和椭圆拟合构建旋转矩形，综合二者优点
     const cv::RotatedRect light_rect_minArea = cv::minAreaRect(light_contour);
     const cv::RotatedRect light_rect_ellipse = cv::fitEllipse(light_contour);
@@ -59,15 +60,25 @@ Status RecognitionNode::findLightbar(const cv::Mat & binary_img, std::vector<Lig
       light_rect_minArea.center, light_rect_minArea.size, light_rect_ellipse.angle);
 
     // 灯条拟合度？
-    if (
-      contour_area / light_rect.size.area() <
-      lightbar_params.CONTOUR_FIT_DEGREE_MIN * (1 - 0.3 * (enemy_color_ == LightColor::RED)))
+    const double contour_fit_degree = contour_area / light_rect.size.area();
+    const double contour_fit_degree_min = this->get_parameter("contour_fit_degree_min").as_double();
+    if (contour_fit_degree < contour_fit_degree_min * (1 - 0.3 * (enemy_color_ == LightColor::RED)))
     {
       continue;
     }
+    // if (
+    //   contour_area / light_rect.size.area() <
+    //   lightbar_params.CONTOUR_FIT_DEGREE_MIN * (1 - 0.3 * (enemy_color_ == LightColor::RED)))
+    // {
+    //   continue;
+    // }
 
     // 角度
-    if (140.0 > light_rect.angle && 40.0 < light_rect.angle)
+    // if (140.0 > light_rect.angle && 40.0 < light_rect.angle)
+    // {
+    //   continue;
+    // }
+    if (40.0 < light_rect.angle && light_rect.angle < 140.0)
     {
       continue;
     }
@@ -99,25 +110,30 @@ Status RecognitionNode::findLightbar(const cv::Mat & binary_img, std::vector<Lig
     }
 
     // 修正长宽比参数
-    if (light_rect_rebuild.size.height < lightbar_params.LENGTH)
+    const double lightbar_length_min = this->get_parameter("lightbar_length_min").as_double();
+    const double contour_h_w_ratio_min = this->get_parameter("contour_h_w_ratio_min").as_double();
+    const double contour_h_w_ratio_max = this->get_parameter("contour_h_w_ratio_max").as_double();
+    double h_w_ratio_min_long = 0.0;
+    if (light_rect_rebuild.size.height < lightbar_length_min)
     {
-      lightbar_params.CONTOUR_H_W_RATIO_MIN_LONG =
-        lightbar_params.CONTOUR_H_W_RATIO_MIN -
-        0.075 * (lightbar_params.LENGTH - light_rect.size.height);
+      h_w_ratio_min_long =
+        contour_h_w_ratio_min - 0.075 * (lightbar_length_min - light_rect.size.height);
     }
     else
     {
-      lightbar_params.CONTOUR_H_W_RATIO_MIN_LONG = lightbar_params.CONTOUR_H_W_RATIO_MIN;
+      h_w_ratio_min_long = contour_h_w_ratio_min;
     }
     // 长宽比
-    if (
-      light_rect_rebuild.size.height / light_rect_rebuild.size.width <
-        lightbar_params.CONTOUR_H_W_RATIO_MIN_LONG ||
-      light_rect_rebuild.size.height / light_rect_rebuild.size.width >
-        lightbar_params.CONTOUR_H_W_RATIO_MAX)
+    const double h_w_ratio = light_rect_rebuild.size.height / light_rect_rebuild.size.width;
+    if (false == (h_w_ratio_min_long < h_w_ratio && h_w_ratio < contour_h_w_ratio_max))
     {
       continue;
     }
+    // if (h_w_ratio < h_w_ratio_min_long || h_w_ratio > contour_h_w_ratio_max)
+    // {
+    //   continue;
+    // }
+
     // 颜色筛选，目前简单筛去己方灯条
     if (enemy_color_ != judgeColor(channel_imgs_, light_rect_rebuild))
     {
@@ -127,6 +143,7 @@ Status RecognitionNode::findLightbar(const cv::Mat & binary_img, std::vector<Lig
     // 存入重构后的灯条旋转矩形
     lightbars->emplace_back(light_rect_rebuild);
   }
+  // 按从左到右排序，方便下一步进行匹配装甲板
   std::ranges::sort(
     *lightbars,
     [](const LightBar & left, const LightBar & right) { return left.center.x < right.center.x; });
