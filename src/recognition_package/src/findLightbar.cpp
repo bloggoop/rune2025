@@ -78,6 +78,7 @@ Status RecognitionNode::findLightbar(const cv::Mat & binary_img, std::vector<Lig
     // {
     //   continue;
     // }
+    // TODO: 我觉得不应该有这种限制，不是正常的装甲板也应该识别
     if (40.0 < light_rect.angle && light_rect.angle < 140.0)
     {
       continue;

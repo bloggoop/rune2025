@@ -37,6 +37,7 @@ RecognitionNode::RecognitionNode()
     this->declare_parameter<double>("blue_length_scale", 0.0);
     this->declare_parameter<double>("red_length_scale", 0.0);
     this->declare_parameter<double>("dnn_threshold", 0.0);
+    this->declare_parameter<double>("armor_perpendicularity_min", 0.0);
   }
   catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException & e)
   {
@@ -51,7 +52,7 @@ RecognitionNode::RecognitionNode()
        "contour_fit_degree_min", "lightbar_length_min", "angle_diff_max", "length_ratio_max",
        "mean_length_dist_ratio_min", "mean_length_dist_ratio_max",
        "mean_length_dist_ratio_max_long", "angle_diff_max_long", "blue_length_scale",
-       "red_length_scale", "dnn_threshold"});
+       "red_length_scale", "dnn_threshold", "armor_perpendicularity_min"});
     for (const auto & param : show_params)
     {
       RCLCPP_INFO(this->get_logger(), "%s = %f", param.get_name().c_str(), param.as_double());

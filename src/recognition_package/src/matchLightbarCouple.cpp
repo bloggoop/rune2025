@@ -40,7 +40,7 @@ Status RecognitionNode::matchLightbarCouple(
       left_lightbar->points(left_lightbar_points);
       right_lightbar->points(right_lightbar_points);
 
-      // 使用灯条中心点连线向量与灯条自身平行向量的内积作为垂直度
+      // 使用灯条中心点连线单位向量与灯条自身平行单位向量的夹角作为垂直度
       {
         const cv::Vec2d v0(
           left_lightbar_points[0].x - left_lightbar_points[1].x,
@@ -52,7 +52,10 @@ Status RecognitionNode::matchLightbarCouple(
         const cv::Vec2d v1_normalize = cv::normalize(v1);
 
         // 垂直度筛选
-        if (0.3 < abs(v0_normalize.dot(v1_normalize)))
+        // TODO: 未更改原参数，原参数为为0.3，对应为 1.045 rad 约为 60度
+        const double armor_perpendicularity_min =
+          cos(this->get_parameter("armor_perpendicularity_min").as_double() / 180.0 * PI);
+        if (armor_perpendicularity_min < abs(v0_normalize.dot(v1_normalize)))
         {
           continue;
         }
@@ -94,36 +97,42 @@ Status RecognitionNode::matchLightbarCouple(
       // 左右灯条相距距离
       const double left_right_dist = dist2D(left_lightbar->center, right_lightbar->center);
       // 相距距离与灯条长度比值
-      const double dist_leight_ratio =
+      const double dist_length_ratio =
         left_right_dist / cv::min(left_light_length, right_light_length);
 
       // 修正灯条长度比例最大值
-      const double mean_length_dist_ratio_max =
+      double mean_length_dist_ratio_max =
         this->get_parameter("mean_length_dist_ratio_max").as_double();
-      double mean_length_dist_ratio_max_long = 0.0;
+      //      double mean_length_dist_ratio_max_long = 0.0;
 
       if (lightbar_length_min > mean_length)
       {
-        mean_length_dist_ratio_max_long =
-          mean_length_dist_ratio_max + 0.05 * (lightbar_length_min - mean_length);
+        //        mean_length_dist_ratio_max_long =
+        //          mean_length_dist_ratio_max + 0.05 * (lightbar_length_min - mean_length);
+        mean_length_dist_ratio_max += 0.05 * (lightbar_length_min - mean_length);
       }
-      else
-      {
-        mean_length_dist_ratio_max_long = mean_length_dist_ratio_max;
-      }
+      //      else
+      //      {
+      //        mean_length_dist_ratio_max_long = mean_length_dist_ratio_max;
+      //      }
 
       // 相距距离与灯条长度比值
       const double mean_length_dist_ratio_min =
         this->get_parameter("mean_length_dist_ratio_min").as_double();
-      if (
-        false == (mean_length_dist_ratio_min < dist_leight_ratio &&
-                  dist_leight_ratio < mean_length_dist_ratio_max_long))
+      if (false == (mean_length_dist_ratio_min < dist_length_ratio &&
+                    dist_length_ratio < mean_length_dist_ratio_max))
       {
         continue;
       }
+//      if (
+//                false == (mean_length_dist_ratio_min < dist_length_ratio &&
+//                          dist_length_ratio < mean_length_dist_ratio_max_long))
+//      {
+//        continue;
+//      }
       // if (
-      //   mean_length_dist_ratio_max_long < dist_leight_ratio ||
-      //   mean_length_dist_ratio_min > dist_leight_ratio)
+      //   mean_length_dist_ratio_max_long < dist_length_ratio ||
+      //   mean_length_dist_ratio_min > dist_length_ratio)
       // {
       //   continue;
       // }
