@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 21:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-06 19:51:43
+ * @LastEditTime: 2023-10-31 02:32:10
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/judgeArmorSize.cpp
  * @Description: 
  * 
@@ -13,7 +13,8 @@
 
 namespace rm
 {
-ArmorSize RecognitionNode::judgeArmorSize(const std::array<cv::Point2f, 4> & angle_points) const
+RecognitionNode::ArmorSize RecognitionNode::judgeArmorSize(
+  const std::array<cv::Point2f, 4> & angle_points) const
 {
   // 计算装甲板的宽高比
   const double width1 = square((angle_points[0].x - angle_points[1].x)) +

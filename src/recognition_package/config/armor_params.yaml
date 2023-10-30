@@ -1,0 +1,5 @@
+/recognition_node:
+  ros__parameters:
+    lightbar_length: 55.0     # 灯条长度
+    small_armor_width: 135.0  #小装甲板宽度
+    big_armor_width: 229.0    #大装甲板宽度

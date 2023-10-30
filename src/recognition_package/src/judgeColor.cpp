@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 18:48:09
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-06 19:51:49
+ * @LastEditTime: 2023-10-31 02:32:14
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/judgeColor.cpp
  * @Description: Judge lightbar color.
  * 
@@ -13,8 +13,8 @@
 
 namespace rm
 {
-LightColor RecognitionNode::judgeColor(
-  const std::array<cv::Mat, 3> & channel_imgs, const cv::RotatedRect & lightbar) const
+RecognitionNode::LightColor RecognitionNode::judgeColor(
+  const std::array<cv::Mat, 3> & channel_imgs, const cv::RotatedRect & lightbar)
 {
   // 取灯条旋转矩形周围的最小包围矩形作为ROI, 减少计算量
   cv::Rect2f roi = lightbar.boundingRect2f();

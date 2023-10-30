@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-29 20:17:40
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-26 21:29:41
+ * @LastEditTime: 2023-10-31 02:32:05
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/getArmor.cpp
  * @Description: Get Armor.
  *
@@ -13,7 +13,7 @@
 
 namespace rm
 {
-Status RecognitionNode::getArmor(
+RecognitionNode::Status RecognitionNode::getArmor(
   const std::vector<LightBarCouple> & lightbar_couples, std::vector<Armor> * armors)
 {
   // 检查输入
@@ -25,7 +25,7 @@ Status RecognitionNode::getArmor(
   if (UNLIKELY(true == lightbar_couples.empty()))
   {
     RCLCPP_WARN(this->get_logger(), "Input lightbar_couples is empty");
-    return rm::Status::ERROR;
+    return Status::ERROR;
   }
 
   // 遍历灯条对
@@ -55,7 +55,7 @@ Status RecognitionNode::getArmor(
 
     // 求解装甲板的旋转矩阵和平移矩阵
     const std::array<cv::Point3f, 4> & object_points =
-      ArmorSize::SMALL == armor.armor_size ? OBJECT_SMALL_ARMOR : OBJECT_BIG_ARMOR;
+      ArmorSize::SMALL == armor.armor_size ? params_.small_armor_object : params_.big_armor_object;
     if (
       true !=
       solve_->solvePnP(object_points, armor.lightbar_angle_points, &armor.r_vec, &armor.t_vec))
@@ -83,7 +83,7 @@ Status RecognitionNode::getArmor(
     int armor_label = 0;
     if (
       true != num_classifier_->classify(
-                channel_imgs_[1], armor.armor_angle_points, &armor_label, &armor.label_confidencel))
+                channel_imgs_[1], armor.armor_angle_points, &armor_label, &armor.label_confidence))
     {
       RCLCPP_WARN(this->get_logger(), "Number classify error");
       continue;
@@ -92,29 +92,30 @@ Status RecognitionNode::getArmor(
     // 存入装甲板
     armors->emplace_back(armor);
     // 画图Debug
+    if (UNLIKELY(true == debug_))
     {
       cv::line(
-        debug_img_, armor.lightbar_angle_points[0], armor.lightbar_angle_points[1],
+        *debug_img_, armor.lightbar_angle_points[0], armor.lightbar_angle_points[1],
         cv::Scalar(255, 0, 0), 2);
       cv::line(
-        debug_img_, armor.lightbar_angle_points[1], armor.lightbar_angle_points[2],
+        *debug_img_, armor.lightbar_angle_points[1], armor.lightbar_angle_points[2],
         cv::Scalar(255, 0, 0), 2);
       cv::line(
-        debug_img_, armor.lightbar_angle_points[2], armor.lightbar_angle_points[3],
+        *debug_img_, armor.lightbar_angle_points[2], armor.lightbar_angle_points[3],
         cv::Scalar(255, 0, 0), 2);
       cv::line(
-        debug_img_, armor.lightbar_angle_points[3], armor.lightbar_angle_points[0],
+        *debug_img_, armor.lightbar_angle_points[3], armor.lightbar_angle_points[0],
         cv::Scalar(255, 0, 0), 2);
-      cv::circle(debug_img_, armor.lightbar_angle_points[0], 2, cv::Scalar(0, 0, 255), 2);
-      cv::circle(debug_img_, armor.lightbar_angle_points[1], 5, cv::Scalar(0, 0, 255), 2);
-      cv::circle(debug_img_, armor.lightbar_angle_points[2], 8, cv::Scalar(0, 0, 255), 2);
-      cv::circle(debug_img_, armor.lightbar_angle_points[3], 11, cv::Scalar(0, 0, 255), 2);
+      cv::circle(*debug_img_, armor.lightbar_angle_points[0], 2, cv::Scalar(0, 0, 255), 2);
+      cv::circle(*debug_img_, armor.lightbar_angle_points[1], 5, cv::Scalar(0, 0, 255), 2);
+      cv::circle(*debug_img_, armor.lightbar_angle_points[2], 8, cv::Scalar(0, 0, 255), 2);
+      cv::circle(*debug_img_, armor.lightbar_angle_points[3], 11, cv::Scalar(0, 0, 255), 2);
       cv::drawFrameAxes(
-        debug_img_, camera_info_.camera_matrix, camera_info_.dist_coeffs, armor.r_vec, armor.t_vec,
+        *debug_img_, camera_info_.camera_matrix, camera_info_.dist_coeffs, armor.r_vec, armor.t_vec,
         50);
     }
   }
 
-  return rm::Status::OK;
+  return Status::OK;
 }
 }  // namespace rm

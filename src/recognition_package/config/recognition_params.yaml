@@ -1,18 +1,19 @@
 /recognition_node:
  ros__parameters:
-  contour_h_w_ratio_min: 2.5
-  contour_h_w_ratio_max: 13.0
-  contour_area_min: 15.0
-  contour_area_max: 15000.0
-  contour_fit_degree_min: 0.37
-  lightbar_length_min: 20.0
-  angle_diff_max: 8.0
-  length_ratio_max: 0.75
-  armor_perpendicularity_min: 60.0
-  mean_length_dist_ratio_min: 1.8
-  mean_length_dist_ratio_max: 5.7
-  mean_length_dist_ratio_max_long: 0.0
-  angle_diff_max_long: 0.0
-  blue_length_scale: 1.225
-  red_length_scale: 1.15
-  dnn_threshold: 0.6
+  debug: true                         # 调试模式
+  # 灯条检测参数
+  contour_h_w_ratio_min: 2.5          # 灯条长宽比最小值
+  contour_h_w_ratio_max: 13.0         # 灯条长宽比最大值
+  contour_area_min: 15.0              # 灯条面积最小值
+  contour_area_max: 15000.0           # 灯条面积最大值
+  contour_fit_degree_min: 0.37        # 灯条拟合度最小值
+  lightbar_length_min: 20.0           # 灯条长度最小值
+  # 装甲板匹配参数
+  angle_diff_max: 8.0                 # 灯条角度差最大值
+  length_ratio_max: 0.75              # 灯条长度比最大值
+  armor_perpendicularity_min: 60.0    # 装甲板垂直度(degree)
+  mean_length_dist_ratio_min: 1.8     # 灯条长度-距离比例最小值
+  mean_length_dist_ratio_max: 5.7     # 灯条长度-距离比例最大值
+  blue_length_scale: 1.225            # 蓝色灯条长度比例
+  red_length_scale: 1.15              # 红色灯条长度比例
+  dnn_threshold: 0.6                  # DNN阈值

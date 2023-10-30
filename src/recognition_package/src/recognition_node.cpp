@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 20:39:41
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-29 22:27:44
+ * @LastEditTime: 2023-10-31 02:36:06
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition_node.cpp
  * @Description:
  *
@@ -22,22 +22,33 @@ RecognitionNode::RecognitionNode()
   RCLCPP_INFO(this->get_logger(), "Declare Params...");
   try
   {
-    this->declare_parameter<double>("contour_h_w_ratio_min", 0.0);
-    this->declare_parameter<double>("contour_h_w_ratio_max", 0.0);
-    this->declare_parameter<double>("contour_area_min", 0.0);
-    this->declare_parameter<double>("contour_area_max", 0.0);
-    this->declare_parameter<double>("contour_fit_degree_min", 0.0);
-    this->declare_parameter<double>("lightbar_length_min", 0.0);
-    this->declare_parameter<double>("angle_diff_max", 0.0);
-    this->declare_parameter<double>("length_ratio_max", 0.0);
-    this->declare_parameter<double>("mean_length_dist_ratio_min", 0.0);
-    this->declare_parameter<double>("mean_length_dist_ratio_max", 0.0);
-    this->declare_parameter<double>("mean_length_dist_ratio_max_long", 0.0);
-    this->declare_parameter<double>("angle_diff_max_long", 0.0);
-    this->declare_parameter<double>("blue_length_scale", 0.0);
-    this->declare_parameter<double>("red_length_scale", 0.0);
-    this->declare_parameter<double>("dnn_threshold", 0.0);
-    this->declare_parameter<double>("armor_perpendicularity_min", 0.0);
+    debug_ = this->declare_parameter<bool>("debug", false);
+
+    params_.binarization_threshold_min =
+      this->declare_parameter<double>("binarization_threshold_min", 0.0);
+    params_.contour_h_w_ratio_min = this->declare_parameter<double>("contour_h_w_ratio_min", 0.0);
+    params_.contour_h_w_ratio_max = this->declare_parameter<double>("contour_h_w_ratio_max", 0.0);
+    params_.contour_area_min = this->declare_parameter<double>("contour_area_min", 0.0);
+    params_.contour_area_max = this->declare_parameter<double>("contour_area_max", 0.0);
+    params_.contour_fit_degree_min = this->declare_parameter<double>("contour_fit_degree_min", 0.0);
+    params_.lightbar_length_min = this->declare_parameter<double>("lightbar_length_min", 0.0);
+    params_.angle_diff_max = this->declare_parameter<double>("angle_diff_max", 0.0);
+    params_.length_ratio_max = this->declare_parameter<double>("length_ratio_max", 0.0);
+    params_.mean_length_dist_ratio_min =
+      this->declare_parameter<double>("mean_length_dist_ratio_min", 0.0);
+    params_.mean_length_dist_ratio_max =
+      this->declare_parameter<double>("mean_length_dist_ratio_max", 0.0);
+    params_.blue_length_scale = this->declare_parameter<double>("blue_length_scale", 0.0);
+    params_.red_length_scale = this->declare_parameter<double>("red_length_scale", 0.0);
+    params_.dnn_threshold = this->declare_parameter<double>("dnn_threshold", 0.0);
+    params_.armor_perpendicularity_min =
+      this->declare_parameter<double>("armor_perpendicularity_min", 0.0);
+
+    params_.lightbar_length = this->declare_parameter<double>("lightbar_length", 55.0);
+    params_.small_armor_width = this->declare_parameter<double>("small_armor_width", 135.0);
+    params_.big_armor_width = this->declare_parameter<double>("big_armor_width", 229.0);
+
+    paramsUpdater();
   }
   catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException & e)
   {
@@ -48,14 +59,21 @@ RecognitionNode::RecognitionNode()
   try
   {
     std::vector<rclcpp::Parameter> show_params = this->get_parameters(
-      {"contour_h_w_ratio_min", "contour_h_w_ratio_max", "contour_area_min", "contour_area_max",
-       "contour_fit_degree_min", "lightbar_length_min", "angle_diff_max", "length_ratio_max",
-       "mean_length_dist_ratio_min", "mean_length_dist_ratio_max",
-       "mean_length_dist_ratio_max_long", "angle_diff_max_long", "blue_length_scale",
-       "red_length_scale", "dnn_threshold", "armor_perpendicularity_min"});
+      {"debug", "binarization_threshold_min", "contour_h_w_ratio_min", "contour_h_w_ratio_max",
+       "contour_area_min", "contour_area_max", "contour_fit_degree_min", "lightbar_length_min",
+       "angle_diff_max", "length_ratio_max", "mean_length_dist_ratio_min",
+       "mean_length_dist_ratio_max", "blue_length_scale", "red_length_scale", "dnn_threshold",
+       "armor_perpendicularity_min", "lightbar_length", "small_armor_width", "big_armor_width"});
     for (const auto & param : show_params)
     {
-      RCLCPP_INFO(this->get_logger(), "%s = %f", param.get_name().c_str(), param.as_double());
+      if ("double" == param.get_type_name())
+      {
+        RCLCPP_INFO(this->get_logger(), "%s = %f", param.get_name().c_str(), param.as_double());
+      }
+      else if ("bool" == param.get_type_name())
+      {
+        RCLCPP_INFO(this->get_logger(), "%s = %d", param.get_name().c_str(), param.as_bool());
+      }
     }
   }
   catch (const rclcpp::exceptions::ParameterNotDeclaredException & e)
@@ -76,11 +94,19 @@ RecognitionNode::RecognitionNode()
   pub_armors_ =
     this->create_publisher<autoaim_sys_interfaces::msg::Armors>(kPubArmorsTopicName_, 10);
 
+  if (true == debug_)
+  {
+    RCLCPP_INFO(this->get_logger(), "Debug Mode.");
+    using std::chrono_literals::operator""ms;
+    time_ = this->create_wall_timer(100ms, std::bind(&RecognitionNode::paramsUpdater, this));
+  }
+
   RCLCPP_INFO(this->get_logger(), "Constructor over.");
 }
 RecognitionNode::~RecognitionNode() {}
 
-Status RecognitionNode::detect(const cv::Mat & src_img, std::vector<Armor> * armors)
+RecognitionNode::Status RecognitionNode::detect(
+  const cv::Mat & src_img, std::vector<Armor> * armors)
 {
   // 图像预处理
   if (UNLIKELY(Status::OK != pretreat(src_img, &binary_img_)))
@@ -114,14 +140,18 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   // 将 ROS2 sensor_msgs::msg::Image message 转换为 cv::Mat
   const cv::Mat image_src = cv_bridge::toCvShare(image_msg, "rgb8")->image;
 
-  debug_img_ = image_src.clone();
+  if (UNLIKELY(true == debug_))
+  {
+    *debug_img_ = image_src.clone();
+  }
+
   if (UNLIKELY(true == image_src.empty()))
   {
     RCLCPP_ERROR(this->get_logger(), "image is empty!");
     return;
   }
 
-  std::vector<rm::Armor> armors;
+  std::vector<Armor> armors;
   // 从图像中识别装甲板
   if (UNLIKELY(Status::OK != detect(image_src, &armors)))
   {
@@ -135,8 +165,11 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     return;
   }
 
-  // cv::imshow("debug", debug_img_);
-  // cv::waitKey(1);
+  if (UNLIKELY(true == debug_))
+  {
+    cv::imshow("debug", *debug_img_);
+    cv::waitKey(1);
+  }
 
   // Publish armors
   autoaim_sys_interfaces::msg::Armors armors_msg;
