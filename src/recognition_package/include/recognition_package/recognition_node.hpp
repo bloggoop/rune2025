@@ -125,15 +125,15 @@ class RecognitionNode : public rclcpp::Node
  */
   struct Armor
   {
-    std::array<cv::Point2d, 4> armor_angle_points; /**< 装甲板四个角点*/
-    std::array<cv::Point2f, 4> lightbar_angle_points;
-    cv::Point2d center_2d;                         /**< 装甲板2D中心点*/
-    cv::Mat t_vec;                                 /**< 装甲板3D中心点*/
-    cv::Mat r_vec;                                 /**< 装甲板3D旋转向量*/
-    ArmorLabel armor_label = ArmorLabel::NEGATIVE; /**< 装甲板类型*/
-    double label_confidence = 0.0;                 /**< 装甲板类型置信度*/
-    ArmorSize armor_size = ArmorSize::SMALL;       /**< 装甲板尺寸*/
-    rclcpp::Time time_stamp;                       /**< 时间戳 */
+    std::array<cv::Point2d, 4> armor_angle_points;     /**< 装甲板四个角点*/
+    std::array<cv::Point2f, 4> lightbar_angle_points;  /**< 灯条对四个角点*/
+    cv::Point2d center_2d;                             /**< 装甲板2D中心点*/
+    cv::Mat t_vec;                                     /**< 装甲板3D中心点*/
+    cv::Mat r_vec;                                     /**< 装甲板3D旋转向量*/
+    ArmorLabel armor_label = ArmorLabel::NEGATIVE;     /**< 装甲板类型*/
+    double label_confidence = 0.0;                     /**< 装甲板类型置信度*/
+    ArmorSize armor_size = ArmorSize::SMALL;           /**< 装甲板尺寸*/
+    rclcpp::Time time_stamp;                           /**< 时间戳 */
   };
 
 public:

@@ -29,7 +29,7 @@ RecognitionNode::Status RecognitionNode::getArmor(
   }
 
   // 遍历灯条对
-  for (auto & lightbar_couple : lightbar_couples)
+  for (const auto & lightbar_couple : lightbar_couples)
   {
     Armor armor;
     armor.time_stamp = this->now();
