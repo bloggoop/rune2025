@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:36:54
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-11-01 17:02:48
+ * @LastEditTime: 2023-11-01 17:18:14
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/findLightbar.cpp
  * @Description: Find Lightbar.
  *
@@ -50,7 +50,6 @@ RecognitionNode::Status RecognitionNode::findLightbar(
     {
       if (UNLIKELY(true == debug_))
       {
-
       }
       continue;
     }
@@ -69,7 +68,6 @@ RecognitionNode::Status RecognitionNode::findLightbar(
     {
       if (UNLIKELY(true == debug_))
       {
-
       }
       continue;
     }
@@ -80,7 +78,6 @@ RecognitionNode::Status RecognitionNode::findLightbar(
     {
       if (UNLIKELY(true == debug_))
       {
-
       }
       continue;
     }
@@ -90,7 +87,6 @@ RecognitionNode::Status RecognitionNode::findLightbar(
     {
       if (UNLIKELY(true == debug_))
       {
-
       }
       light_rect.angle -= 180.0;
     }
@@ -128,7 +124,6 @@ RecognitionNode::Status RecognitionNode::findLightbar(
     {
       if (UNLIKELY(true == debug_))
       {
-
       }
       continue;
     }
@@ -138,7 +133,6 @@ RecognitionNode::Status RecognitionNode::findLightbar(
     {
       if (UNLIKELY(true == debug_))
       {
-
       }
       continue;
     }
@@ -155,11 +149,7 @@ RecognitionNode::Status RecognitionNode::findLightbar(
   {
     // Debug 绘制灯条
     // 150 167 60 (lzx的颜色)
-<<<<<<< HEAD
     for (const auto & lighbar : *lightbars)
-=======
-    for (auto & lightbar : *lightbars)
->>>>>>> 432d2ae9844ded33159b2f0ccdaf35d166a56e32
     {
       cv::Point2f lightbar_points[4];
       lightbar.points(lightbar_points);
