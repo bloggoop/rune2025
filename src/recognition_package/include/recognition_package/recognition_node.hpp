@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 21:08:05
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-31 02:34:02
+ * @LastEditTime: 2023-11-01 17:01:10
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/recognition_node.hpp
  * @Description:
  *
@@ -170,14 +170,6 @@ private:
   };
   Params params_{};
 
-  cv::Mat src_img_;                          /**< 原图 */
-  std::array<cv::Mat, 3> channel_imgs_;      /**< 通道图 */
-  cv::Mat gray_img_;                         /**< 灰度图 */
-  cv::Mat binary_img_;                       /**< 二值图 */
-  Armor armor_;                              /**< 装甲板 */
-  LightColor enemy_color_ = LightColor::RED; /**< 敌方颜色 */
-
-  std::shared_ptr<cv::Mat> debug_img_{nullptr};  // 调试照片
   struct CameraInfo
   {
     cv::Mat camera_matrix = cv::Mat::ones(3, 3, CV_64FC1);
@@ -187,8 +179,17 @@ private:
   };
   CameraInfo camera_info_;
 
-  std::shared_ptr<NumClassifier> num_classifier_; /**< 数字分类器 */
-  std::shared_ptr<SolvePose> solve_;              /**< 姿态解算器 */
+  LightColor enemy_color_ = LightColor::RED; /**< 敌方颜色 */
+
+  const std::shared_ptr<cv::Mat> src_img_ = std::make_shared<cv::Mat>(); /**< 原图 */
+  const std::shared_ptr<std::array<cv::Mat, 3>> channel_imgs_ =
+    std::make_shared<std::array<cv::Mat, 3>>();                             /**< 通道图 */
+  const std::shared_ptr<cv::Mat> gray_img_ = std::make_shared<cv::Mat>();   /**< 灰度图 */
+  const std::shared_ptr<cv::Mat> binary_img_ = std::make_shared<cv::Mat>(); /**< 二值图 */
+  const std::shared_ptr<cv::Mat> debug_img_ = std::make_shared<cv::Mat>();  /**< 调试照片 */
+
+  const std::shared_ptr<NumClassifier> num_classifier_; /**< 数字分类器 */
+  const std::shared_ptr<SolvePose> solve_;              /**< 姿态解算器 */
 
   /**
      * @brief 识别
@@ -196,7 +197,8 @@ private:
      * @param armors 装甲板
      * @return Status 状态
      */
-  [[nodiscard("For safety")]] Status detect(const cv::Mat & src_img, std::vector<Armor> * armors);
+  [[nodiscard("For safety")]] Status detect(
+    const std::shared_ptr<cv::Mat> & src_img, const std::shared_ptr<std::vector<Armor>> & armors);
 
   /**
      * @brief 预处理
@@ -204,7 +206,8 @@ private:
      * @param dst_img 目标图
      * @return Status 状态
      */
-  [[nodiscard("For safety")]] Status pretreat(const cv::Mat & src_img, cv::Mat * dst_img);
+  [[nodiscard("For safety")]] Status pretreat(
+    const std::shared_ptr<cv::Mat> & src_img, const std::shared_ptr<cv::Mat> & dst_img);
 
   /**
      * @brief 查找灯条
@@ -213,7 +216,8 @@ private:
      * @return Status 状态
      */
   [[nodiscard("For safety")]] Status findLightbar(
-    const cv::Mat & binary_img, std::vector<LightBar> * lightbars);
+    const std::shared_ptr<cv::Mat> & binary_img,
+    const std::shared_ptr<std::vector<LightBar>> & lightbars);
 
   /**
      * @brief 匹配灯条对
@@ -222,7 +226,8 @@ private:
      * @return Status 状态
      */
   [[nodiscard("For safety")]] Status matchLightbarCouple(
-    const std::vector<LightBar> & lightbars, std::vector<LightBarCouple> * lightbar_couples);
+    const std::shared_ptr<std::vector<LightBar>> & lightbars,
+    const std::shared_ptr<std::vector<LightBarCouple>> & lightbar_couples);
 
   /**
      * @brief 匹配装甲板
@@ -231,7 +236,8 @@ private:
      * @return Status 状态
      */
   [[nodiscard("For safety")]] Status getArmor(
-    const std::vector<LightBarCouple> & lightbar_couples, std::vector<Armor> * armors);
+    const std::shared_ptr<std::vector<LightBarCouple>> & lightbar_couples,
+    const std::shared_ptr<std::vector<Armor>> & armors);
 
   /**
      * @brief 判断装甲板尺寸
@@ -249,11 +255,23 @@ private:
   LightColor judgeColor(
     const std::array<cv::Mat, 3> & channel_imgs, const cv::RotatedRect & lightbar);
 
+  /**
+     * @brief 图像回调函数
+     * @param image_msg 图像消息
+     */
   void imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr & image_msg);
+
+  /**
+     * @brief 相机参数回调函数
+     * @param image_msg 相机参数消息
+     */
   void cameraInfoCallback(const sensor_msgs::msg::CameraInfo::ConstSharedPtr & camera_info_msg);
+
+  /**
+     * @brief 从ROS2参数服务器更新参数
+     */
   void paramsUpdater();
 
-  rclcpp::Publisher<std_msgs::msg::String>::SharedPtr pub_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Armors>::SharedPtr pub_armors_;
   rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr sub_image_;
   rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr sub_camera_info_;

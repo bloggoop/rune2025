@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 20:39:41
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-31 02:36:06
+ * @LastEditTime: 2023-11-01 16:34:54
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/recognition_node.cpp
  * @Description:
  *
@@ -106,23 +106,25 @@ RecognitionNode::RecognitionNode()
 RecognitionNode::~RecognitionNode() {}
 
 RecognitionNode::Status RecognitionNode::detect(
-  const cv::Mat & src_img, std::vector<Armor> * armors)
+  const std::shared_ptr<cv::Mat> & src_img, const std::shared_ptr<std::vector<Armor>> & armors)
 {
   // 图像预处理
-  if (UNLIKELY(Status::OK != pretreat(src_img, &binary_img_)))
+  if (UNLIKELY(Status::OK != pretreat(src_img, binary_img_)))
   {
     RCLCPP_ERROR(this->get_logger(), "pretreat error!");
     return Status::ERROR;
   }
-  std::vector<LightBar> lightbars;
-  if (UNLIKELY(Status::OK != findLightbar(binary_img_, &lightbars)))
+
+  std::shared_ptr<std::vector<LightBar>> lightbars = std::make_shared<std::vector<LightBar>>();
+  if (UNLIKELY(Status::OK != findLightbar(binary_img_, lightbars)))
   {
     RCLCPP_ERROR(this->get_logger(), "findLightbar error!");
     return Status::ERROR;
   }
 
-  std::vector<LightBarCouple> lightbar_couples;
-  if (UNLIKELY(Status::OK != matchLightbarCouple(lightbars, &lightbar_couples)))
+  std::shared_ptr<std::vector<LightBarCouple>> lightbar_couples =
+    std::make_shared<std::vector<LightBarCouple>>();
+  if (UNLIKELY(Status::OK != matchLightbarCouple(lightbars, lightbar_couples)))
   {
     RCLCPP_ERROR(this->get_logger(), "matchLightbarCouple error!");
     return Status::ERROR;
@@ -138,28 +140,29 @@ RecognitionNode::Status RecognitionNode::detect(
 void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr & image_msg)
 {
   // 将 ROS2 sensor_msgs::msg::Image message 转换为 cv::Mat
-  const cv::Mat image_src = cv_bridge::toCvShare(image_msg, "rgb8")->image;
+  const std::shared_ptr<cv::Mat> image_src =
+    std::make_shared<cv::Mat>(cv_bridge::toCvShare(image_msg, "rgb8")->image);
 
   if (UNLIKELY(true == debug_))
   {
-    *debug_img_ = image_src.clone();
+    *debug_img_ = image_src->clone();
   }
 
-  if (UNLIKELY(true == image_src.empty()))
+  if (UNLIKELY(true == image_src->empty()))
   {
     RCLCPP_ERROR(this->get_logger(), "image is empty!");
     return;
   }
 
-  std::vector<Armor> armors;
+  std::shared_ptr<std::vector<Armor>> armors = std::make_shared<std::vector<Armor>>();
   // 从图像中识别装甲板
-  if (UNLIKELY(Status::OK != detect(image_src, &armors)))
+  if (UNLIKELY(Status::OK != detect(image_src, armors)))
   {
     RCLCPP_INFO(this->get_logger(), "detect error!");
     return;
   }
 
-  if (UNLIKELY(true == armors.empty()))
+  if (UNLIKELY(true == armors->empty()))
   {
     RCLCPP_WARN(this->get_logger(), "No armor!");
     return;
@@ -176,7 +179,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   armors_msg.header.stamp = image_msg->header.stamp;
   armors_msg.header.frame_id = "camera_frame";
 
-  for (const auto & armor : armors)
+  for (const auto & armor : *armors)
   {
     cv::Mat rot_mat;
     cv::Rodrigues(armor.r_vec, rot_mat);

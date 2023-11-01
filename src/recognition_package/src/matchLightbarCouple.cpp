@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 21:28:28
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-31 02:35:31
+ * @LastEditTime: 2023-11-01 16:29:10
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/matchLightbarCouple.cpp
  * @Description:
  *
@@ -14,23 +14,25 @@
 namespace rm
 {
 RecognitionNode::Status RecognitionNode::matchLightbarCouple(
-  const std::vector<LightBar> & lightbars, std::vector<LightBarCouple> * lightbar_couples)
+  const std::shared_ptr<std::vector<LightBar>> & lightbars,
+  const std::shared_ptr<std::vector<LightBarCouple>> & lightbar_couples)
 {
   if (UNLIKELY(nullptr == lightbar_couples))
   {
     RCLCPP_ERROR(this->get_logger(), "Input a null point to lightbar_couples");
     return Status::ERROR;
   }
-  if (UNLIKELY(true == lightbars.empty()))
+  if (UNLIKELY(true == lightbars->empty()))
   {
     RCLCPP_WARN(this->get_logger(), "The lightbars is empty");
     return Status::ERROR;
   }
 
   // 筛选出灯条对
-  for (auto left_lightbar = lightbars.cbegin(); left_lightbar != lightbars.cend(); ++left_lightbar)
+  for (auto left_lightbar = lightbars->cbegin(); left_lightbar != lightbars->cend();
+       ++left_lightbar)
   {
-    for (auto right_lightbar = left_lightbar + 1; right_lightbar != lightbars.cend();
+    for (auto right_lightbar = left_lightbar + 1; right_lightbar != lightbars->cend();
          ++right_lightbar)
     {
       cv::Point2f left_lightbar_points[4], right_lightbar_points[4];

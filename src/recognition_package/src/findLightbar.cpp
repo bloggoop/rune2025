@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:36:54
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-31 02:35:16
+ * @LastEditTime: 2023-11-01 17:02:48
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/findLightbar.cpp
  * @Description: Find Lightbar.
  *
@@ -14,7 +14,8 @@
 namespace rm
 {
 RecognitionNode::Status RecognitionNode::findLightbar(
-  const cv::Mat & binary_img, std::vector<LightBar> * lightbars)
+  const std::shared_ptr<cv::Mat> & binary_img,
+  const std::shared_ptr<std::vector<LightBar>> & lightbars)
 {
   // 检查输入
   if (UNLIKELY(nullptr == lightbars))
@@ -22,7 +23,7 @@ RecognitionNode::Status RecognitionNode::findLightbar(
     RCLCPP_ERROR(this->get_logger(), "Input a null point to lightbars");
     return Status::ERROR;
   }
-  if (UNLIKELY(true == binary_img.empty()))
+  if (UNLIKELY(true == binary_img->empty()))
   {
     RCLCPP_ERROR(this->get_logger(), "Input binary_img is empty");
     return Status::ERROR;
@@ -31,7 +32,7 @@ RecognitionNode::Status RecognitionNode::findLightbar(
   // 查找轮廓
   std::vector<std::vector<cv::Point>> light_contours{};
   cv::findContours(
-    binary_img, light_contours, cv::RETR_EXTERNAL,
+    *binary_img, light_contours, cv::RETR_EXTERNAL,
     cv::CHAIN_APPROX_NONE);  // find lightbar contours
 
   for (const auto & light_contour : light_contours)
@@ -113,7 +114,7 @@ RecognitionNode::Status RecognitionNode::findLightbar(
     }
 
     // 颜色筛选，目前简单筛去己方灯条
-    if (enemy_color_ != judgeColor(channel_imgs_, light_rect_rebuild))
+    if (enemy_color_ != judgeColor(*channel_imgs_, light_rect_rebuild))
     {
       continue;
     }
@@ -130,7 +131,7 @@ RecognitionNode::Status RecognitionNode::findLightbar(
   {
     // Debug 绘制灯条
     // 150 167 60 (lzx的颜色)
-    for (auto & lighbar : *lightbars)
+    for (const auto & lighbar : *lightbars)
     {
       cv::Point2f lightbar_points[4];
       lighbar.points(lightbar_points);

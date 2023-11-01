@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-29 20:17:40
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-31 02:32:05
+ * @LastEditTime: 2023-11-01 16:44:16
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/getArmor.cpp
  * @Description: Get Armor.
  *
@@ -14,7 +14,8 @@
 namespace rm
 {
 RecognitionNode::Status RecognitionNode::getArmor(
-  const std::vector<LightBarCouple> & lightbar_couples, std::vector<Armor> * armors)
+  const std::shared_ptr<std::vector<LightBarCouple>> & lightbar_couples,
+  const std::shared_ptr<std::vector<Armor>> & armors)
 {
   // 检查输入
   if (UNLIKELY(nullptr == armors))
@@ -22,14 +23,14 @@ RecognitionNode::Status RecognitionNode::getArmor(
     RCLCPP_ERROR(this->get_logger(), "Input a null point to armors");
     return Status::ERROR;
   }
-  if (UNLIKELY(true == lightbar_couples.empty()))
+  if (UNLIKELY(true == lightbar_couples->empty()))
   {
     RCLCPP_WARN(this->get_logger(), "Input lightbar_couples is empty");
     return Status::ERROR;
   }
 
   // 遍历灯条对
-  for (auto & lightbar_couple : lightbar_couples)
+  for (const auto & lightbar_couple : *lightbar_couples)
   {
     Armor armor;
     armor.time_stamp = this->now();
@@ -82,8 +83,9 @@ RecognitionNode::Status RecognitionNode::getArmor(
     // 推理装甲板数字
     int armor_label = 0;
     if (
-      true != num_classifier_->classify(
-                channel_imgs_[1], armor.armor_angle_points, &armor_label, &armor.label_confidence))
+      true !=
+      num_classifier_->classify(
+        (*channel_imgs_)[1], armor.armor_angle_points, &armor_label, &armor.label_confidence))
     {
       RCLCPP_WARN(this->get_logger(), "Number classify error");
       continue;
@@ -113,6 +115,13 @@ RecognitionNode::Status RecognitionNode::getArmor(
       cv::drawFrameAxes(
         *debug_img_, camera_info_.camera_matrix, camera_info_.dist_coeffs, armor.r_vec, armor.t_vec,
         50);
+      cv::putText(
+        *debug_img_, "Label: " + (int)armor.armor_label, armor.center_2d, cv::FONT_HERSHEY_COMPLEX,
+        1.0, cv::Scalar(255, 0, 255));
+      cv::putText(
+        *debug_img_, "Confidence: " + (int)armor.label_confidence,
+        armor.center_2d + cv::Point2d(0, 30), cv::FONT_HERSHEY_COMPLEX, 1.0,
+        cv::Scalar(255, 0, 255));
     }
   }
 

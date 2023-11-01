@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-28 14:20:58
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-10-31 02:35:07
+ * @LastEditTime: 2023-11-01 16:42:55
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/pretreat.cpp
  * @Description: Image pretreatment.
  * 
@@ -12,7 +12,8 @@
 #include "recognition_package/recognition_node.hpp"
 namespace rm
 {
-RecognitionNode::Status RecognitionNode::pretreat(const cv::Mat & src_img, cv::Mat * dst_img)
+RecognitionNode::Status RecognitionNode::pretreat(
+  const std::shared_ptr<cv::Mat> & src_img, const std::shared_ptr<cv::Mat> & dst_img)
 {
   // 检查输入
   if (UNLIKELY(nullptr == dst_img))
@@ -20,7 +21,7 @@ RecognitionNode::Status RecognitionNode::pretreat(const cv::Mat & src_img, cv::M
     RCLCPP_ERROR(this->get_logger(), "Input a null point to dst_img");
     return Status::ERROR;
   }
-  if (UNLIKELY(true == src_img.empty()))
+  if (UNLIKELY(true == src_img->empty()))
   {
     RCLCPP_WARN(this->get_logger(), "The src_img is empty");
     return Status::ERROR;
@@ -29,9 +30,9 @@ RecognitionNode::Status RecognitionNode::pretreat(const cv::Mat & src_img, cv::M
   // 预处理
   try
   {
-    cv::split(src_img, channel_imgs_);
-    cv::cvtColor(src_img, gray_img_, cv::COLOR_BGR2GRAY);
-    cv::threshold(gray_img_, *dst_img, params_.binarization_threshold_min, 255, cv::THRESH_BINARY);
+    cv::split(*src_img, *channel_imgs_);
+    cv::cvtColor(*src_img, *gray_img_, cv::COLOR_BGR2GRAY);
+    cv::threshold(*gray_img_, *dst_img, params_.binarization_threshold_min, 255, cv::THRESH_BINARY);
   }
   catch (const std::exception & e)
   {
