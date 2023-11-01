@@ -48,6 +48,10 @@ RecognitionNode::Status RecognitionNode::findLightbar(
     if (
       false == (params_.contour_area_min < contour_area && contour_area < params_.contour_area_max))
     {
+      if (UNLIKELY(true == debug_))
+      {
+
+      }
       continue;
     }
 
@@ -63,6 +67,10 @@ RecognitionNode::Status RecognitionNode::findLightbar(
       contour_fit_degree <
       params_.contour_fit_degree_min * (1 - 0.3 * (enemy_color_ == LightColor::RED)))
     {
+      if (UNLIKELY(true == debug_))
+      {
+
+      }
       continue;
     }
 
@@ -70,12 +78,20 @@ RecognitionNode::Status RecognitionNode::findLightbar(
     // TODO: 我觉得不应该有这种限制，不是正常的装甲板也应该识别
     if (40.0 < light_rect.angle && light_rect.angle < 140.0)
     {
+      if (UNLIKELY(true == debug_))
+      {
+
+      }
       continue;
     }
 
     // 修正角度
     if (90.0 < light_rect.angle)
     {
+      if (UNLIKELY(true == debug_))
+      {
+
+      }
       light_rect.angle -= 180.0;
     }
 
@@ -110,12 +126,20 @@ RecognitionNode::Status RecognitionNode::findLightbar(
     double h_w_ratio = light_rect_rebuild.size.height / light_rect_rebuild.size.width;
     if (false == (h_w_ratio_min_revise < h_w_ratio && h_w_ratio < params_.contour_h_w_ratio_max))
     {
+      if (UNLIKELY(true == debug_))
+      {
+
+      }
       continue;
     }
 
     // 颜色筛选，目前简单筛去己方灯条
     if (enemy_color_ != judgeColor(*channel_imgs_, light_rect_rebuild))
     {
+      if (UNLIKELY(true == debug_))
+      {
+
+      }
       continue;
     }
 
@@ -131,10 +155,14 @@ RecognitionNode::Status RecognitionNode::findLightbar(
   {
     // Debug 绘制灯条
     // 150 167 60 (lzx的颜色)
+<<<<<<< HEAD
     for (const auto & lighbar : *lightbars)
+=======
+    for (auto & lightbar : *lightbars)
+>>>>>>> 432d2ae9844ded33159b2f0ccdaf35d166a56e32
     {
       cv::Point2f lightbar_points[4];
-      lighbar.points(lightbar_points);
+      lightbar.points(lightbar_points);
       for (int i = 0; i < 4; ++i)
       {
         cv::line(

@@ -29,11 +29,19 @@ RecognitionNode::Status RecognitionNode::matchLightbarCouple(
   }
 
   // 筛选出灯条对
+<<<<<<< HEAD
   for (auto left_lightbar = lightbars->cbegin(); left_lightbar != lightbars->cend();
        ++left_lightbar)
   {
     for (auto right_lightbar = left_lightbar + 1; right_lightbar != lightbars->cend();
          ++right_lightbar)
+=======
+  for (std::vector<LightBar>::const_iterator left_lightbar = lightbars.cbegin();
+       left_lightbar != lightbars.cend(); ++left_lightbar)
+  {
+    for (std::vector<LightBar>::const_iterator right_lightbar = left_lightbar + 1;
+         right_lightbar != lightbars.cend(); ++right_lightbar)
+>>>>>>> 432d2ae9844ded33159b2f0ccdaf35d166a56e32
     {
       cv::Point2f left_lightbar_points[4], right_lightbar_points[4];
       left_lightbar->points(left_lightbar_points);
