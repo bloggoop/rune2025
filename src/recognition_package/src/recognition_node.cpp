@@ -12,76 +12,21 @@
 
 namespace rm
 {
-RecognitionNode::RecognitionNode()
-: Node("recognition_node"),
+RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
+: Node("recognition_node", options),
   num_classifier_(std::make_shared<NumClassifier>()),
   solve_(std::make_shared<SolvePose>())
 {
   RCLCPP_INFO(this->get_logger(), "Recognition node start...");
 
   RCLCPP_INFO(this->get_logger(), "Declare Params...");
-  try
-  {
-    debug_ = this->declare_parameter<bool>("debug", false);
-
-    params_.binarization_threshold_min =
-      this->declare_parameter<double>("binarization_threshold_min", 0.0);
-    params_.contour_h_w_ratio_min = this->declare_parameter<double>("contour_h_w_ratio_min", 0.0);
-    params_.contour_h_w_ratio_max = this->declare_parameter<double>("contour_h_w_ratio_max", 0.0);
-    params_.contour_area_min = this->declare_parameter<double>("contour_area_min", 0.0);
-    params_.contour_area_max = this->declare_parameter<double>("contour_area_max", 0.0);
-    params_.contour_fit_degree_min = this->declare_parameter<double>("contour_fit_degree_min", 0.0);
-    params_.lightbar_length_min = this->declare_parameter<double>("lightbar_length_min", 0.0);
-    params_.angle_diff_max = this->declare_parameter<double>("angle_diff_max", 0.0);
-    params_.length_ratio_max = this->declare_parameter<double>("length_ratio_max", 0.0);
-    params_.mean_length_dist_ratio_min =
-      this->declare_parameter<double>("mean_length_dist_ratio_min", 0.0);
-    params_.mean_length_dist_ratio_max =
-      this->declare_parameter<double>("mean_length_dist_ratio_max", 0.0);
-    params_.blue_length_scale = this->declare_parameter<double>("blue_length_scale", 0.0);
-    params_.red_length_scale = this->declare_parameter<double>("red_length_scale", 0.0);
-    params_.dnn_threshold = this->declare_parameter<double>("dnn_threshold", 0.0);
-    params_.armor_perpendicularity_min =
-      this->declare_parameter<double>("armor_perpendicularity_min", 0.0);
-
-    params_.lightbar_length = this->declare_parameter<double>("lightbar_length", 55.0);
-    params_.small_armor_width = this->declare_parameter<double>("small_armor_width", 135.0);
-    params_.big_armor_width = this->declare_parameter<double>("big_armor_width", 229.0);
-
-    paramsUpdater();
-  }
-  catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException & e)
-  {
-    RCLCPP_ERROR(this->get_logger(), "Declare Params error: %s", e.what());
-  }
+  declareParams();
 
   RCLCPP_INFO(this->get_logger(), "Check Params...");
-  try
-  {
-    std::vector<rclcpp::Parameter> show_params = this->get_parameters(
-      {"debug", "binarization_threshold_min", "contour_h_w_ratio_min", "contour_h_w_ratio_max",
-       "contour_area_min", "contour_area_max", "contour_fit_degree_min", "lightbar_length_min",
-       "angle_diff_max", "length_ratio_max", "mean_length_dist_ratio_min",
-       "mean_length_dist_ratio_max", "blue_length_scale", "red_length_scale", "dnn_threshold",
-       "armor_perpendicularity_min", "lightbar_length", "small_armor_width", "big_armor_width"});
-    for (const auto & param : show_params)
-    {
-      if ("double" == param.get_type_name())
-      {
-        RCLCPP_INFO(this->get_logger(), "%s = %f", param.get_name().c_str(), param.as_double());
-      }
-      else if ("bool" == param.get_type_name())
-      {
-        RCLCPP_INFO(this->get_logger(), "%s = %d", param.get_name().c_str(), param.as_bool());
-      }
-    }
-  }
-  catch (const rclcpp::exceptions::ParameterNotDeclaredException & e)
-  {
-    RCLCPP_ERROR(this->get_logger(), "Load Params error: %s", e.what());
-  }
+  checkParams();
 
   RCLCPP_INFO(this->get_logger(), "Create subscription and publisher...");
+
   // Subscription image messages.
   sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(
     kSubImageTopicName_, rclcpp::SensorDataQoS(),
@@ -94,7 +39,7 @@ RecognitionNode::RecognitionNode()
   pub_armors_ =
     this->create_publisher<autoaim_sys_interfaces::msg::Armors>(kPubArmorsTopicName_, 10);
 
-  if (true == debug_)
+  if (debug_)
   {
     RCLCPP_INFO(this->get_logger(), "Debug Mode.");
     using std::chrono_literals::operator""ms;
@@ -103,33 +48,33 @@ RecognitionNode::RecognitionNode()
 
   RCLCPP_INFO(this->get_logger(), "Constructor over.");
 }
-RecognitionNode::~RecognitionNode() {}
+RecognitionNode::~RecognitionNode() = default;
 
 RecognitionNode::Status RecognitionNode::detect(
   const std::shared_ptr<cv::Mat> & src_img, const std::shared_ptr<std::vector<Armor>> & armors)
 {
   // 图像预处理
-  if (UNLIKELY(Status::OK != pretreat(src_img, binary_img_)))
+  if (UNLIKELY(Status::ERROR == preProcess(src_img, binary_img_)))
   {
-    RCLCPP_ERROR(this->get_logger(), "pretreat error!");
+    RCLCPP_ERROR(this->get_logger(), "preProcess error!");
     return Status::ERROR;
   }
 
-  std::shared_ptr<std::vector<LightBar>> lightbars = std::make_shared<std::vector<LightBar>>();
-  if (UNLIKELY(Status::OK != findLightbar(binary_img_, lightbars)))
+  const std::shared_ptr<std::vector<LightBar>> lightbars = std::make_shared<std::vector<LightBar>>();
+  if (UNLIKELY(Status::ERROR == findLightbar(binary_img_, lightbars)))
   {
     RCLCPP_ERROR(this->get_logger(), "findLightbar error!");
     return Status::ERROR;
   }
 
-  std::shared_ptr<std::vector<LightBarCouple>> lightbar_couples =
+  const std::shared_ptr<std::vector<LightBarCouple>> lightbar_couples =
     std::make_shared<std::vector<LightBarCouple>>();
-  if (UNLIKELY(Status::OK != matchLightbarCouple(lightbars, lightbar_couples)))
+  if (UNLIKELY(Status::ERROR == matchLightbarCouple(lightbars, lightbar_couples)))
   {
     RCLCPP_ERROR(this->get_logger(), "matchLightbarCouple error!");
     return Status::ERROR;
   }
-  if (UNLIKELY(Status::OK != getArmor(lightbar_couples, armors)))
+  if (UNLIKELY(Status::ERROR == getArmor(lightbar_couples, armors)))
   {
     RCLCPP_ERROR(this->get_logger(), "getArmor error!");
     return Status::ERROR;
@@ -143,12 +88,12 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   const std::shared_ptr<cv::Mat> image_src =
     std::make_shared<cv::Mat>(cv_bridge::toCvShare(image_msg, "rgb8")->image);
 
-  if (UNLIKELY(true == debug_))
+  if (UNLIKELY(debug_))
   {
     *debug_img_ = image_src->clone();
   }
 
-  if (UNLIKELY(true == image_src->empty()))
+  if (UNLIKELY(image_src->empty()))
   {
     RCLCPP_ERROR(this->get_logger(), "image is empty!");
     return;
@@ -156,19 +101,19 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
 
   std::shared_ptr<std::vector<Armor>> armors = std::make_shared<std::vector<Armor>>();
   // 从图像中识别装甲板
-  if (UNLIKELY(Status::OK != detect(image_src, armors)))
+  if (UNLIKELY(Status::ERROR == detect(image_src, armors)))
   {
     RCLCPP_INFO(this->get_logger(), "detect error!");
     return;
   }
 
-  if (UNLIKELY(true == armors->empty()))
+  if (UNLIKELY(armors->empty()))
   {
     RCLCPP_WARN(this->get_logger(), "No armor!");
     return;
   }
 
-  if (UNLIKELY(true == debug_))
+  if (UNLIKELY(debug_))
   {
     cv::imshow("debug", *debug_img_);
     cv::waitKey(1);
@@ -179,6 +124,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   armors_msg.header.stamp = image_msg->header.stamp;
   armors_msg.header.frame_id = "camera_frame";
 
+  // Build message
   for (const auto & armor : *armors)
   {
     cv::Mat rot_mat;
@@ -208,15 +154,16 @@ void RecognitionNode::cameraInfoCallback(
   const sensor_msgs::msg::CameraInfo::ConstSharedPtr & camera_info_msg)
 {
   // 从相机节点更新相机参数
-  camera_info_.camera_matrix.at<double>(0, 0) = camera_info_msg->k[0];
-  camera_info_.camera_matrix.at<double>(0, 1) = camera_info_msg->k[1];
-  camera_info_.camera_matrix.at<double>(0, 2) = camera_info_msg->k[2];
-  camera_info_.camera_matrix.at<double>(1, 0) = camera_info_msg->k[3];
-  camera_info_.camera_matrix.at<double>(1, 1) = camera_info_msg->k[4];
-  camera_info_.camera_matrix.at<double>(1, 2) = camera_info_msg->k[5];
-  camera_info_.camera_matrix.at<double>(2, 0) = camera_info_msg->k[6];
-  camera_info_.camera_matrix.at<double>(2, 1) = camera_info_msg->k[7];
-  camera_info_.camera_matrix.at<double>(2, 2) = camera_info_msg->k[8];
+//  camera_info_.camera_matrix.at<double>(0, 0) = camera_info_msg->k[0];
+//  camera_info_.camera_matrix.at<double>(0, 1) = camera_info_msg->k[1];
+//  camera_info_.camera_matrix.at<double>(0, 2) = camera_info_msg->k[2];
+//  camera_info_.camera_matrix.at<double>(1, 0) = camera_info_msg->k[3];
+//  camera_info_.camera_matrix.at<double>(1, 1) = camera_info_msg->k[4];
+//  camera_info_.camera_matrix.at<double>(1, 2) = camera_info_msg->k[5];
+//  camera_info_.camera_matrix.at<double>(2, 0) = camera_info_msg->k[6];
+//  camera_info_.camera_matrix.at<double>(2, 1) = camera_info_msg->k[7];
+//  camera_info_.camera_matrix.at<double>(2, 2) = camera_info_msg->k[8];
+  camera_info_.camera_matrix = camera_info_msg->k;
   camera_info_.dist_coeffs = camera_info_msg->d;
   solve_->update(camera_info_.camera_matrix, camera_info_.dist_coeffs);
   camera_info_.image_height = camera_info_msg->height;
@@ -224,11 +171,18 @@ void RecognitionNode::cameraInfoCallback(
 }
 }  // namespace rm
 
-int main(int argc, char ** argv)
-{
-  rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<rm::RecognitionNode>());
-  rclcpp::shutdown();
+//int main(int argc, char ** argv)
+//{
+//  rclcpp::init(argc, argv);
+//  rclcpp::spin(std::make_shared<rm::RecognitionNode>());
+//  rclcpp::shutdown();
+//
+//  return 0;
+//}
 
-  return 0;
-}
+#include "rclcpp_components/register_node_macro.hpp"
+
+// Register the component with class_loader.
+// This acts as a sort of entry point, allowing the component to be discoverable when its library
+// is being loaded into a running process.
+RCLCPP_COMPONENTS_REGISTER_NODE(rm::RecognitionNode)

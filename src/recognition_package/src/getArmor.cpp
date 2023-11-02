@@ -57,9 +57,9 @@ RecognitionNode::Status RecognitionNode::getArmor(
     // 求解装甲板的旋转矩阵和平移矩阵
     const std::array<cv::Point3f, 4> & object_points =
       ArmorSize::SMALL == armor.armor_size ? params_.small_armor_object : params_.big_armor_object;
-    if (
-      true !=
-      solve_->solvePnP(object_points, armor.lightbar_angle_points, &armor.r_vec, &armor.t_vec))
+
+    const bool solve_ok = solve_->solvePnP(object_points, armor.lightbar_angle_points, &armor.r_vec, &armor.t_vec);
+    if (!solve_ok)
     {
       RCLCPP_WARN(this->get_logger(), "SolvePnP error");
       continue;
@@ -116,10 +116,10 @@ RecognitionNode::Status RecognitionNode::getArmor(
         *debug_img_, camera_info_.camera_matrix, camera_info_.dist_coeffs, armor.r_vec, armor.t_vec,
         50);
       cv::putText(
-        *debug_img_, "Label: " + (int)armor.armor_label, armor.center_2d, cv::FONT_HERSHEY_COMPLEX,
+        *debug_img_, "Label: " + std::to_string(static_cast<int>(armor.armor_label)), armor.center_2d, cv::FONT_HERSHEY_COMPLEX,
         1.0, cv::Scalar(255, 0, 255));
       cv::putText(
-        *debug_img_, "Confidence: " + (int)armor.label_confidence,
+        *debug_img_, "Confidence: " + std::to_string(static_cast<int>(armor.label_confidence)),
         armor.center_2d + cv::Point2d(0, 30), cv::FONT_HERSHEY_COMPLEX, 1.0,
         cv::Scalar(255, 0, 255));
     }

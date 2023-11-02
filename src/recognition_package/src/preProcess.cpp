@@ -3,7 +3,7 @@
  * @Date: 2023-08-28 14:20:58
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
  * @LastEditTime: 2023-11-01 16:42:55
- * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/pretreat.cpp
+ * @FilePath: /Sentry_AutoSystem/src/recognition_package/src/preProcess.cpp
  * @Description: Image pretreatment.
  * 
  * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved. 
@@ -12,7 +12,7 @@
 #include "recognition_package/recognition_node.hpp"
 namespace rm
 {
-RecognitionNode::Status RecognitionNode::pretreat(
+RecognitionNode::Status RecognitionNode::preProcess(
   const std::shared_ptr<cv::Mat> & src_img, const std::shared_ptr<cv::Mat> & dst_img)
 {
   // 检查输入

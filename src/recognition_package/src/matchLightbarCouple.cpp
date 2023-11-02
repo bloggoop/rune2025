@@ -22,7 +22,7 @@ RecognitionNode::Status RecognitionNode::matchLightbarCouple(
     RCLCPP_ERROR(this->get_logger(), "Input a null point to lightbar_couples");
     return Status::ERROR;
   }
-  if (UNLIKELY(true == lightbars->empty()))
+  if (UNLIKELY(lightbars->empty()))
   {
     RCLCPP_WARN(this->get_logger(), "The lightbars is empty");
     return Status::ERROR;
@@ -52,59 +52,60 @@ RecognitionNode::Status RecognitionNode::matchLightbarCouple(
 
         // 垂直度筛选
         // TODO: 未更改原参数，原参数为为0.3，对应为 1.045 rad 约为 60度
-        const double armor_perpendicularity_min_rad =
-          cos(params_.armor_perpendicularity_min / 180.0 * CV_PI);
+        const double armor_perpendicularity_max_rad =
+          cos(params_.armor_perpendicularity_max / 180.0 * CV_PI);
 
-        if (armor_perpendicularity_min_rad < abs(v0_normalize.dot(v1_normalize)))
-        {
-          continue;
-        }
+        const bool perpendicularity_in_range =
+          armor_perpendicularity_max_rad > abs(v0_normalize.dot(v1_normalize));
+        if (!perpendicularity_in_range) continue;
       }
-
-      // 左右灯条角度差
-      const double angle_diff = cv::abs(left_lightbar->angle - right_lightbar->angle);
+      {
+        // 左右灯条角度差
+        const double angle_diff = cv::abs(left_lightbar->angle - right_lightbar->angle);
+        // 修正灯条角度差最大值
+        const bool angle_diff_in_range =
+          angle_diff < params_.angle_diff_max * (1 + 0.6 * (enemy_color_ == LightColor::RED));
+        if (!angle_diff_in_range) continue;
+      }
       // 左右灯条长度比
       const double left_light_length = dist2D(left_lightbar_points[0], left_lightbar_points[1]);
       const double right_light_length = dist2D(right_lightbar_points[0], right_lightbar_points[1]);
-      // TODO: 为啥不用方差
-      const double length_ratio = cv::max(left_light_length, right_light_length) /
-                                  cv::min(left_light_length, right_light_length);
-
-      // 左右灯条长度的平均值
-      const double mean_length = (left_light_length + right_light_length) / 2.0;
-
-      // 修正灯条角度差最大值
-      if (angle_diff > params_.angle_diff_max * (1 + 0.6 * (enemy_color_ == LightColor::RED)))
       {
-        continue;
+        // TODO: 为啥不用方差
+        const double length_ratio = cv::min(left_light_length, right_light_length) /
+                                    cv::max(left_light_length, right_light_length);
+        const bool length_ratio_in_range = length_ratio > params_.length_ratio_min;
+        if (!length_ratio_in_range) continue;
       }
-      if (length_ratio < params_.length_ratio_max)
       {
-        continue;
+        // 左右灯条长度的平均值
+        const double mean_length = (left_light_length + right_light_length) / 2.0;
+        // 修正灯条长度比例最大值
+        double mean_length_dist_ratio_max_revise = params_.mean_length_dist_ratio_max;
+        const bool mean_length_in_range = params_.lightbar_length_min < mean_length;
+        if (!mean_length_in_range)
+        {
+          mean_length_dist_ratio_max_revise += 0.05 * (params_.lightbar_length_min - mean_length);
+        }
+
+        // 左右灯条相距距离
+        const double left_right_dist = dist2D(left_lightbar->center, right_lightbar->center);
+        // 相距距离与灯条长度比值
+        const double dist_length_ratio =
+          left_right_dist / cv::min(left_light_length, right_light_length);
+
+        // 相距距离与灯条长度比值
+        const bool dist_length_ratio_in_range =
+          params_.mean_length_dist_ratio_min < dist_length_ratio &&
+          dist_length_ratio < mean_length_dist_ratio_max_revise;
+        if (!dist_length_ratio_in_range) continue;
       }
 
-      // 左右灯条相距距离
-      const double left_right_dist = dist2D(left_lightbar->center, right_lightbar->center);
-      // 相距距离与灯条长度比值
-      const double dist_length_ratio =
-        left_right_dist / cv::min(left_light_length, right_light_length);
-
-      // 修正灯条长度比例最大值
-      double mean_length_dist_ratio_max_revise = params_.mean_length_dist_ratio_max;
-      if (params_.lightbar_length_min > mean_length)
-      {
-        mean_length_dist_ratio_max_revise += 0.05 * (params_.lightbar_length_min - mean_length);
-      }
-
-      // 相距距离与灯条长度比值
-      if (
-        false == (params_.mean_length_dist_ratio_min < dist_length_ratio &&
-                  dist_length_ratio < mean_length_dist_ratio_max_revise))
-      {
-        continue;
-      }
       // 存入
       lightbar_couples->emplace_back(*left_lightbar, *right_lightbar);
+
+      // 不存入跨越了一个或多个灯条的灯条对，因为肯定不是装甲板，
+      // 而且单灯条在特征上像数字1，容易导致骗过数字识别
       break;
     }
   }

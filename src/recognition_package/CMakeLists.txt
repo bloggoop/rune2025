@@ -3,13 +3,17 @@ project(recognition_package)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_BUILD_TYPE "Debug")
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
+## Export compile commands for clangd
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
 # find dependencies
-find_package(ament_cmake REQUIRED)
+#find_package(ament_cmake REQUIRED)
 find_package(ament_cmake_auto REQUIRED)
 # uncomment the following section in order to fill in
 # further dependencies manually.
@@ -19,17 +23,23 @@ find_package(OpenCV 4.5.4 REQUIRED)
 # find_package(autoaim_sys_interfaces REQUIRED)
 ament_auto_find_build_dependencies()
 
-ament_auto_add_executable(recognition_node 
-DIRECTORY src
-# $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-# $<INSTALL_INTERFACE:include>
-)
+#ament_auto_add_executable(recognition_node
+#DIRECTORY src
+## $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+## $<INSTALL_INTERFACE:include>
+#)
 
+ ament_auto_add_library(recognition_node SHARED
+   DIRECTORY src
+ )
 target_link_libraries(recognition_node ${OpenCV_LIBS})
-# ament_auto_add_library(${PROJECT_NAME} SHARED
-#   DIRECTORY src
-# )
-# ament_target_dependencies(recognition_node 
+target_include_directories(recognition_node PUBLIC ${OpenCV_INCLUDE_DIRS})
+
+rclcpp_components_register_node(recognition_node
+        PLUGIN rm::RecognitionNode
+        EXECUTABLE recognition_module
+)
+# ament_target_dependencies(recognition_node
 # rclcpp
 # std_msgs
 # sensor_msgs
@@ -41,7 +51,7 @@ target_link_libraries(recognition_node ${OpenCV_LIBS})
 # target_include_directories(recognition_node PUBLIC
 #   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 #   $<INSTALL_INTERFACE:include>)
-target_compile_features(recognition_node PUBLIC c_std_99 cxx_std_20)  # Require C99 and C++20
+#target_compile_features(recognition_node PUBLIC c_std_99 cxx_std_20)  # Require C99 and C++20
 
 # install(TARGETS
 #   recognition_node

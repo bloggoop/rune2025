@@ -2,7 +2,7 @@
  * @Author: Vergissmeinnicht zjz0@outlook.com
  * @Date: 2023-08-26 21:08:05
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
- * @LastEditTime: 2023-11-01 17:01:10
+ * @LastEditTime: 2023-11-01 22:38:24
  * @FilePath: /Sentry_AutoSystem/src/recognition_package/include/recognition_package/recognition_node.hpp
  * @Description:
  *
@@ -125,19 +125,19 @@ class RecognitionNode : public rclcpp::Node
  */
   struct Armor
   {
-    std::array<cv::Point2d, 4> armor_angle_points;     /**< 装甲板四个角点*/
-    std::array<cv::Point2f, 4> lightbar_angle_points;  /**< 灯条对四个角点*/
-    cv::Point2d center_2d;                             /**< 装甲板2D中心点*/
-    cv::Mat t_vec;                                     /**< 装甲板3D中心点*/
-    cv::Mat r_vec;                                     /**< 装甲板3D旋转向量*/
-    ArmorLabel armor_label = ArmorLabel::NEGATIVE;     /**< 装甲板类型*/
-    double label_confidence = 0.0;                     /**< 装甲板类型置信度*/
-    ArmorSize armor_size = ArmorSize::SMALL;           /**< 装甲板尺寸*/
-    rclcpp::Time time_stamp;                           /**< 时间戳 */
+    std::array<cv::Point2d, 4> armor_angle_points;    /**< 装甲板四个角点*/
+    std::array<cv::Point2f, 4> lightbar_angle_points; /**< 灯条对四个角点*/
+    cv::Point2d center_2d;                            /**< 装甲板2D中心点*/
+    cv::Mat t_vec;                                    /**< 装甲板3D中心点*/
+    cv::Mat r_vec;                                    /**< 装甲板3D旋转向量*/
+    ArmorLabel armor_label = ArmorLabel::NEGATIVE;    /**< 装甲板类型*/
+    double label_confidence = 0.0;                    /**< 装甲板类型置信度*/
+    ArmorSize armor_size = ArmorSize::SMALL;          /**< 装甲板尺寸*/
+    rclcpp::Time time_stamp;                          /**< 时间戳 */
   };
 
 public:
-  RecognitionNode();
+  explicit RecognitionNode(const rclcpp::NodeOptions & options);
   ~RecognitionNode();
 
 private:
@@ -153,12 +153,10 @@ private:
     double contour_fit_degree_min = 0.0;     /**< 灯条拟合度最小值 */
     double lightbar_length_min = 0.0;        /**< 灯条长度最小值 */
     double angle_diff_max = 0.0;             /**< 灯条角度差最大值 */
-    double length_ratio_max = 0.0;           /**< 灯条长度比最大值*/
+    double length_ratio_min = 0.0;           /**< 灯条长度比最大值*/
     double mean_length_dist_ratio_min = 0.0; /**< 灯条长度-距离比例最小值 */
     double mean_length_dist_ratio_max = 0.0; /**< 灯条长度-距离比例最大值 */
-    double blue_length_scale = 0.0;          /**< 蓝色灯条长度比例 */
-    double red_length_scale = 0.0;           /**< 红色灯条长度比例 */
-    double armor_perpendicularity_min = 0.0; /**< 装甲板垂直度(degree) */
+    double armor_perpendicularity_max = 0.0; /**< 装甲板垂直度(degree) */
     double dnn_threshold = 0.0;              /**< DNN阈值 */
 
     double lightbar_length = 0.0;   /**< 灯条长度 */
@@ -172,10 +170,11 @@ private:
 
   struct CameraInfo
   {
-    cv::Mat camera_matrix = cv::Mat::ones(3, 3, CV_64FC1);
+//    cv::Mat camera_matrix = cv::Mat::ones(3, 3, CV_64FC1);
+    std::array<double, 9> camera_matrix;
     std::vector<double> dist_coeffs;
-    int image_width = 1440;
-    int image_height = 1280;
+    size_t image_width = 1440;
+    size_t image_height = 1280;
   };
   CameraInfo camera_info_;
 
@@ -206,7 +205,7 @@ private:
      * @param dst_img 目标图
      * @return Status 状态
      */
-  [[nodiscard("For safety")]] Status pretreat(
+  [[nodiscard("For safety")]] Status preProcess(
     const std::shared_ptr<cv::Mat> & src_img, const std::shared_ptr<cv::Mat> & dst_img);
 
   /**
@@ -268,9 +267,15 @@ private:
   void cameraInfoCallback(const sensor_msgs::msg::CameraInfo::ConstSharedPtr & camera_info_msg);
 
   /**
+     * @brief 从ROS2参数服务器定义参数
+     */
+  void declareParams();
+  /**
      * @brief 从ROS2参数服务器更新参数
      */
   void paramsUpdater();
+
+  void checkParams();
 
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Armors>::SharedPtr pub_armors_;
   rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr sub_image_;
