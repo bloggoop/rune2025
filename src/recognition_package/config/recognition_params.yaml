@@ -14,4 +14,3 @@
   armor_perpendicularity_max: 60.0    # 装甲板垂直度(degree)
   mean_length_dist_ratio_min: 1.8     # 灯条长度-距离比例最小值
   mean_length_dist_ratio_max: 5.7     # 灯条长度-距离比例最大值
-  dnn_threshold: 0.6                  # DNN阈值

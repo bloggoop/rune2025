@@ -130,7 +130,7 @@ class RecognitionNode : public rclcpp::Node
     cv::Point2d center_2d;                            /**< 装甲板2D中心点*/
     cv::Mat t_vec;                                    /**< 装甲板3D中心点*/
     cv::Mat r_vec;                                    /**< 装甲板3D旋转向量*/
-    ArmorLabel armor_label = ArmorLabel::NEGATIVE;    /**< 装甲板类型*/
+    std::string armor_label{};                        /**< 装甲板类型*/
     double label_confidence = 0.0;                    /**< 装甲板类型置信度*/
     ArmorSize armor_size = ArmorSize::SMALL;          /**< 装甲板尺寸*/
     rclcpp::Time time_stamp;                          /**< 时间戳 */

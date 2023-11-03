@@ -81,16 +81,23 @@ RecognitionNode::Status RecognitionNode::getArmor(
         l.center.y + sin(CV_PI * (l.angle + 90.0) / 180.0) * l.size.height)};
 
     // 推理装甲板数字
-    int armor_label = 0;
-    if (
-      true !=
-      num_classifier_->classify(
-        (*channel_imgs_)[1], armor.armor_angle_points, &armor_label, &armor.label_confidence))
-    {
-      RCLCPP_WARN(this->get_logger(), "Number classify error");
-      continue;
-    }
-    armor.armor_label = ArmorLabel(armor_label);
+    const std::array<cv::Point2d, 4> dst_points =
+      {cv::Point2d(0.0, 0.0),
+       cv::Point2d(32.0, 0.0),
+       cv::Point2d(0.0, 32.0),
+       cv::Point2d(32.0, 32.0)};
+    const cv::Mat rot = cv::getPerspectiveTransform(armor.armor_angle_points, dst_points);
+    cv::Mat number_roi;
+    cv::warpPerspective((*channel_imgs_)[1], number_roi, rot, (*channel_imgs_)[1].size());
+
+    const std::tuple<std::string, double> classify_output =
+      num_classifier_->classify(number_roi);
+
+    armor.armor_label = std::get<0>(classify_output);
+
+    if ("No" == armor.armor_label) continue;
+    armor.label_confidence = std::get<1>(classify_output);
+
     // 存入装甲板
     armors->emplace_back(armor);
     // 画图Debug
@@ -116,7 +123,7 @@ RecognitionNode::Status RecognitionNode::getArmor(
         *debug_img_, camera_info_.camera_matrix, camera_info_.dist_coeffs, armor.r_vec, armor.t_vec,
         50);
       cv::putText(
-        *debug_img_, "Label: " + std::to_string(static_cast<int>(armor.armor_label)), armor.center_2d, cv::FONT_HERSHEY_COMPLEX,
+        *debug_img_, "Label: " + armor.armor_label, armor.center_2d, cv::FONT_HERSHEY_COMPLEX,
         1.0, cv::Scalar(255, 0, 255));
       cv::putText(
         *debug_img_, "Confidence: " + std::to_string(static_cast<int>(armor.label_confidence)),

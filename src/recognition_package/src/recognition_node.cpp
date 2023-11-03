@@ -138,7 +138,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     tf2_rot_mat.getRotation(tf2_quaternion);
 
     autoaim_sys_interfaces::msg::Armor armor_msg;
-    armor_msg.number = static_cast<int8_t>(armor.armor_label);
+    armor_msg.label = armor.armor_label;
     armor_msg.size = static_cast<int8_t>(armor.armor_size);
     armor_msg.pose.position.x = armor.t_vec.at<double>(2);
     armor_msg.pose.position.y = -armor.t_vec.at<double>(0);

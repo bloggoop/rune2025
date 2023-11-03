@@ -50,6 +50,9 @@ void RecognitionNode::paramsUpdater()
     cv::Point3f(params_.big_armor_width / 2.0, -params_.lightbar_length / 2.0, 0.0),
     cv::Point3f(params_.big_armor_width / 2.0, params_.lightbar_length / 2.0, 0.0),
     cv::Point3f(-params_.big_armor_width / 2.0, params_.lightbar_length / 2.0, 0.0)};
+
+  num_classifier_->classifier_threshold() =
+    this->get_parameter("classifier_threshold").as_double();
 }
 
 void RecognitionNode::declareParams()
@@ -80,7 +83,8 @@ void RecognitionNode::declareParams()
     params_.small_armor_width = this->declare_parameter<double>("small_armor_width", 135.0);
     params_.big_armor_width = this->declare_parameter<double>("big_armor_width", 229.0);
 
-    paramsUpdater();
+    num_classifier_->classifier_threshold() =
+      this->declare_parameter<double>("classifier_threshold", 0.6);
   }
   catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException & e)
   {
@@ -97,7 +101,7 @@ void RecognitionNode::checkParams()
        "contour_area_min", "contour_area_max", "contour_fit_degree_min", "lightbar_length_min",
        "angle_diff_max", "length_ratio_min", "mean_length_dist_ratio_min",
        "mean_length_dist_ratio_max", "dnn_threshold", "armor_perpendicularity_max",
-       "lightbar_length", "small_armor_width", "big_armor_width"});
+       "lightbar_length", "small_armor_width", "big_armor_width", "classifier_threshold"});
     for (const auto & param : show_params)
     {
       if ("double" == param.get_type_name())

@@ -14,18 +14,27 @@
 #ifndef RECOGNITION_PACKAGE__NUMCLASSIFIER_HPP_
 #define RECOGNITION_PACKAGE__NUMCLASSIFIER_HPP_
 
-namespace rm {
-class NumClassifier {
- private:
-  /* data */
- public:
+#include "recognition_package/OpenvinoEngine.hpp"
+
+namespace rm
+{
+class NumClassifier
+{
+private:
+  const std::shared_ptr<IAE::OpenvinoEngine> iae_01_;
+  const std::shared_ptr<IAE::OpenvinoEngine> iae_cla8_;
+  double classifier_threshold_ = 0.6;
+
+public:
   // clang-format off
-  NumClassifier(/* args */) {}
-  [[maybe_unused]] int classify(
-    [[maybe_unused]] const cv::Mat & src,
-    [[maybe_unused]] const std::array<cv::Point2d, 4> & angle_points, [[maybe_unused]] int * label,
-    [[maybe_unused]] double * label_confidence) { return 1; }
-  ~NumClassifier() {}
+  NumClassifier();
+
+  double classifier_threshold() const { return classifier_threshold_; }
+  double & classifier_threshold() { return classifier_threshold_; }
+
+  std::tuple<std::string, double> classify(cv::Mat & src);
+
+  ~NumClassifier() = default;
 };
 }  // namespace rm
 

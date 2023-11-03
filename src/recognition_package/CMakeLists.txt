@@ -20,7 +20,10 @@ find_package(ament_cmake_auto REQUIRED)
 # find_package(<dependency> REQUIRED)
 # set(OpenCV_DIR /usr/local/share/opencv4)
 find_package(OpenCV 4.5.4 REQUIRED)
-# find_package(autoaim_sys_interfaces REQUIRED)
+find_package(OpenVINO REQUIRED
+        PATHS /opt/intel/openvino_2023.0.2/runtime/cmake)
+
+set(OpenVINO_INCLUDE_DIRS /opt/intel/openvino_2023.0.2/runtime/include)
 ament_auto_find_build_dependencies()
 
 #ament_auto_add_executable(recognition_node
@@ -30,10 +33,12 @@ ament_auto_find_build_dependencies()
 #)
 
  ament_auto_add_library(recognition_node SHARED
-   DIRECTORY src
- )
-target_link_libraries(recognition_node ${OpenCV_LIBS})
-target_include_directories(recognition_node PUBLIC ${OpenCV_INCLUDE_DIRS})
+   DIRECTORY src)
+target_include_directories(recognition_node PUBLIC ${OpenCV_INCLUDE_DIRS} ${OpenVINO_INCLUDE_DIRS})
+target_link_libraries(recognition_node
+        ${OpenCV_LIBS}
+        openvino::runtime)
+
 
 rclcpp_components_register_node(recognition_node
         PLUGIN rm::RecognitionNode
