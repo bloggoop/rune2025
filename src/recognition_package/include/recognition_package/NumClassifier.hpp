@@ -14,6 +14,7 @@
 #ifndef RECOGNITION_PACKAGE__NUMCLASSIFIER_HPP_
 #define RECOGNITION_PACKAGE__NUMCLASSIFIER_HPP_
 
+#include <ament_index_cpp/get_package_share_directory.hpp>
 #include "recognition_package/OpenvinoEngine.hpp"
 
 namespace rm
@@ -21,8 +22,8 @@ namespace rm
 class NumClassifier
 {
 private:
-  const std::shared_ptr<IAE::OpenvinoEngine> iae_01_;
-  const std::shared_ptr<IAE::OpenvinoEngine> iae_cla8_;
+  std::shared_ptr<IAE::OpenvinoEngine> iae_01_;
+  std::shared_ptr<IAE::OpenvinoEngine> iae_cla8_;
   double classifier_threshold_ = 0.6;
 
 public:

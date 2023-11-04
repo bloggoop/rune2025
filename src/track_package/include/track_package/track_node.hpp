@@ -49,7 +49,7 @@ class TrackNode : public rclcpp::Node
     std::array<double, 3> last_position = {0, 0, 0};
     std::array<double, 3> last_orientation = {0, 0, 0};
  public:
-    TrackNode(/* args */);
+    explicit TrackNode(const rclcpp::NodeOptions & options);
     ~TrackNode();
     void armorsCallback(const autoaim_sys_interfaces::msg::Armors::ConstSharedPtr &armors);
     void poseGetCallback(const geometry_msgs::msg::PoseStamped::ConstSharedPtr &PT_pose);
@@ -58,5 +58,3 @@ class TrackNode : public rclcpp::Node
 
 
 #endif  // SRC_TRACK_PACKAGE_INCLUDE_TRACK_PACKAGE_TRACK_NODE_HPP_
-
-

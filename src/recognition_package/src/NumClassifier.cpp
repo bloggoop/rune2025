@@ -7,22 +7,26 @@
 namespace rm
 {
 NumClassifier::NumClassifier()
-: iae_01_(std::make_shared<IAE::OpenvinoEngine>(
+{
+  auto pkg_path = ament_index_cpp::get_package_share_directory("recognition_package");
+
+  iae_01_ = std::make_shared<IAE::OpenvinoEngine>(
     IAE::OpenvinoEngine(
-      "models/01.onnx",
+      pkg_path + "/models/01.onnx",
       ov::element::f32,
       {1, 1, 32, 32},
       2,
       "CPU",
-      std::vector<std::string>{"No", "Yes"}))),
-  iae_cla8_(std::make_shared<IAE::OpenvinoEngine>(
-    IAE::OpenvinoEngine(
-      "models/cla8.onnx",
-      ov::element::f32,
-      {1, 1, 32, 32},
-      8,
-      "CPU",
-      std::vector<std::string>{"One", "Two", "Three", "Four", "Five", "Outpost", "Sentry", "Base"}))) {}
+      std::vector<std::string>{"No", "Yes"}));
+    iae_cla8_ = std::make_shared<IAE::OpenvinoEngine>(
+      IAE::OpenvinoEngine(
+      pkg_path + "/models/cla.onnx",
+        ov::element::f32,
+        {1, 1, 32, 32},
+        8,
+        "CPU",
+        std::vector<std::string>{"One", "Two", "Three", "Four", "Five", "Outpost", "Sentry", "Base"}));
+}
 
 std::tuple<std::string, double> NumClassifier::classify(cv::Mat & src)
 {

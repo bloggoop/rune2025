@@ -66,6 +66,11 @@ RecognitionNode::Status RecognitionNode::detect(
     RCLCPP_ERROR(this->get_logger(), "findLightbar error!");
     return Status::ERROR;
   }
+  if (UNLIKELY(lightbars->empty()))
+  {
+    RCLCPP_WARN(this->get_logger(), "The lightbars is empty");
+    return Status::ERROR;
+  }
 
   const std::shared_ptr<std::vector<LightBarCouple>> lightbar_couples =
     std::make_shared<std::vector<LightBarCouple>>();
@@ -74,6 +79,12 @@ RecognitionNode::Status RecognitionNode::detect(
     RCLCPP_ERROR(this->get_logger(), "matchLightbarCouple error!");
     return Status::ERROR;
   }
+  if (UNLIKELY(true == lightbar_couples->empty()))
+  {
+    RCLCPP_WARN(this->get_logger(), "Input lightbar_couples is empty");
+    return Status::ERROR;
+  }
+
   if (UNLIKELY(Status::ERROR == getArmor(lightbar_couples, armors)))
   {
     RCLCPP_ERROR(this->get_logger(), "getArmor error!");
@@ -87,11 +98,17 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   // 将 ROS2 sensor_msgs::msg::Image message 转换为 cv::Mat
   const std::shared_ptr<cv::Mat> image_src =
     std::make_shared<cv::Mat>(cv_bridge::toCvShare(image_msg, "rgb8")->image);
-
+//  auto cost = this->now() - image_msg->header.stamp;
+//  RCLCPP_INFO(this->get_logger(), "Time cost: %f", cost.seconds());
   if (UNLIKELY(debug_))
   {
     *debug_img_ = image_src->clone();
   }
+//  if (UNLIKELY(debug_))
+//  {
+//    cv::imshow("debug_fuck", *debug_img_);
+//    cv::waitKey(1);
+//  }
 
   if (UNLIKELY(image_src->empty()))
   {

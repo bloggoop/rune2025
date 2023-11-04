@@ -45,7 +45,7 @@ namespace rm
 //   return tf2::Vector3(RMat[0][2], RMat[1][2], RMat[2][2]);
 // }
 
-TrackNode::TrackNode() : Node("track_node"), autoaim_model([this]() { return this->now().seconds() * 1000.0; })
+TrackNode::TrackNode(const rclcpp::NodeOptions & options) : Node("track_node", options), autoaim_model([this]() { return this->now().seconds() * 1000.0; })
 {
   RCLCPP_INFO(this->get_logger(), "Track start...");
   tf2_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
@@ -282,11 +282,18 @@ void TrackNode::poseGetCallback(const geometry_msgs::msg::PoseStamped::ConstShar
 }
 }  // namespace rm
 
-int main(int argc, char** argv)
-{
-  rclcpp::init(argc, argv);
-  rclcpp::spin(std::make_shared<rm::TrackNode>());
-  rclcpp::shutdown();
+//int main(int argc, char** argv)
+//{
+//  rclcpp::init(argc, argv);
+//  rclcpp::spin(std::make_shared<rm::TrackNode>());
+//  rclcpp::shutdown();
+//
+//  return 0;
+//}
 
-  return 0;
-}
+#include "rclcpp_components/register_node_macro.hpp"
+
+// Register the component with class_loader.
+// This acts as a sort of entry point, allowing the component to be discoverable when its library
+// is being loaded into a running process.
+RCLCPP_COMPONENTS_REGISTER_NODE(rm::TrackNode)

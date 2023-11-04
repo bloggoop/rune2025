@@ -3,7 +3,7 @@ Author: Vergissmeinnicht zjz0@outlook.com
 Date: 2023-10-29 20:58:05
 LastEditors: Vergissmeinnicht zjz0@outlook.com
 LastEditTime: 2023-10-30 23:53:26
-FilePath: /Sentry_AutoSystem/src/recognition_package/launch/recognition_node.launch.py
+FilePath: /Sentry_AutoSystem/src/recognition_package/launch/recognition_node.track_node.launch.py
 Description: 
 
 Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved. 

@@ -43,7 +43,7 @@ public:
         {
             const MV_USB3_DEVICE_INFO &spInfo = stDeviceList.pDeviceInfo[nowCamIdx]->SpecialInfo.stUsb3VInfo;
             const std::string cameraAcSn = (const char *)spInfo.chSerialNumber;
-            if(cameraAcSn == "DA0710001") break;
+            if(cameraAcSn == "DA0498789") break;
             nowCamIdx++;
         }
         if(nowCamIdx>=iCameraCounts || nowCamIdx>=maxReadCamNum)
@@ -71,7 +71,7 @@ public:
         camPub = image_transport::create_camera_publisher(this, "/camera/image_raw", qos);
 
         // Load camera info
-        cameraName = this->declare_parameter("cameraName", "DA0710001");
+        cameraName = this->declare_parameter("cameraName", "DA0498789");
         cameraInfoManager =
             std::make_unique<camera_info_manager::CameraInfoManager>(this, cameraName);
 

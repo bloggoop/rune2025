@@ -15,21 +15,23 @@ ament_auto_find_build_dependencies()
 
 
 
-ament_auto_add_executable(track_node 
-DIRECTORY src
+#ament_auto_add_executable(track_node
+#DIRECTORY src
+## $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
+## $<INSTALL_INTERFACE:include>
+#)
+ament_auto_add_library(track_node SHARED
 # $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 # $<INSTALL_INTERFACE:include>
-)
-ament_auto_add_library(track_lib SHARED
-# $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-# $<INSTALL_INTERFACE:include>
 DIRECTORY src
 )
-
+rclcpp_components_register_node(track_node
+        PLUGIN rm::TrackNode
+        EXECUTABLE track_module)
 # target_include_directories(track_node PUBLIC
 #   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
 #   $<INSTALL_INTERFACE:include>)
-target_compile_features(track_node PUBLIC c_std_99 cxx_std_20)  # Require C99 and C++17
+#target_compile_features(track_node PUBLIC c_std_99 cxx_std_20)  # Require C99 and C++17
 
 # install(TARGETS track_node
 #   DESTINATION lib/${PROJECT_NAME})

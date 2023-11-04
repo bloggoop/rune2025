@@ -37,7 +37,7 @@ OpenvinoEngine::OpenvinoEngine(
   }
   catch (const std::exception & e)
   {
-    std::cerr << "Read model fail: " << e.what() << std::endl;
+    std::cerr << "Read models fail: " << e.what() << std::endl;
   }
 }
 

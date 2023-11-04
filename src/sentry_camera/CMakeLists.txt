@@ -30,7 +30,7 @@ ament_auto_add_library(HKCam SHARED
 target_link_libraries(HKCam /opt/MVS/lib/64/libMvCameraControl.so ${OpenCV_LIBS})
 
 rclcpp_components_register_node(HKCam
-		PLUGIN rm::CamNodeHK
+		PLUGIN CamNodeHK
 		EXECUTABLE HKCam_module)
 
 ament_auto_package(
