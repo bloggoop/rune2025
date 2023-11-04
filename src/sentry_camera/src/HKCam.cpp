@@ -22,7 +22,7 @@ const int maxReadCamNum = 8;
 class CamNodeHK : public rclcpp::Node
 {
 public:
-    explicit CamNodeHK(const std::string& acSn) : Node(nodeName)
+    explicit CamNodeHK(const rclcpp::NodeOptions & options) : Node(nodeName, options)
     {
         RCLCPP_INFO(this->get_logger(), "Openning HK Camera!");
         MV_CC_DEVICE_INFO_LIST stDeviceList;
@@ -43,7 +43,7 @@ public:
         {
             const MV_USB3_DEVICE_INFO &spInfo = stDeviceList.pDeviceInfo[nowCamIdx]->SpecialInfo.stUsb3VInfo;
             const std::string cameraAcSn = (const char *)spInfo.chSerialNumber;
-            if(cameraAcSn == acSn) break;
+            if(cameraAcSn == "DA0710001") break;
             nowCamIdx++;
         }
         if(nowCamIdx>=iCameraCounts || nowCamIdx>=maxReadCamNum)
@@ -71,7 +71,7 @@ public:
         camPub = image_transport::create_camera_publisher(this, "/camera/image_raw", qos);
 
         // Load camera info
-        cameraName = this->declare_parameter("cameraName", acSn);
+        cameraName = this->declare_parameter("cameraName", "DA0710001");
         cameraInfoManager =
             std::make_unique<camera_info_manager::CameraInfoManager>(this, cameraName);
 
@@ -213,10 +213,17 @@ private:
 
 };
 
-int main(int argc, char *argv[]) 
-{
-    rclcpp::init(argc, argv);
-    rclcpp::spin(std::make_shared<CamNodeHK>("DA0710001"));
-    rclcpp::shutdown();
-    return 0;
-}
+//int main(int argc, char *argv[])
+//{
+//    rclcpp::init(argc, argv);
+//    rclcpp::spin(std::make_shared<CamNodeHK>("DA0710001"));
+//    rclcpp::shutdown();
+//    return 0;
+//}
+
+#include "rclcpp_components/register_node_macro.hpp"
+
+// Register the component with class_loader.
+// This acts as a sort of entry point, allowing the component to be discoverable when its library
+// is being loaded into a running process.
+RCLCPP_COMPONENTS_REGISTER_NODE(CamNodeHK)

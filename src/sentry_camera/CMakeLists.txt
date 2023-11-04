@@ -11,19 +11,29 @@ include_directories(
     ${OpenCV_INCLUDE_DIRS} 
     /usr/include
     /opt/MVS/include
-    /opt/HuarayTech/MVviewer/include
+#    /opt/HuarayTech/MVviewer/include
 )
 
-ament_auto_add_executable ( RosNode 
-    src/main.cpp )
+#ament_auto_add_executable ( RosNode
+#    src/main.cpp )
+#
+#ament_auto_add_executable ( MDVSCam
+#    src/MDVSCam.cpp )
 
-ament_auto_add_executable ( MDVSCam 
-    src/MDVSCam.cpp )
+#ament_auto_add_executable ( HKCam
+#    src/HKCam.cpp )
 
-ament_auto_add_executable ( HKCam 
-    src/HKCam.cpp )
+ament_auto_add_library(HKCam SHARED
+		DIRECTORY src)
 
-target_link_libraries(MDVSCam /lib/libMVSDK.so)
+#target_link_libraries(MDVSCam /lib/libMVSDK.so)
 target_link_libraries(HKCam /opt/MVS/lib/64/libMvCameraControl.so ${OpenCV_LIBS})
 
-ament_auto_package ()
+rclcpp_components_register_node(HKCam
+		PLUGIN rm::CamNodeHK
+		EXECUTABLE HKCam_module)
+
+ament_auto_package(
+		INSTALL_TO_SHARE
+		launch
+)
