@@ -13,7 +13,7 @@ def generate_launch_description():
 
     serial_node = Node(
         package='rm_serial_driver',
-        executable='rm_serial_driver_node',
+        executable='rm_serial_driver',
         namespace='',
         output='screen',
         emulate_tty=True,

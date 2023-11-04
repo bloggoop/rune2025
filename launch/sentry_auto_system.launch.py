@@ -29,6 +29,8 @@ def generate_launch_description():
         get_package_share_directory('recognition_package'), 'config', 'armor_params.yaml')
     pretreat_config = os.path.join(
         get_package_share_directory('recognition_package'), 'config', 'pretreat_params.yaml')
+    serial_config = os.path.join(
+        get_package_share_directory('rm_serial_driver'), 'config', 'serial_driver.yaml')
     # recognition_node = Node(
     #     package='recognition_package',
     #     executable='recognition_node',
@@ -64,6 +66,12 @@ def generate_launch_description():
                 package='track_package',
                 plugin='rm::TrackNode',
                 name='track_node',
+                extra_arguments=[{'use_intra_process_comms': True}]),
+            ComposableNode(
+                package='rm_serial_driver',
+                plugin='rm_serial_driver::RMSerialDriver',
+                name='rm_serial_driver',
+                parameters=[serial_config],
                 extra_arguments=[{'use_intra_process_comms': True}]),
         ],
         output='both',
