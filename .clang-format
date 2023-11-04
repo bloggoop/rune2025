@@ -1,4 +1,3 @@
----
 Language: Cpp
 BasedOnStyle: Google
 
@@ -9,13 +8,11 @@ BraceWrapping:
   AfterFunction: true
   AfterNamespace: true
   AfterStruct: true
-BreakBeforeBraces: Custom
+  AfterControlStatement: true
 BreakBeforeBraces: Allman
 ColumnLimit: 100
 ConstructorInitializerIndentWidth: 0
 ContinuationIndentWidth: 2
 DerivePointerAlignment: false
 PointerAlignment: Middle
-ReflowComments: true
-IndentStyle: Tab
-UseTab: Always
+ReflowComments: false

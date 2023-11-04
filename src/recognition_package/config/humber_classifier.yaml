@@ -1,0 +1,3 @@
+/recognition_node:
+  ros__parameters:
+    classifier_threshold: 0.6                  # DNN阈值

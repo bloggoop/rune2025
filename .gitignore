@@ -53,3 +53,5 @@ qtcreator-*
 #Self add
 install/
 log/
+
+.vscode/
