@@ -1,9 +1,9 @@
 name: Build and Test
 on:
   pull_request:
-    branches: [ Recognition ]
+    branches: [ main ]
   push:
-    branches: [ Recognition ]
+    branches: [ main ]
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
