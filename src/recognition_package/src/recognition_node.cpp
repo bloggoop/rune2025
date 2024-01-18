@@ -1,0 +1,246 @@
+/*
+ * @Author: Vergissmeinnicht zjz0@outlook.com
+ * @Date: 2023-08-26 20:39:41
+ * @LastEditors: Vergissmeinnicht zjz0@outlook.com
+ * @LastEditTime: 2023-11-30 23:00:00
+ * @FilePath: src/recognition_package/src/recognition_node.cpp
+ * @Description: Recognition Node.
+ *
+ * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved.
+ */
+#include "recognition_package/recognition_node.hpp"
+
+namespace rm
+{
+RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
+: Node("recognition_node", options)
+{
+  RCLCPP_INFO(this->get_logger(), "Recognition node start...");
+  RCLCPP_INFO(this->get_logger(), "Declare Params...");
+  declareParams();
+  RCLCPP_INFO(this->get_logger(), "Declare Params over.");
+  RCLCPP_INFO(this->get_logger(), "Check Params...");
+  checkParams();
+  RCLCPP_INFO(this->get_logger(), "Check Params over.");
+  RCLCPP_INFO(this->get_logger(), "Build Number Classifier...");
+  // Build Number Classifier
+  num_classifier_ = std::make_shared<NumClassifier>(
+    model_path_.model_01, model_path_.model_cla8);
+  num_classifier_->classifier_threshold() = params_.classifier_threshold;
+  RCLCPP_INFO(this->get_logger(), "Build Number Classifier over.");
+  // Subscription image messages.
+  RCLCPP_INFO(this->get_logger(), "Create subscription and publisher...");
+  sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(
+    sub_image_topic_name_, rclcpp::SensorDataQoS(),
+    std::bind(&RecognitionNode::imageCallback, this, std::placeholders::_1));
+  // Subscription camera_info_ messages.
+  sub_camera_info_ = this->create_subscription<sensor_msgs::msg::CameraInfo>(
+    sub_camera_info_topic_name_, rclcpp::SensorDataQoS(),
+    std::bind(&RecognitionNode::cameraInfoCallback, this, std::placeholders::_1));
+  // Publish armors messages.
+  pub_armors_ =
+    this->create_publisher<autoaim_sys_interfaces::msg::Armors>(
+      pub_armors_topic_name_, 10);
+  RCLCPP_INFO(this->get_logger(), "Create subscription and publisher over.");
+
+  if (debug_)
+  {
+    RCLCPP_WARN(this->get_logger(), "Debug Mode.");
+    RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher...");
+    using std::chrono_literals::operator""ms;
+    time_ = this->create_wall_timer(
+      100ms, std::bind(&RecognitionNode::paramsUpdater, this));
+    pub_debug_expense_ =
+      this->create_publisher<autoaim_sys_interfaces::msg::DebugExpense>(pub_debug_expense_topic_name_, 10);
+    debug_src_image_pub_        = image_transport::create_publisher(this, pub_debug_src_topic_name_);
+    debug_rec_image_pub_        = image_transport::create_publisher(this, pub_debug_rec_topic_name_);
+    debug_classifier_input_pub_ = image_transport::create_publisher(this, pub_debug_classifier_input_topic_name_);
+    RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher over.");
+  }
+  else
+  {
+    RCLCPP_WARN(this->get_logger(), "Release Mode.");
+    RCLCPP_INFO(this->get_logger(), "Clean Debug mode subscription and publisher...");
+    time_->reset();
+    pub_debug_expense_.reset();
+    debug_src_image_pub_.shutdown();
+    debug_rec_image_pub_.shutdown();
+    debug_classifier_input_pub_.shutdown();
+    RCLCPP_INFO(this->get_logger(), "Clean Debug mode subscription and publisher over.");
+  }
+  RCLCPP_INFO(this->get_logger(), "Constructor over.");
+  RCLCPP_INFO(this->get_logger(), "Recognition node start.");
+}
+
+void RecognitionNode::detect(
+  const std::shared_ptr<cv::Mat>            & src_img,
+  const std::shared_ptr<std::vector<Armor>> & armors)
+{
+  // clear
+  armors_->clear();
+  lightbars_->clear();
+  lightbar_couples_->clear();
+
+  if (UNLIKELY(true == src_img->empty()))
+  {
+    throw std::runtime_error("The src_img is empty");
+  }
+
+  {
+    // 预处理
+    COMPUTE_EXPENSE(
+      debug_expense_.split, =,
+      cv::split(*src_img, *channel_imgs_));
+    COMPUTE_EXPENSE(
+      debug_expense_.cvtColor, =,
+      cv::cvtColor(*src_img, *gray_img_, cv::COLOR_BGR2GRAY));
+    COMPUTE_EXPENSE(
+      debug_expense_.threshold, =,
+      cv::threshold(
+        *gray_img_, *binary_img_,
+        params_.binarization_threshold_min, 255, cv::THRESH_BINARY));
+    COMPUTE_EXPENSE(
+      debug_expense_.findLightbar, =,
+      findLightbar(binary_img_, lightbars_));
+    if (lightbars_->empty()) return;
+
+    COMPUTE_EXPENSE(
+      debug_expense_.matchLightbarCouple, =,
+      matchLightbarCouple(lightbars_, lightbar_couples_));
+    if (lightbar_couples_->empty()) return;
+
+    COMPUTE_EXPENSE(
+      debug_expense_.getArmor, =,
+      getArmor(lightbar_couples_, armors));
+  }
+}
+
+void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr & image_msg)
+{
+  const auto total_start_stamp = this->now();
+  debug_expense_.debug = std::chrono::microseconds::zero();
+
+  // 将 ROS2 sensor_msgs::msg::Image message 转换为 cv::Mat
+  *src_image_ = cv_bridge::toCvShare(image_msg, "bgr8")->image;
+
+  // Debug
+  if (UNLIKELY(debug_params_.src && debug_))
+  {
+    COMPUTE_EXPENSE(
+      debug_expense_.debug, +=,
+      debug_src_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *src_image_).toImageMsg()));
+  }
+  if (UNLIKELY(debug_params_.rec && debug_))
+  {
+    COMPUTE_EXPENSE(
+      debug_expense_.debug, +=,
+      *debug_img_ = src_image_->clone());
+  }
+
+  if (UNLIKELY(src_image_->empty()))
+  {
+    RCLCPP_ERROR(this->get_logger(), "image is empty!");
+    return;
+  }
+
+  try
+  {
+    detect(src_image_, armors_);
+  }
+  catch (const std::exception & e)
+  {
+    RCLCPP_WARN(this->get_logger(), "detect error: %s", e.what());
+    lightbars_->clear();
+    lightbar_couples_->clear();
+    armors_->clear();
+    return;
+  }
+
+  if (UNLIKELY(armors_->empty())) return;
+
+  // Publish armors
+  autoaim_sys_interfaces::msg::Armors armors_msg;
+  armors_msg.header.stamp    = image_msg->header.stamp;
+  armors_msg.header.frame_id = "camera_frame";
+
+  // Build message
+  for (const auto & armor : *armors_)
+  {
+    cv::Mat rot_mat;
+    cv::Rodrigues(armor.r_vec, rot_mat);
+
+    const tf2::Matrix3x3 tf2_rot_mat(
+      rot_mat.at<double>(0, 0), rot_mat.at<double>(0, 1), rot_mat.at<double>(0, 2),
+      rot_mat.at<double>(1, 0), rot_mat.at<double>(1, 1), rot_mat.at<double>(1, 2),
+      rot_mat.at<double>(2, 0), rot_mat.at<double>(2, 1), rot_mat.at<double>(2, 2));
+    tf2::Quaternion tf2_quaternion;
+    tf2_rot_mat.getRotation(tf2_quaternion);
+
+    autoaim_sys_interfaces::msg::Armor armor_msg;
+    armor_msg.label            = armor.armor_label;
+    armor_msg.size             = ArmorSize::SMALL == armor.armor_size ? "Small" : "Big";
+    armor_msg.pose.position.x  = armor.t_vec.at<double>(2);
+    armor_msg.pose.position.y  = -armor.t_vec.at<double>(0);
+    armor_msg.pose.position.z  = armor.t_vec.at<double>(1);
+    armor_msg.pose.orientation = tf2::toMsg(tf2_quaternion);
+    armors_msg.armors.emplace_back(armor_msg);
+  }
+  pub_armors_->publish(armors_msg);
+  const auto total_end_stamp = this->now();
+  debug_expense_.total = (total_end_stamp - total_start_stamp).to_chrono<std::chrono::microseconds>();
+  debug_expense_.net_total = debug_expense_.total - debug_expense_.debug;
+
+  // Publish Recognition image
+  if (UNLIKELY(debug_params_.rec && debug_))
+  {
+    COMPUTE_EXPENSE(
+      debug_expense_.debug, +=,
+      debug_rec_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *debug_img_).toImageMsg()));
+  }
+  // Publish Debug Expense
+  // Build message
+  if (UNLIKELY(debug_))
+  {
+    autoaim_sys_interfaces::msg::DebugExpense debug_expense_msg;
+    debug_expense_msg.header.frame_id       = "DebugExpense";
+    debug_expense_msg.header.stamp          = this->now();
+    debug_expense_msg.split                 = static_cast<double>(debug_expense_.split.count())               / 1000.0;
+    debug_expense_msg.cvt_color             = static_cast<double>(debug_expense_.cvtColor.count())            / 1000.0;
+    debug_expense_msg.threshold             = static_cast<double>(debug_expense_.threshold.count())           / 1000.0;
+    debug_expense_msg.find_lightbar         = static_cast<double>(debug_expense_.findLightbar.count())        / 1000.0;
+    debug_expense_msg.find_contours         = static_cast<double>(debug_expense_.findContours.count())        / 1000.0;
+    debug_expense_msg.match_lightbar_couple = static_cast<double>(debug_expense_.matchLightbarCouple.count()) / 1000.0;
+    debug_expense_msg.get_armor             = static_cast<double>(debug_expense_.getArmor.count())            / 1000.0;
+    debug_expense_msg.classifier            = static_cast<double>(debug_expense_.classifier.count())          / 1000.0;
+    debug_expense_msg.total                 = static_cast<double>(debug_expense_.total.count())               / 1000.0;
+    debug_expense_msg.net_total             = static_cast<double>(debug_expense_.net_total.count())           / 1000.0;
+    pub_debug_expense_->publish(debug_expense_msg);
+  }
+}
+
+void RecognitionNode::cameraInfoCallback(
+  const sensor_msgs::msg::CameraInfo::ConstSharedPtr & camera_info_msg)
+{
+  // 从相机节点更新相机参数
+  camera_info_.camera_matrix.at<double>(0, 0) = camera_info_msg->k[0];
+  camera_info_.camera_matrix.at<double>(0, 1) = camera_info_msg->k[1];
+  camera_info_.camera_matrix.at<double>(0, 2) = camera_info_msg->k[2];
+  camera_info_.camera_matrix.at<double>(1, 0) = camera_info_msg->k[3];
+  camera_info_.camera_matrix.at<double>(1, 1) = camera_info_msg->k[4];
+  camera_info_.camera_matrix.at<double>(1, 2) = camera_info_msg->k[5];
+  camera_info_.camera_matrix.at<double>(2, 0) = camera_info_msg->k[6];
+  camera_info_.camera_matrix.at<double>(2, 1) = camera_info_msg->k[7];
+  camera_info_.camera_matrix.at<double>(2, 2) = camera_info_msg->k[8];
+  camera_info_.dist_coeffs  = camera_info_msg->d;
+  solve_->update(camera_info_.camera_matrix, camera_info_.dist_coeffs);
+  camera_info_.image_height = camera_info_msg->height;
+  camera_info_.image_width  = camera_info_msg->width;
+}
+}  // namespace rm
+
+#include "rclcpp_components/register_node_macro.hpp"
+
+// Register the component with class_loader.
+// This acts as a sort of entry point, allowing the component to be discoverable when its library
+// is being loaded into a running process.
+RCLCPP_COMPONENTS_REGISTER_NODE(rm::RecognitionNode)

@@ -1,0 +1,323 @@
+//
+// Created by ZJZ0 on 2024/1/14.
+//
+
+#ifndef KALMAN_FILTER_TARGET_3D_HPP_
+#define KALMAN_FILTER_TARGET_3D_HPP_
+
+#include "KalmanFilter/LKF/LinearSystemModel.hpp"
+#include "KalmanFilter/LKF/LinearMeasurementModel.hpp"
+#include "KalmanFilter/LKF/LinearKalmanFilter.hpp"
+#include <tuple>
+
+
+namespace Target3D
+{
+/**
+     * @brief System state vector-type for a 3DOF robot
+     *
+     * This is a system state for a very simple target that
+     * is characterized by its (x,y,z)-Position and (x,y,z)-Velocity.
+     *
+     * @param T Numeric scalar type
+     */
+template<typename T>
+class State : public KalmanFilter::Vector<T, 6>
+{
+public:
+    KALMAN_VECTOR(State, T, 6)
+
+    //! X-position
+    static constexpr size_t X            = 0;
+    //! X-Velocity
+    static constexpr size_t DERIVATIVE_X = 1;
+    //! Y-position
+    static constexpr size_t Y            = 2;
+    //! Y-Velocity
+    static constexpr size_t DERIVATIVE_Y = 3;
+    //! Z-position
+    static constexpr size_t Z            = 4;
+    //! Z-Velocity
+    static constexpr size_t DERIVATIVE_Z = 5;
+
+
+    T x()   const { return (*this)[X]; }
+    T y()   const { return (*this)[Y]; }
+    T z()   const { return (*this)[Z]; }
+    T dx()  const { return (*this)[DERIVATIVE_X]; }
+    T dy()  const { return (*this)[DERIVATIVE_Y]; }
+    T dz()  const { return (*this)[DERIVATIVE_Z]; }
+
+    T &x()  { return (*this)[X]; }
+    T &y()  { return (*this)[Y]; }
+    T &z()  { return (*this)[Z]; }
+    T &dx() { return (*this)[DERIVATIVE_X]; }
+    T &dy() { return (*this)[DERIVATIVE_Y]; }
+    T &dz() { return (*this)[DERIVATIVE_Z]; }
+};
+
+/**
+    * @brief System control-input vector-type for a 3DOF target
+     *
+     * None
+     *
+     * @param T Numeric scalar type
+     */
+template<typename T>
+class Control : public KalmanFilter::Vector<T, 0> {};
+
+/**
+ * @brief System model for a 3DOF robot
+ *
+ * This is the system model defining how our robot moves from one
+ * time-step to the next, i.e. how the system state evolves over time.
+ *
+ * @param T Numeric scalar type
+ * @param Covariance Class template to determine the covariance representation
+ *                       (as covariance matrix (StandardCovarianceBase) or as lower-triangular
+ *                       coveriace square root (SquareRootCovariance))
+ */
+template<typename T, template<class> class Covariance = KalmanFilter::StandardCovariance>
+class SystemModel : public KalmanFilter::LinearSystemModel<State<T>, Control<T>, Covariance>
+{
+public:
+    //! State type shortcut definition
+    using S = Target3D::State<T>;
+
+    //! Control type shortcut definition
+    using C = Target3D::Control<T>;
+
+    struct SystemModelNoise
+    {
+      T sigma_x;
+      T sigma_y;
+      T sigma_z;
+    };
+    explicit SystemModel(const SystemModelNoise & system_model_noise)
+    {
+      system_model_noise_ = system_model_noise;
+    }
+
+    void setSystemModelNoise(const SystemModelNoise & system_model_noise)
+    {
+      system_model_noise_ = system_model_noise;
+    }
+
+    /**
+     * @brief Definition of (non-linear) state transition function
+     *
+     * This function defines how the system state is propagated through time,
+     * i.e. it defines in which state \f$\hat{x}_{k+1}\f$ is system is expected to
+     * be in time-step \f$k+1\f$ given the current state \f$x_k\f$ in step \f$k\f$ and
+     * the system control input \f$u\f$.
+     *
+     * @param [in] x The system state in current time-step
+     * @param [in] u The control vector input
+     * @param [in] dt The sampling time
+     * @returns The (predicted) system state in the next time-step
+     */
+    S f(const S &x, [[maybe_unused]] const C &u, std::chrono::milliseconds dt) const override
+    {
+      return f(x, dt);
+    }
+
+    S f(const S &x, const std::chrono::milliseconds & dt) const
+    {
+      //! Predicted state vector after transition
+      S x_next;
+
+      x_next.x() = x.x() + dt.count() * x.dx();
+      x_next.y() = x.y() + dt.count() * x.dy();
+      x_next.z() = x.z() + dt.count() * x.dz();
+      x_next.dx() = x.dx();
+      x_next.dy() = x.dy();
+      x_next.dz() = x.dz();
+
+      // Return transitioned state vector
+      return x_next;
+    }
+
+protected:
+    SystemModel()
+    {
+      this->A <<
+        1, 0, 0, 0, 0, 0,
+        0, 1, 0, 0, 0, 0,
+        0, 0, 1, 0, 0, 0,
+        0, 0, 0, 1, 0, 0,
+        0, 0, 0, 0, 1, 0,
+        0, 0, 0, 0, 0, 1;
+    }
+
+    void updateCovariance(const std::chrono::milliseconds & sampling_time) override
+    {
+      const T t = sampling_time.count();
+      // clang-format off
+      this->A <<
+        1, t, 0, 0, 0, 0,
+        0, 1, 0, 0, 0, 0,
+        0, 0, 1, t, 0, 0,
+        0, 0, 0, 1, 0, 0,
+        0, 0, 0, 0, 1, t,
+        0, 0, 0, 0, 0, 1;
+
+        const T t2 = t * t;
+        const T t3 = t * t * t;
+        const T t4 = t * t * t * t;
+        const T sigma_x_2 = system_model_noise_.sigma_x * system_model_noise_.sigma_x;
+        const T sigma_y_2 = system_model_noise_.sigma_y * system_model_noise_.sigma_y;
+        const T sigma_z_2 = system_model_noise_.sigma_z * system_model_noise_.sigma_z;
+
+        this->Q <<
+          t4 * sigma_x_2 / 4, t3 * sigma_x_2 / 2, 0,                  0,                     0,                  0,
+          t3 * sigma_x_2 / 2, t2 * sigma_x_2,     0,                  0,                     0,                  0,
+          0,                  0,                  t4 * sigma_y_2 / 4, t3 * sigma_y_2 / 2,    0,                  0,
+          0,                  0,                  t3 * sigma_y_2 / 2, t2 * sigma_y_2,        0,                  0,
+          0,                  0,                  0,                  0,                     t4 * sigma_z_2 / 4, t3 * sigma_z_2 / 2,
+          0,                  0,                  0,                  0,                     t3 * sigma_z_2 / 2, t2 * sigma_z_2;
+        // clang-format on
+
+    }
+private:
+    SystemModelNoise system_model_noise_;
+};
+
+/**
+    * @brief Measurement vector measuring the robot position
+    *
+    * @param T Numeric scalar type
+    */
+template<typename T>
+class PositionMeasurement : public KalmanFilter::Vector<T, 3>
+{
+public:
+    KALMAN_VECTOR(PositionMeasurement, T, 3)
+
+    //! X-position
+    static constexpr size_t X = 0;
+    //! Y-Position
+    static constexpr size_t Y = 1;
+    //! Z-Position
+    static constexpr size_t Z = 2;
+
+    T x()   const { return (*this)[X]; }
+
+    T y()   const { return (*this)[Y]; }
+
+    T z()   const { return (*this)[Z]; }
+
+    T &x()  { return (*this)[X]; }
+
+    T &y()  { return (*this)[Y]; }
+
+    T &z()  { return (*this)[Z]; }
+
+};
+
+/**
+* @brief Measurement model for measuring the position of the robot
+*        using camera frame position.
+*
+*  The measured values are given by converting the position
+*  in the camera coordinate system to the inertial coordinate system
+*
+* @param T Numeric scalar type
+* @param Covariance Class template to determine the covariance representation
+*                       (as covariance matrix (StandardCovarianceBase) or as lower-triangular
+*                       covariance square root (SquareRootCovariance))
+*/
+template<typename T, template<class> class Covariance = KalmanFilter::StandardCovariance>
+class PositionMeasurementModel : public KalmanFilter::LinearMeasurementModel<State<T>, PositionMeasurement<T>, Covariance>
+{
+public:
+    //! State type shortcut definition
+    using S = Target3D::State<T>;
+    //! Measurement type shortcut definition
+    using M = Target3D::PositionMeasurement<T>;
+
+
+
+    struct MeasurementModelNoise
+    {
+      T sigma_x;
+      T sigma_theta;
+      T sigma_phi;
+    };
+    /**
+    * @brief Constructor
+    *
+    */
+    explicit PositionMeasurementModel(const MeasurementModelNoise & measurement_model_noise)
+    {
+        this->H << 1, 0, 0, 0, 0, 0,
+                   0, 0, 1, 0, 0, 0,
+                   0, 0, 0, 0, 1, 0;
+      measurement_model_noise_ = measurement_model_noise;
+    }
+
+    void setMeasurementModelNoise(const MeasurementModelNoise & measurement_model_noise)
+    {
+      measurement_model_noise_ = measurement_model_noise;
+    }
+
+    /**
+     * @brief Definition of measurement function
+     *
+     * This function maps the system state to the measurement that is expected
+     * to be received from the sensor assuming the system is currently in the
+     * estimated state.
+     *
+     * @param [in] x The system state in current time-step
+     * @returns The (predicted) sensor measurement for the system state
+     */
+    M h(const S& x) const override
+    {
+        M measurement;
+
+        measurement.x() = x.x();
+        measurement.y() = x.y();
+        measurement.z() = x.z();
+
+        return measurement;
+    }
+protected:
+    void updateCovariance(const M & m) override
+    {
+        const T camera_x_2 = m.x() * m.x();
+        const T tan_theta = m.y() / m.x();
+        const T tan_phi  = m.z() / m.x();
+        const T tan_theta_2 = tan_theta * tan_theta;
+        const T tan_phi_2 = tan_phi * tan_phi;
+        const T cos_theta =
+            m.x() / std::sqrt(m.y() * m.y() + m.x() * m.x());
+        const T cos_phi =
+            m.z() / std::sqrt(m.z() * m.z() + m.x() * m.x());
+        const T cos_theta_4 = cos_theta * cos_theta * cos_theta * cos_theta;
+        const T cos_phi_4 = cos_phi * cos_phi * cos_phi * cos_phi;
+
+        const T sigma_x_2 =
+          measurement_model_noise_.sigma_x * measurement_model_noise_.sigma_x;
+        const T sigma_theta_2 =
+          measurement_model_noise_.sigma_theta * measurement_model_noise_.sigma_theta;
+        const T sigma_phi_2 =
+          measurement_model_noise_.sigma_phi * measurement_model_noise_.sigma_phi;
+
+        const T sigma_1 = sigma_x_2 * tan_phi* tan_theta;
+        const T sigma_2 = sigma_x_2 * tan_theta;
+        const T sigma_3 = sigma_x_2 * tan_phi;
+        const T sigma_4 = sigma_x_2 * tan_theta_2 + sigma_theta_2 * camera_x_2 / cos_theta_4;
+        const T sigma_5 = sigma_x_2 * tan_phi_2 + sigma_phi_2 * camera_x_2 / cos_phi_4;
+
+        // clang-format off
+        this->R <<
+            sigma_x_2, sigma_2,  sigma_3,
+            sigma_2,   sigma_4,  sigma_1,
+            sigma_3,   sigma_1,  sigma_5;
+        // clang-format on
+    }
+private:
+    MeasurementModelNoise measurement_model_noise_;
+};
+}
+
+#endif //KALMAN_FILTER_TARGET_3D_HPP_
