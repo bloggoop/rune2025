@@ -30,6 +30,7 @@
 // ROS2
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/transform_stamped.hpp>
+#include <sensor_msgs/sensor_msgs/msg/imu.hpp>
 #include <rclcpp/publisher.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/subscription.hpp>
@@ -52,6 +53,7 @@ private:
   void getParams();
 
   void receiveData();
+  void receiveDemarcateData();
 
   void sendData(const autoaim_sys_interfaces::msg::SerialData::SharedPtr msg);
 
@@ -74,6 +76,7 @@ private:
   rclcpp::Subscription<autoaim_sys_interfaces::msg::SerialData>::SharedPtr target_sub_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::SerialData>::SharedPtr target_pub_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_dt_;
+  rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr pub_imu_;
   int tmp = 1;
   std::thread receive_thread_;
   const uint8_t SENT_SOF = 0x66;

@@ -1,9 +1,15 @@
-//
-// Created by ZJZ0 on 2024/1/14.
-//
+/*
+* @Author: Vergissmeinnicht zjz0@outlook.com
+* @Date: 2024-01-06 11:00:00
+* @LastEditors: Vergissmeinnicht zjz0@outlook.com
+* @FilePath: src/tracker_package/include/tracker_package/CV_Model.hpp
+* @Description: CV Model.
+*
+* Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved.
+*/
 
-#ifndef KALMAN_FILTER_TARGET_3D_HPP_
-#define KALMAN_FILTER_TARGET_3D_HPP_
+#ifndef TRACKER_PACKAGE__CV_MODEL_HPP_
+#define TRACKER_PACKAGE__CV_MODEL_HPP_
 
 #include "KalmanFilter/LKF/LinearSystemModel.hpp"
 #include "KalmanFilter/LKF/LinearMeasurementModel.hpp"
@@ -11,16 +17,16 @@
 #include <tuple>
 
 
-namespace Target3D
+namespace CV_Model
 {
 /**
-     * @brief System state vector-type for a 3DOF robot
-     *
-     * This is a system state for a very simple target that
-     * is characterized by its (x,y,z)-Position and (x,y,z)-Velocity.
-     *
-     * @param T Numeric scalar type
-     */
+ * @brief System state vector-type for a 3DOF robot
+ *
+ * This is a system state for a very simple target that
+ * is characterized by its (x,y,z)-Position and (x,y,z)-Velocity.
+ *
+ * @param T Numeric scalar type
+ */
 template<typename T>
 class State : public KalmanFilter::Vector<T, 6>
 {
@@ -57,35 +63,35 @@ public:
 };
 
 /**
-    * @brief System control-input vector-type for a 3DOF target
-     *
-     * None
-     *
-     * @param T Numeric scalar type
-     */
+ * @brief System control-input vector-type for a 3DOF target
+ *
+ * CV models do not have control-input
+ *
+ * @param T Numeric scalar type
+ */
 template<typename T>
 class Control : public KalmanFilter::Vector<T, 0> {};
 
 /**
- * @brief System model for a 3DOF robot
+ * @brief System model for a 3DOF robot in CV Model
  *
  * This is the system model defining how our robot moves from one
  * time-step to the next, i.e. how the system state evolves over time.
  *
  * @param T Numeric scalar type
  * @param Covariance Class template to determine the covariance representation
- *                       (as covariance matrix (StandardCovarianceBase) or as lower-triangular
- *                       coveriace square root (SquareRootCovariance))
+ *  (as covariance matrix (StandardCovarianceBase) or as lower-triangular
+ *  covariance square root (SquareRootCovariance))
  */
 template<typename T, template<class> class Covariance = KalmanFilter::StandardCovariance>
 class SystemModel : public KalmanFilter::LinearSystemModel<State<T>, Control<T>, Covariance>
 {
 public:
     //! State type shortcut definition
-    using S = Target3D::State<T>;
+    using S = CV_Model::State<T>;
 
     //! Control type shortcut definition
-    using C = Target3D::Control<T>;
+    using C = CV_Model::Control<T>;
 
     struct SystemModelNoise
     {
@@ -98,13 +104,13 @@ public:
       system_model_noise_ = system_model_noise;
     }
 
-    void setSystemModelNoise(const SystemModelNoise & system_model_noise)
+    void setNoise(const SystemModelNoise & system_model_noise)
     {
       system_model_noise_ = system_model_noise;
     }
 
     /**
-     * @brief Definition of (non-linear) state transition function
+     * @brief Definition of linear state transition function
      *
      * This function defines how the system state is propagated through time,
      * i.e. it defines in which state \f$\hat{x}_{k+1}\f$ is system is expected to
@@ -176,7 +182,6 @@ protected:
           0,                  0,                  0,                  0,                     t4 * sigma_z_2 / 4, t3 * sigma_z_2 / 2,
           0,                  0,                  0,                  0,                     t3 * sigma_z_2 / 2, t2 * sigma_z_2;
         // clang-format on
-
     }
 private:
     SystemModelNoise system_model_noise_;
@@ -200,11 +205,15 @@ public:
     //! Z-Position
     static constexpr size_t Z = 2;
 
+    KalmanFilter::SquareMatrix<T, 3> rot_camera2odom_   = Eigen::MatrixX<T>::Identity(3, 3);
+
     T x()   const { return (*this)[X]; }
 
     T y()   const { return (*this)[Y]; }
 
     T z()   const { return (*this)[Z]; }
+
+    KalmanFilter::SquareMatrix<T, 3> rot_camera2odom() const { return rot_camera2odom_; }
 
     T &x()  { return (*this)[X]; }
 
@@ -212,6 +221,7 @@ public:
 
     T &z()  { return (*this)[Z]; }
 
+  KalmanFilter::SquareMatrix<T, 3> & rot_camera2odom() { return rot_camera2odom_; }
 };
 
 /**
@@ -223,19 +233,17 @@ public:
 *
 * @param T Numeric scalar type
 * @param Covariance Class template to determine the covariance representation
-*                       (as covariance matrix (StandardCovarianceBase) or as lower-triangular
-*                       covariance square root (SquareRootCovariance))
+*  (as covariance matrix (StandardCovarianceBase) or as lower-triangular
+*  covariance square root (SquareRootCovariance))
 */
 template<typename T, template<class> class Covariance = KalmanFilter::StandardCovariance>
 class PositionMeasurementModel : public KalmanFilter::LinearMeasurementModel<State<T>, PositionMeasurement<T>, Covariance>
 {
 public:
     //! State type shortcut definition
-    using S = Target3D::State<T>;
+    using S = CV_Model::State<T>;
     //! Measurement type shortcut definition
-    using M = Target3D::PositionMeasurement<T>;
-
-
+    using M = CV_Model::PositionMeasurement<T>;
 
     struct MeasurementModelNoise
     {
@@ -243,9 +251,9 @@ public:
       T sigma_theta;
       T sigma_phi;
     };
+
     /**
     * @brief Constructor
-    *
     */
     explicit PositionMeasurementModel(const MeasurementModelNoise & measurement_model_noise)
     {
@@ -255,7 +263,7 @@ public:
       measurement_model_noise_ = measurement_model_noise;
     }
 
-    void setMeasurementModelNoise(const MeasurementModelNoise & measurement_model_noise)
+    void setNoise(const MeasurementModelNoise & measurement_model_noise)
     {
       measurement_model_noise_ = measurement_model_noise;
     }
@@ -309,10 +317,16 @@ protected:
         const T sigma_5 = sigma_x_2 * tan_phi_2 + sigma_phi_2 * camera_x_2 / cos_phi_4;
 
         // clang-format off
-        this->R <<
-            sigma_x_2, sigma_2,  sigma_3,
-            sigma_2,   sigma_4,  sigma_1,
-            sigma_3,   sigma_1,  sigma_5;
+        KalmanFilter::CovarianceMatrix<M> R_camera;
+        R_camera <<
+          sigma_x_2, sigma_2,  sigma_3,
+          sigma_2,   sigma_4,  sigma_1,
+          sigma_3,   sigma_1,  sigma_5;
+
+        const auto C_c2o = m.rot_camera2odom();
+
+        this->R << C_c2o * R_camera * C_c2o.transpose();
+
         // clang-format on
     }
 private:
@@ -320,4 +334,4 @@ private:
 };
 }
 
-#endif //KALMAN_FILTER_TARGET_3D_HPP_
+#endif //TRACKER_PACKAGE__CV_MODEL_HPP_

@@ -40,6 +40,7 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
     if (!serial_driver_->port()->is_open()) {
       serial_driver_->port()->open();
       receive_thread_ = std::thread(&RMSerialDriver::receiveData, this);
+//      receive_thread_ = std::thread(&RMSerialDriver::receiveDemarcateData, this);
     }
   } catch (const std::exception & ex) {
     RCLCPP_ERROR(
@@ -49,10 +50,6 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
 
   // Create Subscription
   //----------------------
-  target_sub_ = this->create_subscription<autoaim_sys_interfaces::msg::SerialData>(
-    "/serial/expect_PT_pose_test", rclcpp::SensorDataQoS(),
-    std::bind(&RMSerialDriver::sendData, this, std::placeholders::_1));
-
   debug_dt_ =
     this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
 
@@ -72,8 +69,13 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
   tf2_static_broadcaster_->sendTransform(t);
 
   using std::chrono::operator""ms;
-  timer_ = this->create_wall_timer(
-    1ms, std::bind(&RMSerialDriver::testSendData, this));
+//  timer_ = this->create_wall_timer(
+//    1ms, std::bind(&RMSerialDriver::testSendData, this));
+
+  pub_imu_ = this->create_publisher<sensor_msgs::msg::Imu>(
+    "/imu_stm32",
+    rclcpp::SensorDataQoS());
+
 }
 
 void RMSerialDriver::testSendData()
@@ -134,27 +136,27 @@ void RMSerialDriver::receiveData()
       if(
         crc16::Verify_CRC16_Check_Sum(reinterpret_cast<const uint8_t *>(&packet), sizeof(packet)))
       {
-        autoaim_sys_interfaces::msg::SerialData target;
-        // set publish msg
-        tf2::Quaternion q_(packet.x_q, packet.y_q, packet.z_q, packet.w_q);
-        q_.normalize();
-
-        target.pose.orientation = tf2::toMsg(q_);
-        target.cost = packet.time_stamp;
-        target.header.stamp = this->now();
-        target.header.frame_id = frame_name_;
+//        autoaim_sys_interfaces::msg::SerialData target;
+//        // set publish msg
+//        tf2::Quaternion q_(packet.x_q, packet.y_q, packet.z_q, -packet.w_q);
+//        q_.normalize();
+//
+//        target.pose.orientation = tf2::toMsg(q_);
+//        target.cost = packet.time_stamp;
+//        target.header.stamp = this->now();
+//        target.header.frame_id = frame_name_;
         // const rclcpp::Time now_stamp = this->now();
         // const double dt = (now_stamp - last_rec_stamp).seconds();
         // last_rec_stamp = now_stamp;
         // RCLCPP_INFO(this->get_logger(), "The dt is %lf", dt);
-//         std_msgs::msg::Float64 _dt;
-//         _dt.data = dt;
-//         debug_dt_->publish(_dt);
+         std_msgs::msg::Float64 _dt;
+         _dt.data = packet.time_stamp;
+         debug_dt_->publish(_dt);
 //        target_pub_->publish(target);
         geometry_msgs::msg::TransformStamped t;
-        t.header.stamp = start - rclcpp::Duration::from_nanoseconds(packet.time_stamp * 1000.0);
-        t.header.frame_id = "gimbal_frame";
+        t.header.stamp = start - rclcpp::Duration::from_nanoseconds(packet.time_stamp * 1000000);
         t.child_frame_id = "odom_frame";
+        t.header.frame_id = "gimbal_frame";
         // RCLCPP_INFO(this->get_logger(), "Quaternion: %lf, %lf, %lf, %lf", packet.x_q,
         // packet.y_q , packet.z_q, packet.w_q);
         tf2::Quaternion q(packet.x_q, packet.y_q, packet.z_q, -packet.w_q);
@@ -204,6 +206,51 @@ void RMSerialDriver::sendData(const autoaim_sys_interfaces::msg::SerialData::Sha
   } catch (const std::exception & ex) {
     RCLCPP_ERROR(get_logger(), "Error while sending data: %s", ex.what());
     reopenPort();
+  }
+}
+
+void RMSerialDriver::receiveDemarcateData()
+{
+  std::vector<uint8_t> data(sizeof(DemarcatePacket));
+  data.reserve(sizeof(DemarcatePacket));
+  while (rclcpp::ok()) {
+    try {
+      serial_driver_->port()->receive(data);
+      DemarcatePacket packet;
+      std::copy(data.begin(), data.end(), reinterpret_cast<uint8_t *>(&packet));
+      auto start = this->now();
+      if(
+        crc16::Verify_CRC16_Check_Sum(reinterpret_cast<const uint8_t *>(&packet), sizeof(packet)))
+      {
+        sensor_msgs::msg::Imu imu_msg;
+
+        std_msgs::msg::Float64 _dt;
+        _dt.data = packet.time_stamp;
+        debug_dt_->publish(_dt);
+
+        tf2::Quaternion q(packet.x_q, packet.y_q, packet.z_q, -packet.w_q);
+        q.normalize();
+
+        imu_msg.header.stamp = start - rclcpp::Duration::from_nanoseconds(packet.time_stamp * 1000000);;
+        imu_msg.orientation = tf2::toMsg(q);
+        imu_msg.header.frame_id = "IMU";
+        imu_msg.linear_acceleration.x = packet.accel[0];
+        imu_msg.linear_acceleration.y = packet.accel[1];
+        imu_msg.linear_acceleration.z = packet.accel[2];
+        imu_msg.angular_velocity.x = packet.gyro[0];
+        imu_msg.angular_velocity.y = packet.gyro[1];
+        imu_msg.angular_velocity.z = packet.gyro[2];
+
+        pub_imu_->publish(imu_msg);
+      }
+      else {
+        RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 20, "check error %X %X %X",packet.checksum,packet._EOF,packet._SOF);
+      }
+    } catch (const std::exception & ex) {
+      RCLCPP_ERROR_THROTTLE(
+        get_logger(), *get_clock(), 20, "Error while receiving data: %s", ex.what());
+      reopenPort();
+    }
   }
 }
 

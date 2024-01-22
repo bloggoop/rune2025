@@ -107,7 +107,7 @@ CamResult HKCam::uninit()
 CamResult HKCam::grab(unsigned char* frameBuf)
 {
   memset(&stConvertParam, 0, sizeof(MV_CC_PIXEL_CONVERT_PARAM));
-  nRet = MV_CC_GetImageBuffer(hCamera, &stOutFrame, 200);
+  nRet = MV_CC_GetImageBuffer(hCamera, &stOutFrame, 1000);
   CamResult res;
   if (nRet == MV_OK)
   {

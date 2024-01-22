@@ -100,10 +100,13 @@ void RosCam::captureFunc()
   int idx_ = 0;
   while (rclcpp::ok())
   {
+//    const auto before_grab = this->now();
     auto res = camera_->grab(image_msg_.data.data());
     if (res.ok())
     {
       camera_info_msg_.header.stamp = image_msg_.header.stamp = this->now();
+//      long time_cost_ms = ((rclcpp::Time)image_msg_.header.stamp - before_grab).to_rmw_time().nsec / 1000000;
+//      RCLCPP_INFO(this->get_logger(), "Time cost: %ld", time_cost_ms);
       camera_info_msg_.height = image_msg_.height = camera_->camHeight;
       camera_info_msg_.width = image_msg_.width = camera_->camWidth;
       image_msg_.step = image_msg_.width * 3;

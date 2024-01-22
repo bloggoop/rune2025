@@ -54,7 +54,7 @@
 #include "tf2_ros/transform_listener.h"
 
 #include "KalmanFilter/LKF/LinearKalmanFilter.hpp"
-#include "tracker_package/Target3D.hpp"
+#include "tracker_package/CV_Model.hpp"
 
 #include <chrono>
 #include <iostream>
@@ -65,11 +65,11 @@ namespace rm
 class TrackerNode : public rclcpp::Node
 {
   using T                        = double;
-  using State                    = Target3D::State<T>;
-  using Control                  = Target3D::Control<T>;
-  using SystemModel              = Target3D::SystemModel<T>;
-  using PositionMeasurement      = Target3D::PositionMeasurement<T>;
-  using PositionMeasurementModel = Target3D::PositionMeasurementModel<T>;
+  using State                    = CV_Model::State<T>;
+  using Control                  = CV_Model::Control<T>;
+  using SystemModel              = CV_Model::SystemModel<T>;
+  using PositionMeasurement      = CV_Model::PositionMeasurement<T>;
+  using PositionMeasurementModel = CV_Model::PositionMeasurementModel<T>;
 
   enum class TargetStatus
   {
