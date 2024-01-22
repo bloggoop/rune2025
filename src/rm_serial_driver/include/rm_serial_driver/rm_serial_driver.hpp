@@ -59,9 +59,6 @@ private:
 
   rclcpp::TimerBase::SharedPtr timer_;
   void testSendData(void);
-  double pitch_ = 0;
-  double yaw_ = 0;
-  double k = 1.0;
 
   void reopenPort();
   // Serial port

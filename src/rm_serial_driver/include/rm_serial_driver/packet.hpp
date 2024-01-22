@@ -22,57 +22,44 @@ namespace rm_serial_driver
 {
 struct SendPacket
 {
-  uint8_t CF_SOF;  // 0
-  uint8_t TgtStatus;
-  uint16_t PH1;
-//  int16_t Yaw;
-//  int16_t Pitch;
-  float Yaw;
-  float Pitch;
-  uint32_t posPredictTrackingCount;
-  uint16_t PH2;
-  uint8_t PH3;
-  uint8_t CF_EOF;  // 15
+  uint8_t CF_SOF{};  // 0
+  uint8_t TgtStatus{};
+  uint16_t PH1{};
+  float Yaw{};
+  float Pitch{};
+  uint32_t posPredictTrackingCount{};
+  uint16_t PH2{};
+  uint8_t PH3{};
+  uint8_t CF_EOF{};  // 15
   uint16_t checksum = 0; 
-}__attribute__((packed));
+} __attribute__((packed));
 
 struct ReceivePacket
 {
-  uint8_t _SOF;
-  float time_stamp;
-  float w_q;  // 四元数
-  float x_q;
-  float y_q;
-  float z_q;
-//  float accel[3];
-//  float gyro[3];
-//  float cov_meas[9];
-  uint8_t _EOF;
+  uint8_t REC_SOF{};
+  float time_stamp{};
+  float w_q{};  // 四元数
+  float x_q{};
+  float y_q{};
+  float z_q{};
+  uint8_t REC_EOF{};
   uint16_t checksum = 0; 
 } __attribute__((packed));  // 之后还会添加参数(暂时没把帧头帧尾删掉)
 
 struct DemarcatePacket
 {
-  uint8_t _SOF;
-  float time_stamp;
-  float w_q;  // 四元数
-  float x_q;
-  float y_q;
-  float z_q;
-  float accel[3];
-  float gyro[3];
-  float cov_meas[9];
-  uint8_t _EOF;
+  uint8_t REC_SOF{};
+  float time_stamp{};
+  float w_q{};  // 四元数
+  float x_q{};
+  float y_q{};
+  float z_q{};
+  float accel[3]{};
+  float gyro[3]{};
+  float cov_meas[9]{};
+  uint8_t REC_EOF{};
   uint16_t checksum = 0;
 } __attribute__((packed));
-
-
-inline ReceivePacket fromVector(const std::vector<uint8_t> & data)
-{
-  ReceivePacket packet;
-  std::copy(data.begin(), data.end(), reinterpret_cast<uint8_t *>(&packet));
-  return packet;
-}
 
 template <typename T>
 inline std::vector<uint8_t> toVector(const T & data)

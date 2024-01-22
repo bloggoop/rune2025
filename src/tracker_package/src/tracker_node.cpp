@@ -61,20 +61,15 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
 
   //Debug
   autoaim_sys_interfaces::msg::Armors odom_armors;
-  /*
-   * 现在获取了一些装甲板，对其进行分类
-   * 可以先按照数字识别和装甲板尺寸，建立匹配表，得到其属于哪类单位
-   *
-   * 根据装甲板标签判断类别，根据滤波器池信息判断是否为新出现的装甲板（是否需要新开滤波器）
-   */
+
   for (const auto & armor_msg : armors->armors)
   {
     geometry_msgs::msg::PoseStamped odom_frame_pose;
     geometry_msgs::msg::PoseStamped camera_frame_pose;
     camera_frame_pose.header.stamp = armors->header.stamp;
-    const double time_off = this->get_parameter("timestamp_offset").as_double();
     camera_frame_pose.header = armors->header;
-    camera_frame_pose.header.stamp.nanosec += time_off * 1000000;
+    const double time_offset = this->get_parameter("timestamp_offset").as_double();
+    camera_frame_pose.header.stamp.nanosec += time_offset * 1000000;
     camera_frame_pose.pose = armor_msg.pose;
     odom_frame_pose.header.stamp = armors->header.stamp;
     odom_frame_pose.header.frame_id = "odom_frame";
@@ -84,11 +79,11 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
     {
       tf2_buffer_->transform(camera_frame_pose, odom_frame_pose, "odom_frame");
       // 构造相机坐标系到惯性坐标系的旋转矩阵
-      const geometry_msgs::msg::TransformStamped camera2odom_tranform =
-        tf2_buffer_->lookupTransform("odom_frame", "camera_frame", armors->header.stamp);
+      const geometry_msgs::msg::TransformStamped camera2odom_transform =
+        tf2_buffer_->lookupTransform("odom_frame", "camera_frame", camera_frame_pose.header.stamp);
       const Eigen::Quaterniond camera2odom_quaternion(
-        camera2odom_tranform.transform.rotation.w, camera2odom_tranform.transform.rotation.x,
-        camera2odom_tranform.transform.rotation.y, camera2odom_tranform.transform.rotation.z);
+        camera2odom_transform.transform.rotation.w, camera2odom_transform.transform.rotation.x,
+        camera2odom_transform.transform.rotation.y, camera2odom_transform.transform.rotation.z);
       camera2odom_rotation = camera2odom_quaternion.toRotationMatrix();
     }
     catch (const tf2::TransformException &ex)
@@ -101,7 +96,6 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
     odom_armor.label = armor_msg.label;
     odom_armor.size = armor_msg.size;
     odom_armor.pose = odom_frame_pose.pose;
-//    RCLCPP_INFO(this->get_logger(), "is: %f", odom_armor.pose.position.x);
     odom_armors.armors.emplace_back(odom_armor);
 
     for (auto unit : units_)
@@ -110,7 +104,7 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
         unit.armors,
         [&now_time_stamp](const Armor & armor)
         {
-          return (now_time_stamp - armor.time_stamp).nanoseconds() > 40 * 1000000; //40ms
+          return (now_time_stamp - armor.time_stamp).nanoseconds() > 40 * 1000000; // 40ms
         });
 
       if (unit.armors.empty()) unit.target_status = TargetStatus::LOST;
@@ -118,7 +112,8 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
 
     // 单位丢失
     auto & match_unit = units_[label_2_index.at(armor_msg.label)];
-    if (TargetStatus::LOST == match_unit.target_status) {
+    if (TargetStatus::LOST == match_unit.target_status)
+    {
       State initial_x;
       initial_x.x() = odom_frame_pose.pose.position.x;
       initial_x.y() = odom_frame_pose.pose.position.y;
@@ -132,15 +127,15 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
       const auto m_sigma_x = this->get_parameter("measurement_sigma_x").as_double();
       const auto m_sigma_theta = this->get_parameter("measurement_sigma_theta").as_double();
       const auto m_sigma_phi = this->get_parameter("measurement_sigma_phi").as_double();
+
       Armor armor(initial_x, {p_sigma_x, p_sigma_y, p_sigma_z}, {m_sigma_x, m_sigma_theta, m_sigma_phi});
       armor.label = armor_msg.label;
       armor.size = armor_msg.size;
       armor.time_stamp = armors->header.stamp;
-//      armor.target_status = TargetStatus::TRACK;
-
       match_unit.unit_type = armor_msg.label;
       match_unit.target_status = TargetStatus::TRACK;
       match_unit.armors.push_back(armor);
+
       continue;
     }
 
@@ -151,16 +146,22 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
         const auto dt = (now_time_stamp - armor.time_stamp).to_chrono<std::chrono::milliseconds>();
         const auto predict_state = armor.system_model->f(armor.lkf->getState(), dt);
 
-        const auto dist_x_2 = (predict_state.x() - armor_msg.pose.position.x) * (predict_state.x() - armor_msg.pose.position.x);
-        const auto dist_y_2 = (predict_state.y() - armor_msg.pose.position.y) * (predict_state.y() - armor_msg.pose.position.y);
-        const auto dist_z_2 = (predict_state.z() - armor_msg.pose.position.z) * (predict_state.z() - armor_msg.pose.position.z);
-        const auto dist = std::sqrt(dist_x_2 + dist_y_2 + dist_z_2);
-        if (0 > dist) return false;
-        const auto v = dist / (dt.count() * 0.001);
-//        RCLCPP_INFO(this->get_logger(), "dist: %f", dist);
-//        RCLCPP_INFO(this->get_logger(), "dt: %ld", dt.count());
-//        RCLCPP_INFO(this->get_logger(), "V: %f", v);
-        return 1000000 > v;
+        const auto dist_x = predict_state.x() - armor_msg.pose.position.x;
+        const auto v_x = dist_x / dt.count();
+        const auto dist_y = predict_state.y() - armor_msg.pose.position.y;
+        const auto v_y = dist_y / dt.count();
+        const auto dist_z = predict_state.z() - armor_msg.pose.position.z;
+        const auto v_z = dist_z / dt.count();
+
+        const auto v = std::sqrt(v_x*v_x + v_y*v_y + v_z*v_z);
+        const auto filter_v =
+          std::sqrt(
+            predict_state.dx() * predict_state.dx() +
+            predict_state.dy() * predict_state.dy() +
+            predict_state.dz() * predict_state.dz());
+
+        return 10 * 1000 > std::abs(filter_v - v);
+
       });
 
     if (match_unit.armors.cend() == match_armor)
@@ -210,6 +211,7 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
 
     auto dt = (now_time_stamp - match_armor->time_stamp).to_chrono<std::chrono::milliseconds>();
 
+    // 更新噪声协方差矩阵控制变量
     const auto p_sigma_x = this->get_parameter("process_sigma_x").as_double();
     const auto p_sigma_y = this->get_parameter("process_sigma_y").as_double();
     const auto p_sigma_z = this->get_parameter("process_sigma_z").as_double();
@@ -228,10 +230,6 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
         return ss.str();
     };
     RCLCPP_INFO(this->get_logger(), "lkf cov: \n%s", toString(match_armor->lkf->getCovariance()).c_str());
-//    if (std::abs(x_lkf.x() - positionMeasurement.x() > 1000))
-//    {
-//      match_armor->system_model = odom_frame_pose.pose.position.x / 1000.0;
-//    }
   }
 
   odom_armors.header = armors->header;

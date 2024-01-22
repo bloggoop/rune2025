@@ -127,14 +127,26 @@ public:
     return f(x, dt);
   }
 
+  /**
+   * @brief Definition of linear state transition function (u = 0)
+   *
+   * This function defines how the system state is propagated through time,
+   * i.e. it defines in which state \f$\hat{x}_{k+1}\f$ is system is expected to
+   * be in time-step \f$k+1\f$ given the current state \f$x_k\f$ in step \f$k\f$ and
+   * the system control input \f$u\f$.
+   *
+   * @param [in] x The system state in current time-step
+   * @param [in] dt The sampling time
+   * @returns The (predicted) system state in the next time-step
+   */
   S f(const S &x, const std::chrono::milliseconds & dt) const
   {
     //! Predicted state vector after transition
     S x_next;
 
-    x_next.x() = x.x() + dt.count() * x.dx();
-    x_next.y() = x.y() + dt.count() * x.dy();
-    x_next.z() = x.z() + dt.count() * x.dz();
+    x_next.x()  = x.x() + dt.count() * x.dx();
+    x_next.y()  = x.y() + dt.count() * x.dy();
+    x_next.z()  = x.z() + dt.count() * x.dz();
     x_next.dx() = x.dx();
     x_next.dy() = x.dy();
     x_next.dz() = x.dz();
@@ -182,12 +194,12 @@ protected:
     const T sz_2 = system_model_noise_.sigma_z * system_model_noise_.sigma_z;
 
     this->Q <<
-      t4 * sx_2 / 4, t3 * sx_2 / 2,    0,             0,             0,             0,
-      t3 * sx_2 / 2, t2 * sx_2,        0,             0,             0,             0,
-      0,             0,                t4 * sy_2 / 4, t3 * sy_2 / 2, 0,             0,
-      0,             0,                t3 * sy_2 / 2, t2 * sy_2,     0,             0,
-      0,             0,                0,             0,             t4 * sz_2 / 4, t3 * sz_2 / 2,
-      0,             0,                0,             0,             t3 * sz_2 / 2, t2 * sz_2;
+      t4 * sx_2 / 4, t3 * sx_2 / 2, 0,             0,             0,             0,
+      t3 * sx_2 / 2, t2 * sx_2,     0,             0,             0,             0,
+      0,             0,             t4 * sy_2 / 4, t3 * sy_2 / 2, 0,             0,
+      0,             0,             t3 * sy_2 / 2, t2 * sy_2,     0,             0,
+      0,             0,             0,             0,             t4 * sz_2 / 4, t3 * sz_2 / 2,
+      0,             0,             0,             0,             t3 * sz_2 / 2, t2 * sz_2;
       // clang-format on
   }
 private:
@@ -227,7 +239,8 @@ public:
   KalmanFilter::SquareMatrix<T, 3>   rot_camera2odom() const { return rot_camera2odom_; }
   KalmanFilter::SquareMatrix<T, 3> & rot_camera2odom()       { return rot_camera2odom_; }
 private:
-  KalmanFilter::SquareMatrix<T, 3> rot_camera2odom_   = Eigen::MatrixX<T>::Identity(3, 3);
+  // ! Rotation from Camera frame to Odom frame
+  KalmanFilter::SquareMatrix<T, 3> rot_camera2odom_ = Eigen::MatrixX<T>::Identity(3, 3);
 };
 
 /**

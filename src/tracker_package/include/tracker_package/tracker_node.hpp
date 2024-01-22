@@ -66,7 +66,6 @@ class TrackerNode : public rclcpp::Node
 {
   using T                        = double;
   using State                    = CV_Model::State<T>;
-  using Control                  = CV_Model::Control<T>;
   using SystemModel              = CV_Model::SystemModel<T>;
   using PositionMeasurement      = CV_Model::PositionMeasurement<T>;
   using PositionMeasurementModel = CV_Model::PositionMeasurementModel<T>;
@@ -79,22 +78,22 @@ class TrackerNode : public rclcpp::Node
 
   struct Armor
   {
-    TargetStatus target_status = TargetStatus::TRACK;
-    rclcpp::Time time_stamp;
-    std::string label;
-    std::string size;
-    geometry_msgs::msg::Pose camera_frame_pose;
-    geometry_msgs::msg::Pose odom_frame_pose;
-    std::shared_ptr<SystemModel> system_model;
+    TargetStatus                              target_status = TargetStatus::TRACK;
+    rclcpp::Time                              time_stamp;
+    std::string                               label;
+    std::string                               size;
+    geometry_msgs::msg::Pose                  camera_frame_pose;
+    geometry_msgs::msg::Pose                  odom_frame_pose;
+    std::shared_ptr<SystemModel>              system_model;
     std::shared_ptr<PositionMeasurementModel> position_measurement_model;
     std::shared_ptr<KalmanFilter::LinearKalmanFilter<State>> lkf;
-    Armor(const State & initial_x,
-          const SystemModel::SystemModelNoise & system_model_noise,
+    Armor(const State                                           & initial_x,
+          const SystemModel::SystemModelNoise                   & system_model_noise,
           const PositionMeasurementModel::MeasurementModelNoise & measurement_model_noise)
     {
-      system_model = std::make_shared<SystemModel>(system_model_noise);
+      system_model               = std::make_shared<SystemModel>(system_model_noise);
       position_measurement_model = std::make_shared<PositionMeasurementModel>(measurement_model_noise);
-      lkf = std::make_shared<KalmanFilter::LinearKalmanFilter<State>>();
+      lkf                        = std::make_shared<KalmanFilter::LinearKalmanFilter<State>>();
       lkf->init(initial_x);
       KalmanFilter::SquareMatrix<T, 6> initial_P;
       initial_P <<
@@ -118,51 +117,47 @@ class TrackerNode : public rclcpp::Node
 
   struct Unit
   {
-    TargetStatus target_status = TargetStatus::LOST;
-//    std::string unit_label;
-    std::string unit_type;
+    TargetStatus       target_status = TargetStatus::LOST;
+    std::string        unit_type;
     std::vector<Armor> armors;
   };
 
   const std::unordered_map<std::string, int> label_2_index =
     {
-      {"One", 0},
-      {"Two", 1},
-      {"Three", 2},
-      {"Four", 3},
-      {"Five", 4},
+      {"One",     0},
+      {"Two",     1},
+      {"Three",   2},
+      {"Four",    3},
+      {"Five",    4},
       {"Outpost", 5},
-      {"Sentry", 6},
-      {"Base", 7},
+      {"Sentry",  6},
+      {"Base",    7},
     };
 
 private:
   std::array<Unit, 8> units_;
-  rclcpp::Time last_filter_time_stamp_;
-  State filter_state_;
+  rclcpp::Time        last_filter_time_stamp_;
+  State               filter_state_;
 
 
 
 
   // 设置话题名
-  const std::string kSubArmors_topicname_ = "/autoaim/armors";
+  const std::string kSubArmors_topicname_    = "/autoaim/armors";
   const std::string PubOdomArmors_topicname_ = "/tracker/armors";
-//  const std::string kSubPose_topicname_ = "/serial/PT_pose";
-//  const std::string kPubExpectPose_topicname_ = "/serial/expect_PT_pose";
   const std::string kDebug_KLF_dt_topicname_ = "/debug/KLF_dt";
+
   // 订阅
   rclcpp::Subscription<autoaim_sys_interfaces::msg::SerialData>::SharedPtr sub_pose_;
   // 发布
-//  rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr pub_pose_;
-//  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_dt_;
-  rclcpp::Publisher<autoaim_sys_interfaces::msg::Armors>::SharedPtr pub_odom_armors_;
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::Armors>::SharedPtr       pub_odom_armors_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackerDebug>::SharedPtr pub_tracker_debug_;
-  rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr pub_odom_units_;
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr        pub_odom_units_;
 
   // TF2
-  std::shared_ptr<tf2_ros::Buffer> tf2_buffer_{nullptr};
-  std::shared_ptr<tf2_ros::TransformListener> tf2_listener_{nullptr};
-  message_filters::Subscriber<autoaim_sys_interfaces::msg::Armors> armor_sub_;
+  std::shared_ptr<tf2_ros::Buffer>                                             tf2_buffer_{nullptr};
+  std::shared_ptr<tf2_ros::TransformListener>                                  tf2_listener_{nullptr};
+  message_filters::Subscriber<autoaim_sys_interfaces::msg::Armors>             armor_sub_{};
   std::shared_ptr<tf2_ros::MessageFilter<autoaim_sys_interfaces::msg::Armors>> tf2_filter_{nullptr};
 
 
