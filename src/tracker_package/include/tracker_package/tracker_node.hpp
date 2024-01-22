@@ -96,15 +96,15 @@ class TrackerNode : public rclcpp::Node
       position_measurement_model = std::make_shared<PositionMeasurementModel>(measurement_model_noise);
       lkf = std::make_shared<KalmanFilter::LinearKalmanFilter<State>>();
       lkf->init(initial_x);
-//      KalmanFilter::SquareMatrix<T, 6> initial_P;
-//      initial_P <<
-//        0.001, 0, 0, 0, 0, 0,
-//        0, 0.1, 0, 0, 0, 0,
-//        0, 0, 0.001, 0, 0, 0,
-//        0, 0, 0, 0.1, 0, 0,
-//        0, 0, 0, 0, 0.001, 0,
-//        0, 0, 0, 0, 0, 0.1;
-//      lkf->setCovariance(initial_P);
+      KalmanFilter::SquareMatrix<T, 6> initial_P;
+      initial_P <<
+          1000, 0.1,    0.1,  0.1,    0.1,  0.1,
+          0.1,  100000, 0.1,  0.1,    0.1,  0.1,
+          0.1,  0.1,    1000, 0.1,    0.1,  0.1,
+          0.1,  0.1,    0.1,  100000, 0.1,  0.1,
+          0.1,  0.1,    0.1,  0.1,    1000, 0.1,
+          0.1,  0.1,    0.1,  0.1,    0.1,  100000;
+      lkf->setCovariance(initial_P);
     }
   };
 

@@ -132,8 +132,6 @@ public:
 
         KalmanGain<Measurement> K = numerator * denominator.inverse();
 
-        std::cout << "K:\n" << K << "\n";
-
         // 2. Compute a posteriori state estimates
         x += K * ( z - m.h( x ) );
 

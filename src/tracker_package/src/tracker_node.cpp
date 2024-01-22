@@ -221,7 +221,7 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
 
     match_armor->lkf->predict(*match_armor->system_model, dt);
     match_armor->lkf->update(*match_armor->position_measurement_model, positionMeasurement);
-    auto toString = [&](const Eigen::MatrixXd mat)
+    auto toString = [&](const Eigen::MatrixXd & mat)
     {
         std::stringstream ss;
         ss << mat;
