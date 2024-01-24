@@ -32,9 +32,13 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
 {
   RCLCPP_WARN(get_logger(), "Start RMSerialDriver!");
 
+  RCLCPP_INFO(this->get_logger(), "get Params");
   getParams();
+  RCLCPP_INFO(this->get_logger(), "get Params over");
+  RCLCPP_INFO(this->get_logger(), "tf_buff");
   tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
   tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
+  RCLCPP_INFO(this->get_logger(), "tf_buff over");
   try
   {
     serial_driver_->init_port(device_name_, *device_config_);
@@ -51,11 +55,8 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
       get_logger(), "Error creating serial port: %s - %s", device_name_.c_str(), ex.what());
     throw ex;
   }
-
   // Create Subscription
   //----------------------
-  debug_dt_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
 
   this->declare_parameter("timestamp_offset", 0.0);
   tf2_static_broadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
@@ -80,6 +81,7 @@ RMSerialDriver::RMSerialDriver(const rclcpp::NodeOptions & options)
     "/imu_stm32",
     rclcpp::SensorDataQoS());
 
+  RCLCPP_INFO(this->get_logger(), "3");
 }
 
 void RMSerialDriver::testSendData()
@@ -135,6 +137,8 @@ RMSerialDriver::~RMSerialDriver()
 }
 void RMSerialDriver::receiveData()
 {
+  debug_dt_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
   std::vector<uint8_t> data(sizeof(ReceivePacket));
   data.resize(sizeof(ReceivePacket));
   while (rclcpp::ok())
@@ -144,7 +148,6 @@ void RMSerialDriver::receiveData()
       serial_driver_->port()->receive(data);
       ReceivePacket packet;
       std::copy(data.begin(), data.end(), reinterpret_cast<uint8_t *>(&packet));
-
       auto start = this->now();
 
       if (crc16::Verify_CRC16_Check_Sum(reinterpret_cast<const uint8_t *>(&packet), sizeof(packet)))

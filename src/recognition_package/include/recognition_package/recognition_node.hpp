@@ -66,6 +66,25 @@
 
 namespace rm
 {
+template <class T>
+concept Point2D = requires(T &t)
+{
+  t.x;
+  t.y;
+};
+
+template <class T>
+concept Point3D = requires(T &t)
+{
+  t.x; t.y; t.z;
+};
+
+template <class T>
+concept Rect = requires(T &t)
+{
+  t.x; t.y; t.height; t.width;
+};
+
 /**
  * @brief 识别
  *
@@ -338,7 +357,7 @@ private:
  * @return double 参数的平方值
  */
   template <typename T>
-  constexpr inline double
+  constexpr inline T
   square(const T & t) const
   {
     return t * t;
@@ -352,9 +371,7 @@ private:
  * @param t2 第二个点
  * @return double 两个点之间的欧几里德距离
  */
-  template <typename T>
-  requires requires(T & t)
-  { t.x; t.y; }
+  template <Point2D T>
   constexpr inline double
   dist2D(const T & t1, const T & t2) const
   {
@@ -369,9 +386,7 @@ private:
  * @param t2 第二个点
  * @return double 两个点之间的欧几里德距离
  */
-  template <typename T>
-  requires requires(T & t)
-  { t.x; t.y; t.z; }
+  template <Point3D T>
   constexpr inline double
   dist3D(const T & t1, const T & t2) const
   {
@@ -386,9 +401,7 @@ private:
  * @param size 图像大小
  * @return 矩形是否图像范围内
  */
-  template <typename T>
-  requires requires(T & t)
-  { t.x; t.y; t.height; t.width; }
+  template <Rect T>
   constexpr inline bool
   checkRectSafe(const T & t, const cv::Size & size) const
   {
@@ -410,9 +423,7 @@ private:
  * @return true 调整后的矩形在图像范围内\\
  * @return false 调整后的矩形超出图像范围，调整为完全包含图像
  */
-  template <typename T>
-  requires requires(T & t)
-  { t.x; t.y; t.height; t.width; }
+  template <Rect T>
   constexpr bool
   makeRectSafe(T & t, const cv::Size & size)
   {
