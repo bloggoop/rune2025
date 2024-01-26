@@ -11,6 +11,8 @@ from launch_ros.actions import Node
 
 
 def generate_launch_description():
+    serial_bridge_config = os.path.join(
+        get_package_share_directory('drivers'), 'config', 'serial_config.yaml')
     camera_params_ = os.path.join(
         get_package_share_directory('camera_sdk'), 'config', 'camParams.yaml')
     recognition_config = os.path.join(
@@ -28,6 +30,13 @@ def generate_launch_description():
         package='rclcpp_components',
         executable='component_container',
         composable_node_descriptions=[
+            ComposableNode(
+                package='drivers',
+                plugin='drivers::SerialBridge',
+                name='serial_bridge',
+                parameters=[serial_bridge_config],
+                extra_arguments=[{'use_intra_process_comms': True}],
+                ),
             # ComposableNode(
             #     package='camera_sdk',
             #     plugin='rmCamera::RosCam',
@@ -40,17 +49,18 @@ def generate_launch_description():
             #     name='recognition_package',
             #     parameters=[recognition_config, sub_pub_topic_name],
             #     extra_arguments=[{'use_intra_process_comms': True}]),
-            ComposableNode(
-                package='rm_serial_driver',
-                plugin='rm_serial_driver::RMSerialDriver',
-                name='rm_serial_driver',
-                parameters=[serial_driver_config],
-                extra_arguments=[{'use_intra_process_comms': True}]),
             # ComposableNode(
-            #     package='test_package',
-            #     plugin='TestNode',
-            #     name='test_node',
+            #     package='rm_serial_driver',
+            #     plugin='rm_serial_driver::RMSerialDriver',
+            #     name='rm_serial_driver',
+            #     parameters=[serial_driver_config],
             #     extra_arguments=[{'use_intra_process_comms': True}]),
+            ComposableNode(
+                package='test_package',
+                plugin='TestNode',
+                name='test_node',
+                extra_arguments=[{'use_intra_process_comms': True}],
+                ),
             # ComposableNode(
             #     package='tracker_package',
             #     plugin='rm::TrackerNode',
@@ -64,8 +74,9 @@ def generate_launch_description():
             #     extra_arguments=[{'use_intra_process_comms': True}]),
         ],
         output='both',
+        # on_exit=launch.actions   ,
         respawn=True,
-        respawn_delay=5
+        respawn_delay=5,
     )
 
     return LaunchDescription([sentry_auto_system])

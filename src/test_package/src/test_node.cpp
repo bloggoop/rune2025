@@ -28,6 +28,7 @@
 #include "autoaim_sys_interfaces/msg/armor.hpp"
 #include "autoaim_sys_interfaces/msg/armors.hpp"
 #include "autoaim_sys_interfaces/msg/debug_expense.hpp"
+#include "drivers_interfaces/msg/serial_data.hpp"
 
 class TestNode : public rclcpp::Node
 {
@@ -36,10 +37,23 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Armors>::SharedPtr       pub_armors_;
   rclcpp::TimerBase::SharedPtr timer1_;
   rclcpp::TimerBase::SharedPtr timer2_;
+  rclcpp::TimerBase::SharedPtr timer3_;
+  rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr pub_serial_;
 
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
   std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
+
+  struct SendPacket
+  {
+    uint8_t TgtStatus{};
+    uint16_t PH1{};
+    float Yaw{};
+    float Pitch{};
+    uint32_t posPredictTrackingCount{};
+    uint16_t PH2{};
+    uint8_t PH3{};
+  } __attribute__((packed));
 
 public:
   explicit TestNode(const rclcpp::NodeOptions & options)
@@ -50,6 +64,10 @@ public:
     pub_armors_ =
       this->create_publisher<autoaim_sys_interfaces::msg::Armors>(
         pub_armors_topic_name_, 10);
+    pub_serial_ =
+      this->create_publisher<drivers_interfaces::msg::SerialData>(
+        "/driver/serial/send", rclcpp::SensorDataQoS());
+
     using std::chrono::operator""ms;
     timer1_ =
       this->create_wall_timer(
@@ -59,6 +77,10 @@ public:
       this->create_wall_timer(
         1ms,
         std::bind(&TestNode::test_tf2_publish, this));
+    timer3_ =
+      this->create_wall_timer(
+        1ms,
+        std::bind(&TestNode::test_serial_send, this));
 
     tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
@@ -121,6 +143,19 @@ public:
     tf_broadcaster_->sendTransform(t);
   }
 
+  void test_serial_send()
+  {
+    drivers_interfaces::msg::SerialData serial_data;
+    serial_data.cmd = 1;
+    SendPacket sendPacket;
+    sendPacket.Yaw = 10.0 * sin(this->now().seconds());
+    sendPacket.Pitch = 20.0 * sin(this->now().seconds());
+    std::vector<uint8_t> data(sizeof(sendPacket));
+    memcpy(data.data(), &sendPacket, sizeof(sendPacket));
+    serial_data.data = data;
+
+    pub_serial_->publish(serial_data);
+  }
 };
 #include "rclcpp_components/register_node_macro.hpp"
 
