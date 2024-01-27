@@ -30,17 +30,28 @@
 #include <tf2_eigen/tf2_eigen.hpp>
 
 // ROS2
+#include <rclcpp/rclcpp.hpp>
 #include <geometry_msgs/msg/pose.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
+#include <geometry_msgs/msg/point_stamped.hpp>
 #include <geometry_msgs/msg/transform.hpp>
 #include <std_msgs/msg/float64.hpp>
+#include <sensor_msgs/msg/imu.hpp>
 
 #include "autoaim_sys_interfaces/msg/serial_data.hpp"
 #include "autoaim_sys_interfaces/msg/units.hpp"
-#include "geometry_msgs/msg/point_stamped.hpp"
-#include "rclcpp/rclcpp.hpp"
+#include "drivers_interfaces/msg/serial_data.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 
+// TF2
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/create_timer_ros.h>
+#include <tf2_ros/message_filter.h>
+#include <tf2_ros/transform_broadcaster.h>
+#include <tf2_ros/static_transform_broadcaster.h>
+
+// Protocol
+#include "fire_control_package/protocol.hpp"
 
 namespace rm
 {
@@ -50,18 +61,28 @@ public:
   explicit FireControlNode(const rclcpp::NodeOptions & options);
 
 private:
-  rclcpp::Subscription<autoaim_sys_interfaces::msg::Units>::SharedPtr sub_tracker_units_;
-  rclcpp::Publisher<autoaim_sys_interfaces::msg::SerialData>::SharedPtr pub_serial_data_;
-  rclcpp::TimerBase::SharedPtr timer_;
+  rclcpp::CallbackGroup::SharedPtr send_serial_group_ = create_callback_group(rclcpp::CallbackGroupType::Reentrant);
+  rclcpp::CallbackGroup::SharedPtr receive_serial_group_ = create_callback_group(rclcpp::CallbackGroupType::Reentrant);
+  rclcpp::CallbackGroup::SharedPtr sync_callback_group_ = create_callback_group(rclcpp::CallbackGroupType::MutuallyExclusive);
 
-  std::mutex sync_mutex_;
-  autoaim_sys_interfaces::msg::Units units_;
-  void syncStates(const autoaim_sys_interfaces::msg::Units::ConstSharedPtr & units);
+  rclcpp::Subscription<autoaim_sys_interfaces::msg::Units>::SharedPtr sub_tracker_units_;
+//  rclcpp::Publisher<autoaim_sys_interfaces::msg::SerialData>::SharedPtr pub_serial_data_;
+  rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr send_serial_data_;
+  rclcpp::Subscription<drivers_interfaces::msg::SerialData>::SharedPtr receive_serial_data_;
+  rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr pub_imu_;
+
+  void unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSharedPtr & units);
+  void receiveCallback(const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data);
 
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_dt_;
 
-  void controlGimbal();
+  std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
+  std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
+
+//  void controlGimbal();
 
 };
 }

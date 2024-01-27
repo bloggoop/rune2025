@@ -67,16 +67,16 @@ def generate_launch_description():
             #     name='tracker_package',
             #     parameters=[filter_config],
             #     extra_arguments=[{'use_intra_process_comms': True}]),
-            # ComposableNode(
-            #     package='fire_control_package',
-            #     plugin='rm::FireControlNode',
-            #     name='fire_control_package',
-            #     extra_arguments=[{'use_intra_process_comms': True}]),
+            ComposableNode(
+                package='fire_control_package',
+                plugin='rm::FireControlNode',
+                name='fire_control_package',
+                extra_arguments=[{'use_intra_process_comms': True}]),
         ],
         output='both',
-        # on_exit=launch.actions   ,
-        respawn=True,
-        respawn_delay=5,
+        # on_exit=launch.actions.Shutdown(),
+        # respawn=True,
+        # respawn_delay=5,
     )
 
     return LaunchDescription([sentry_auto_system])

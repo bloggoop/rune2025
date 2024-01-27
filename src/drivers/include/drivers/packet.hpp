@@ -16,7 +16,6 @@ namespace rm
 {
 struct SendPacket
 {
-//  uint8_t CF_SOF{};  // 0
   uint8_t TgtStatus{};
   uint16_t PH1{};
   float Yaw{};
@@ -24,8 +23,6 @@ struct SendPacket
   uint32_t posPredictTrackingCount{};
   uint16_t PH2{};
   uint8_t PH3{};
-//  uint8_t CF_EOF{};  // 15
-  uint16_t checksum = 0;
 } __attribute__((packed));
 }
 

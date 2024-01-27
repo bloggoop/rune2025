@@ -32,7 +32,7 @@ SerialBridge::SerialBridge(const rclcpp::NodeOptions & options)
 
   // Open Serial
   using std::chrono::operator""ms;
-  int error_num = 0;
+//  int error_num = 0;
   while (!openSerial())
   {
 //    ++error_num;
@@ -102,10 +102,8 @@ void SerialBridge::sendDataCallback(const drivers_interfaces::msg::SerialData::C
 //  auto send_func = std::bind((size_t (serial::Serial::*)(const std::vector<uint8_t> &data))&serial::Serial::write, &(*serial_), std::placeholders::_1);
   const auto send_func =
     [this](const std::vector<uint8_t> & data)
-    {
-//      RCLCPP_INFO(this->get_logger(), "send get one");
-      return this->serial_->write(data);
-    };
+    { return this->serial_->write(data); };
+
 //  RCLCPP_INFO(this->get_logger(), "size: %ld", send_msg->data.size());
   std::vector<uint8_t> data{};
   data.reserve(send_msg->data.size());
@@ -113,8 +111,14 @@ void SerialBridge::sendDataCallback(const drivers_interfaces::msg::SerialData::C
   {
     data.emplace_back(byte);
   }
-//  RCLCPP_INFO(this->get_logger(), "fuck: %ld", data.size());
   sendCrc16Data(send_msg->cmd, data, send_func);
+//  try
+//  {
+//  }
+//  catch (const serial::SerialException & e)
+//  {
+//    RCLCPP_ERROR(this->get_logger(), "Send failed: %s", e.what());
+//  }
 }
 
 void SerialBridge::receiveData()

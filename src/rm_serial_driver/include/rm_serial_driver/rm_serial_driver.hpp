@@ -67,8 +67,8 @@ private:
   std::string frame_name_ = "target";
   std::unique_ptr<drivers::serial_driver::SerialPortConfig> device_config_;
   std::unique_ptr<drivers::serial_driver::SerialDriver> serial_driver_;
-  std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
   std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
+  std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
   rclcpp::Subscription<autoaim_sys_interfaces::msg::SerialData>::SharedPtr target_sub_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::SerialData>::SharedPtr target_pub_;

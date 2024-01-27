@@ -45,6 +45,7 @@
 #include "autoaim_sys_interfaces/msg/serial_data.hpp"
 #include "autoaim_sys_interfaces/msg/tracker_debug.hpp"
 #include "autoaim_sys_interfaces/msg/units.hpp"
+#include "drivers_interfaces/msg/serial_data.hpp"
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
@@ -160,11 +161,14 @@ private:
   message_filters::Subscriber<autoaim_sys_interfaces::msg::Armors>             armor_sub_{};
   std::shared_ptr<tf2_ros::MessageFilter<autoaim_sys_interfaces::msg::Armors>> tf2_filter_{nullptr};
 
+  // Serial-TF2
+  rclcpp::CallbackGroup::SharedPtr tf2_publish_group = create_callback_group(rclcpp::CallbackGroupType::Reentrant);
 
 public:
   explicit TrackerNode(const rclcpp::NodeOptions & options);
 
   void armorsCallback(const autoaim_sys_interfaces::msg::Armors::ConstSharedPtr & armors);
+
 
     /**
    * @brief 计算给定参数的平方值

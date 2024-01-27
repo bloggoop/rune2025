@@ -69,14 +69,14 @@ public:
         "/driver/serial/send", rclcpp::SensorDataQoS());
 
     using std::chrono::operator""ms;
-    timer1_ =
-      this->create_wall_timer(
-        100ms,
-        std::bind(&TestNode::test_armor_publish, this));
-    timer2_ =
-      this->create_wall_timer(
-        1ms,
-        std::bind(&TestNode::test_tf2_publish, this));
+//    timer1_ =
+//      this->create_wall_timer(
+//        100ms,
+//        std::bind(&TestNode::test_armor_publish, this));
+//    timer2_ =
+//      this->create_wall_timer(
+//        1ms,
+//        std::bind(&TestNode::test_tf2_publish, this));
     timer3_ =
       this->create_wall_timer(
         1ms,

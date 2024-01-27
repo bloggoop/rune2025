@@ -39,7 +39,6 @@ void sendCrc16Data(uint8_t cmd, const std::vector<uint8_t> & data, const SendFun
   std::vector<uint8_t> packet;
   packet.reserve(data.size());
 
-
   packet.push_back(0xA5);
   packet.push_back(0x5A);
   packet.push_back(data_length);
@@ -57,7 +56,6 @@ void sendCrc16Data(uint8_t cmd, const std::vector<uint8_t> & data, const SendFun
 //  {
 //    std::cout << std::hex << (unsigned int )byte << "\n";
 //  }
-
   send_func(packet);
 }
 
