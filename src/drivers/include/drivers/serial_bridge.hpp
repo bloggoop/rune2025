@@ -24,8 +24,7 @@
 #include "std_msgs/msg/u_int8_multi_array.hpp"
 #include "drivers_interfaces/msg/serial_data.hpp"
 
-// Packet
-#include "packet.hpp"
+// Verify
 #include "verify/crc16.hpp"
 
 namespace drivers

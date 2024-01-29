@@ -148,8 +148,12 @@ public:
     drivers_interfaces::msg::SerialData serial_data;
     serial_data.cmd = 1;
     SendPacket sendPacket;
-    sendPacket.Yaw = 10.0 * sin(this->now().seconds());
-    sendPacket.Pitch = 20.0 * sin(this->now().seconds());
+//    sendPacket.Yaw = 40.0 * sin(this->now().nanoseconds() / 500000000.0);
+    sendPacket.Yaw = 40.0f;
+//    sendPacket.Pitch = 15.0 * sin(this->now().nanoseconds() / 500000000.0);
+    sendPacket.Pitch = 0.0f;
+    sendPacket.TgtStatus = 1;
+    sendPacket.posPredictTrackingCount = 40;
     std::vector<uint8_t> data(sizeof(sendPacket));
     memcpy(data.data(), &sendPacket, sizeof(sendPacket));
     serial_data.data = data;
