@@ -92,7 +92,7 @@ void FireControlNode::unitsCallback(const autoaim_sys_interfaces::msg::Units::Co
   pub_debug_yaw_->publish(yaw_msg);
   pub_debug_pitch_->publish(pitch_msg);
 
-  SEND_CMD_1 packet;
+  DownloadCMD_1 packet;
   packet.TgtStatus = 1;
   packet.Yaw = static_cast<float>(yaw);
   packet.Pitch = static_cast<float>(pitch);
@@ -111,7 +111,7 @@ void FireControlNode::receiveCallback(const drivers_interfaces::msg::SerialData:
 
   if (serial_data->cmd == 1)
   {
-    RECEIVE_CMD_1 receive_packet;
+    UploadCMD_1 receive_packet;
     if (serial_data->data.size() != sizeof(receive_packet))
     {
       RCLCPP_ERROR(this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(1)", serial_data->data.size(), sizeof(receive_packet));
@@ -139,7 +139,7 @@ void FireControlNode::receiveCallback(const drivers_interfaces::msg::SerialData:
   }
   else if (serial_data->cmd == 2)
   {
-    RECEIVE_CMD_2 receive_packet;
+    UploadCMD_2 receive_packet;
     if (serial_data->data.size() != sizeof(receive_packet))
     {
       RCLCPP_ERROR(this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(1)", serial_data->data.size(), sizeof(receive_packet));

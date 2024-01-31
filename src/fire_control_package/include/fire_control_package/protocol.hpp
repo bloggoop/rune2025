@@ -13,7 +13,7 @@
 
 namespace rm
 {
-  struct RECEIVE_CMD_1
+  struct UploadCMD_1
   {
     float INSTimeCost{};
     float q_w{};
@@ -22,7 +22,7 @@ namespace rm
     float q_z{};
   } __attribute__((__packed__));
 
-  struct RECEIVE_CMD_2
+  struct UploadCMD_2
   {
     float INSTimeCost{};
     float q_w{};
@@ -34,7 +34,7 @@ namespace rm
     float cov_meas[9]{};
   } __attribute__((__packed__));
 
-  struct SEND_CMD_1
+  struct DownloadCMD_1
   {
     uint8_t TgtStatus{};
     uint16_t PH1{};
