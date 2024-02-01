@@ -210,6 +210,7 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
     positionMeasurement.rot_camera2odom() = camera2odom_rotation;
 
     auto dt = (now_time_stamp - match_armor->time_stamp).to_chrono<std::chrono::milliseconds>();
+    match_armor->time_stamp = now_time_stamp;
 
     // 更新噪声协方差矩阵控制变量
     const auto p_sigma_x = this->get_parameter("process_sigma_x").as_double();
