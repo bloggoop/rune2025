@@ -30,6 +30,7 @@
 #include <unordered_map>
 #include <algorithm>
 #include <ranges>
+#include <queue>
 // clang-format on
 
 // Eigen
@@ -77,7 +78,7 @@ class TrackerNode : public rclcpp::Node
     TRACK
   };
 
-  struct Armor
+  struct ArmorTracker
   {
     TargetStatus                              target_status = TargetStatus::TRACK;
     rclcpp::Time                              time_stamp;
@@ -88,7 +89,7 @@ class TrackerNode : public rclcpp::Node
     std::shared_ptr<SystemModel>              system_model;
     std::shared_ptr<PositionMeasurementModel> position_measurement_model;
     std::shared_ptr<KalmanFilter::LinearKalmanFilter<State>> lkf;
-    Armor(const State                                           & initial_x,
+    ArmorTracker(const State                                           & initial_x,
           const SystemModel::SystemModelNoise                   & system_model_noise,
           const PositionMeasurementModel::MeasurementModelNoise & measurement_model_noise)
     {
@@ -120,7 +121,7 @@ class TrackerNode : public rclcpp::Node
   {
     TargetStatus       target_status = TargetStatus::LOST;
     std::string        unit_type;
-    std::vector<Armor> armors;
+    std::deque<ArmorTracker> armor_trackers;
   };
 
   const std::unordered_map<std::string, int> label_2_index =
