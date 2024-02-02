@@ -43,11 +43,16 @@ def generate_launch_description():
                 name='hk_camera',
                 parameters=[camera_params_],
                 extra_arguments=[{'use_intra_process_comms': True}]),
+            # ComposableNode(
+            #     package='recognition_package',
+            #     plugin='rm::RecognitionNode',
+            #     name='recognition_package',
+            #     parameters=[recognition_config, sub_pub_topic_name],
+            #     extra_arguments=[{'use_intra_process_comms': True}]),
             ComposableNode(
-                package='recognition_package',
-                plugin='rm::RecognitionNode',
-                name='recognition_package',
-                parameters=[recognition_config, sub_pub_topic_name],
+                package='apriltag_package',
+                plugin='rm::AprilTagNode',
+                name='apriltag_package',
                 extra_arguments=[{'use_intra_process_comms': True}]),
             # ComposableNode(
             #     package='rm_serial_driver',

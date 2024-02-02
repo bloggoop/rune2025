@@ -26,10 +26,12 @@
 #include "autoaim_sys_interfaces/msg/debug_expense.hpp"
 
 // OpenCV
-#include <opencv2/opencv.hpp>
+#include "apriltag_package/SolvePose.hpp"
+
+
 #include <apriltag/apriltag.h>
 #include <apriltag/tagStandard41h12.h>
-#include "apriltag_package/SolvePose.hpp"
+
 // clang-format on
 namespace rm
 {
@@ -91,6 +93,7 @@ public:
       sub_camera_info_topic_name_, rclcpp::SensorDataQoS(),
       std::bind(&AprilTagNode::cameraInfoCallback, this, std::placeholders::_1));
     // Publish armors messages.
+    debug_src_image_pub_        = image_transport::create_publisher(this, pub_debug_src_topic_name_);
     pub_armors_ =
       this->create_publisher<autoaim_sys_interfaces::msg::Armors>(
         pub_armors_topic_name_, 10);
@@ -179,9 +182,21 @@ public:
       armor_msg.pose.position.z  = t_vec.at<double>(1);
       armor_msg.pose.orientation = tf2::toMsg(tf2_quaternion);
       armors_msg.armors.emplace_back(armor_msg);
+
+      cv::line(*src_image_, cv::Point(det->p[0][0], det->p[0][1]),
+               cv::Point(det->p[1][0], det->p[1][1]), cv::Scalar(0, 0xff, 0), 2);
+      cv::line(*src_image_, cv::Point(det->p[0][0], det->p[0][1]),
+               cv::Point(det->p[3][0], det->p[3][1]), cv::Scalar(0, 0, 0xff), 2);
+      cv::line(*src_image_, cv::Point(det->p[1][0], det->p[1][1]),
+               cv::Point(det->p[2][0], det->p[2][1]), cv::Scalar(0xff, 0, 0), 2);
+      cv::line(*src_image_, cv::Point(det->p[2][0], det->p[2][1]),
+               cv::Point(det->p[3][0], det->p[3][1]), cv::Scalar(0xff, 0, 0), 2);
+      cv::drawFrameAxes(*src_image_, camera_info_.camera_matrix, camera_info_.dist_coeffs, r_vec, t_vec, 50, 10);
     }
     apriltag_detections_destroy(detections);
 //    if (UNLIKELY(armors_->empty())) return;
+    debug_src_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *src_image_).toImageMsg());
+    if (armors_msg.armors.empty()) return;
     pub_armors_->publish(armors_msg);
   }
 

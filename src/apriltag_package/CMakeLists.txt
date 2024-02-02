@@ -17,7 +17,7 @@ find_package(ament_cmake_auto REQUIRED)
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
 find_package(OpenCV 4.5.4 REQUIRED)
-
+find_package(apriltag 3.2 REQUIRED)
 ament_auto_find_build_dependencies()
 
 
@@ -25,7 +25,7 @@ ament_auto_add_library(apriltag_node SHARED
         DIRECTORY src)
 target_include_directories(apriltag_node PUBLIC ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(apriltag_node
-        ${OpenCV_LIBS})
+        ${OpenCV_LIBS} apriltag::apriltag)
 
 target_compile_features(apriltag_node PUBLIC c_std_99 cxx_std_20)  # Require C99 and C++17
 

@@ -8,8 +8,8 @@
  *
  * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved.
  */
-#ifndef RECOGNITION_PACKAGE__SOLVE_POSE_HPP_
-#define RECOGNITION_PACKAGE__SOLVE_POSE_HPP_
+#ifndef APRILTAG_PACKAGE__SOLVE_POSE_HPP_
+#define APRILTAG_PACKAGE__SOLVE_POSE_HPP_
 
 #define LIKELY(x) __builtin_expect(!!(x), 1)
 #define UNLIKELY(x) __builtin_expect(!!(x), 0)
@@ -41,4 +41,4 @@ public:
     cv::Mat & translation_vector);
 };
 }  // namespace rm
-#endif  // RECOGNITION_PACKAGE__SOLVE_POSE_HPP_
+#endif  // APRILTAG_PACKAGE__SOLVE_POSE_HPP_
