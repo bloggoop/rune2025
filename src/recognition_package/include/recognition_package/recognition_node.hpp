@@ -24,6 +24,7 @@
 #include <memory>
 #include <charconv>
 #include <string>
+#include <utility>
 #include <vector>
 #include <chrono>
 #include <string_view>
@@ -120,8 +121,8 @@ class RecognitionNode : public rclcpp::Node
     LightBar left_lightbar;  /**< 左灯条*/
     LightBar right_lightbar; /**< 右灯条*/
 
-    LightBarCouple(const cv::RotatedRect & left, const cv::RotatedRect & right)
-    : left_lightbar(left), right_lightbar(right) {}
+    LightBarCouple(cv::RotatedRect left, cv::RotatedRect right)
+    : left_lightbar(std::move(left)), right_lightbar(std::move(right)) {}
   };
   using LightBarCouples = std::vector<LightBarCouple>; // 灯条对组
 

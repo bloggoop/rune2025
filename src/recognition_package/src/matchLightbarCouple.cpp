@@ -24,13 +24,11 @@ RecognitionNode::matchLightbarCouple(
   }
 
   // 筛选出灯条对
-  for (auto left_lightbar = lightbars->cbegin(); left_lightbar != lightbars->cend();
-       ++left_lightbar)
+  for (auto left_lightbar = lightbars->cbegin(); left_lightbar != lightbars->cend(); ++left_lightbar)
   {
-    for (auto right_lightbar = left_lightbar + 1; right_lightbar != lightbars->cend();
-         ++right_lightbar)
+    for (auto right_lightbar = left_lightbar + 1; right_lightbar != lightbars->cend(); ++right_lightbar)
     {
-      cv::Point2f left_lightbar_points[4], right_lightbar_points[4];
+      cv::Point2f left_lightbar_points[4]{}, right_lightbar_points[4]{};
       left_lightbar->points(left_lightbar_points);
       right_lightbar->points(right_lightbar_points);
 
@@ -98,7 +96,6 @@ RecognitionNode::matchLightbarCouple(
       const double left_light_length = dist2D(left_lightbar_points[0], left_lightbar_points[1]);
       const double right_light_length = dist2D(right_lightbar_points[0], right_lightbar_points[1]);
       {
-        // TODO: 为啥不用方差
         const double length_ratio = cv::min(left_light_length, right_light_length) /
                                     cv::max(left_light_length, right_light_length);
         const bool length_ratio_in_range = length_ratio > params_.length_ratio_min;
@@ -164,7 +161,7 @@ RecognitionNode::matchLightbarCouple(
       lightbar_couples->emplace_back(*left_lightbar, *right_lightbar);
 
       // 不存入跨越了一个或多个灯条的灯条对，因为肯定不是装甲板，
-      // 而且单灯条在特征上像数字1，容易导致骗过数字识别
+      // 而且单灯条在特征上像数字1，容易导致导致数字识别误识别
       break;
     }
   }

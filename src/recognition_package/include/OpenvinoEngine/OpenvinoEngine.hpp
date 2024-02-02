@@ -12,6 +12,8 @@
 #ifndef OPENVINO_ENGINE__OPENVINO_ENGINE_HPP_
 #define OPENVINO_ENGINE__OPENVINO_ENGINE_HPP_
 
+#include <utility>
+
 #include "openvino/openvino.hpp"
 #include "utility"
 #include "opencv2/opencv.hpp"
@@ -108,13 +110,13 @@ public:
     const ov::Model & model,
     const ov::element::Type & input_type,
     const ov::Shape & input_shape,
-    const std::string & infer_device,
+    std::string  infer_device,
     const std::vector<std::string> & label_list)
   : model_(model.clone()),
     label_list_(label_list),
     input_type_(input_type),
     input_shape_(input_shape),
-    infer_device_(infer_device)
+    infer_device_(std::move(infer_device))
   {
     types_count_ = label_list_.size();
     preProcess(model_);
@@ -123,12 +125,12 @@ public:
     const std::string & model_path,
     const ov::element::Type & input_type,
     const ov::Shape & input_shape,
-    const std::string & infer_device,
+    std::string  infer_device,
     const std::vector<std::string> & label_list)
   : label_list_(label_list),
     input_type_(input_type),
     input_shape_(input_shape),
-    infer_device_(infer_device)
+    infer_device_(std::move(infer_device))
   {
     try
     {

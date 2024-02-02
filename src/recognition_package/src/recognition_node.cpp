@@ -27,20 +27,25 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
   num_classifier_ = std::make_shared<NumClassifier>(
     model_path_.model_01, model_path_.model_cla8);
   num_classifier_->classifier_threshold() = params_.classifier_threshold;
+
   RCLCPP_INFO(this->get_logger(), "Build Number Classifier over.");
   // Subscription image messages.
   RCLCPP_INFO(this->get_logger(), "Create subscription and publisher...");
   sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(
-    sub_image_topic_name_, rclcpp::SensorDataQoS(),
+    sub_image_topic_name_,
+    rclcpp::SensorDataQoS(),
     std::bind(&RecognitionNode::imageCallback, this, std::placeholders::_1));
+
   // Subscription camera_info_ messages.
   sub_camera_info_ = this->create_subscription<sensor_msgs::msg::CameraInfo>(
-    sub_camera_info_topic_name_, rclcpp::SensorDataQoS(),
+    sub_camera_info_topic_name_,
+    rclcpp::SensorDataQoS(),
     std::bind(&RecognitionNode::cameraInfoCallback, this, std::placeholders::_1));
+
   // Publish armors messages.
-  pub_armors_ =
-    this->create_publisher<autoaim_sys_interfaces::msg::Armors>(
-      pub_armors_topic_name_, 10);
+  pub_armors_ = this->create_publisher<autoaim_sys_interfaces::msg::Armors>(
+      pub_armors_topic_name_,
+      10);
   RCLCPP_INFO(this->get_logger(), "Create subscription and publisher over.");
 
   if (debug_)
@@ -49,9 +54,11 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
     RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher...");
     using std::chrono_literals::operator""ms;
     time_ = this->create_wall_timer(
-      100ms, std::bind(&RecognitionNode::paramsUpdater, this));
-    pub_debug_expense_ =
-      this->create_publisher<autoaim_sys_interfaces::msg::DebugExpense>(pub_debug_expense_topic_name_, 10);
+      100ms,
+      std::bind(&RecognitionNode::paramsUpdater, this));
+    pub_debug_expense_ = this->create_publisher<autoaim_sys_interfaces::msg::DebugExpense>(
+      pub_debug_expense_topic_name_,
+      10);
     debug_src_image_pub_        = image_transport::create_publisher(this, pub_debug_src_topic_name_);
     debug_rec_image_pub_        = image_transport::create_publisher(this, pub_debug_rec_topic_name_);
     debug_classifier_input_pub_ = image_transport::create_publisher(this, pub_debug_classifier_input_topic_name_);
@@ -186,6 +193,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     armors_msg.armors.emplace_back(armor_msg);
   }
   pub_armors_->publish(armors_msg);
+
   const auto total_end_stamp = this->now();
   debug_expense_.total = (total_end_stamp - total_start_stamp).to_chrono<std::chrono::microseconds>();
   debug_expense_.net_total = debug_expense_.total - debug_expense_.debug;

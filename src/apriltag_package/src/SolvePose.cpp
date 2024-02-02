@@ -43,12 +43,12 @@ SolvePose::solvePnP(
   if (UNLIKELY(false == cv::solvePnP(
       	object_points,
         image_points,
-	camera_matrix_,
+	      camera_matrix_,
         dist_coeffs_,
-	rotation_vector,
+	      rotation_vector,
       	translation_vector,
-	false,
-	cv::SOLVEPNP_IPPE)))
+	      false,
+	      cv::SOLVEPNP_IPPE_SQUARE)))
   {
     throw std::runtime_error("cv::solvePnP error.");
   }

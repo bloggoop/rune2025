@@ -82,21 +82,21 @@ RecognitionNode::getArmor(
       cv::Point2f(32.0, 0.0),
       cv::Point2f(32.0, 32.0),
       cv::Point2f(0.0, 32.0)};
-    cv::Mat rot;
+
+    std::array<cv::Point2f, 4> armor_angle_points;
     if (ArmorSize::SMALL == armor.armor_size)
     {
-      rot = cv::getPerspectiveTransform(armor.armor_angle_points, dst_points);
+      armor_angle_points = armor.armor_angle_points;
     }
     else
     {
-      const std::array<cv::Point2f, 4> armor_angle_points{
-        (armor.armor_angle_points[0] + ((armor.armor_angle_points[0] + armor.armor_angle_points[1]) / 2.0)) / 2.0,
-        (armor.armor_angle_points[1] + ((armor.armor_angle_points[0] + armor.armor_angle_points[1]) / 2.0)) / 2.0,
-        (armor.armor_angle_points[2] + ((armor.armor_angle_points[2] + armor.armor_angle_points[3]) / 2.0)) / 2.0,
-        (armor.armor_angle_points[3] + ((armor.armor_angle_points[2] + armor.armor_angle_points[3]) / 2.0)) / 2.0,
-      };
-      rot = cv::getPerspectiveTransform(armor_angle_points, dst_points);
+      armor_angle_points =
+        {(armor.armor_angle_points[0] + ((armor.armor_angle_points[0] + armor.armor_angle_points[1]) / 2.0)) / 2.0,
+         (armor.armor_angle_points[1] + ((armor.armor_angle_points[0] + armor.armor_angle_points[1]) / 2.0)) / 2.0,
+         (armor.armor_angle_points[2] + ((armor.armor_angle_points[2] + armor.armor_angle_points[3]) / 2.0)) / 2.0,
+         (armor.armor_angle_points[3] + ((armor.armor_angle_points[2] + armor.armor_angle_points[3]) / 2.0)) / 2.0};
     }
+    cv::Mat rot = cv::getPerspectiveTransform(armor_angle_points, dst_points);
     cv::warpPerspective((*channel_imgs_)[1], classifier_input, rot, cv::Size(32, 32));
     // 擦除灯条
     {
@@ -112,9 +112,7 @@ RecognitionNode::getArmor(
           classifier_input.at<uchar>(y, x) = 0;
           classifier_input.at<uchar>(31 - y, x) = 0;
         }
-
     }
-
 
     const auto start = this->now();
     const auto [label, confidence] = num_classifier_->classify(classifier_input);
@@ -131,7 +129,6 @@ RecognitionNode::getArmor(
         header.stamp = this->now();
         debug_classifier_input_pub_.publish(cv_bridge::CvImage(header, "mono8", classifier_input).toImageMsg()););
     }
-
 
     // Debug画图
     if (UNLIKELY(debug_params_.rec && debug_))

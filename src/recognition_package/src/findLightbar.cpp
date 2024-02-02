@@ -67,7 +67,9 @@ RecognitionNode::findLightbar(
     const cv::RotatedRect light_rect_minArea = cv::minAreaRect(light_contour);
     const cv::RotatedRect light_rect_ellipse = cv::fitEllipse(light_contour);
     cv::RotatedRect light_rect(
-      light_rect_minArea.center, light_rect_minArea.size, light_rect_ellipse.angle);
+      light_rect_minArea.center,
+      light_rect_minArea.size,
+      light_rect_ellipse.angle);
 
     // 灯条拟合度
     const double contour_fit_degree = contour_area / light_rect.size.area();
@@ -113,10 +115,7 @@ RecognitionNode::findLightbar(
     }
 
     // 修正角度
-    if (90.0 < light_rect.angle)
-    {
-      light_rect.angle -= 180.0;
-    }
+    if (90.0 < light_rect.angle) light_rect.angle -= 180.0;
 
     // 计算灯条拟合矩形的长宽比
     cv::Point2f light_rect_minArea_points[4];
@@ -196,7 +195,8 @@ RecognitionNode::findLightbar(
   // 按从左到右排序，方便下一步进行匹配装甲板
   std::ranges::sort(
     *lightbars,
-    [](const LightBar & left, const LightBar & right) { return left.center.x < right.center.x; });
+    [](const LightBar & left, const LightBar & right)
+    { return left.center.x < right.center.x; });
 
   if (UNLIKELY(debug_params_.rec && debug_))
   {

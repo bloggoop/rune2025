@@ -1,39 +1,39 @@
 /recognition_package:
   ros__parameters:
-   debug: true                  # 调试模式
-   debug_src: false                 # 显示原图
-   debug_rec: true                  # 显示识别图
-   debug_classifier_input: true                  # 显示数字识别输入
+   debug: true                                # 调试模式
+   debug_src: false                           # 显示原图
+   debug_rec: true                            # 显示识别图
+   debug_classifier_input: true               # 显示数字识别输入
    debug_lightbar_area: false                 # 显示面积筛除
-   debug_lightbar_fit_degree: false                 # 显示拟合度筛除
-   debug_lightbar_angle: false                 # 显示角度筛除
-   debug_lightbar_h_w_ratio: false                 # 显示长宽比筛除
-   debug_enemy_lightbar: false                 # 显示敌方灯条
-   debug_perpendicularity: false                 # 显示垂直度筛除
-   debug_angle_diff: false                 # 显示灯条对角度筛除
-   debug_length_ratio: false                 # 显示灯条对长度比筛除
-   debug_dist_length_ratio: false                 # 显示灯条对距离比筛除
-   debug_classifier: true                  # 显示数字识别
+   debug_lightbar_fit_degree: false           # 显示拟合度筛除
+   debug_lightbar_angle: false                # 显示角度筛除
+   debug_lightbar_h_w_ratio: false            # 显示长宽比筛除
+   debug_enemy_lightbar: false                # 显示敌方灯条
+   debug_perpendicularity: false              # 显示垂直度筛除
+   debug_angle_diff: false                    # 显示灯条对角度筛除
+   debug_length_ratio: false                  # 显示灯条对长度比筛除
+   debug_dist_length_ratio: false             # 显示灯条对距离比筛除
+   debug_classifier: true                     # 显示数字识别
    # 预处理参数
-   binarization_threshold_min: 100.0                 # 二值化阈值
+   binarization_threshold_min: 100.0          # 二值化阈值
    # 灯条检测参数
    find_contour_method: "CHAIN_APPROX_NONE"   # 轮廓拟合模式
-   contour_h_w_ratio_min: 2.5                   # 灯条长宽比最小值
-   contour_h_w_ratio_max: 13.0                  # 灯条长宽比最大值
-   contour_area_min: 15.0                  # 灯条面积最小值
-   contour_area_max: 15000.0               # 灯条面积最大值
-   contour_fit_degree_min: 0.37                  # 灯条拟合度最小值
+   contour_h_w_ratio_min: 2.5                 # 灯条长宽比最小值
+   contour_h_w_ratio_max: 13.0                # 灯条长宽比最大值
+   contour_area_min: 15.0                     # 灯条面积最小值
+   contour_area_max: 15000.0                  # 灯条面积最大值
+   contour_fit_degree_min: 0.37               # 灯条拟合度最小值
    lightbar_length_min: 20.0                  # 灯条长度最小值
    # 装甲板匹配参数
-   angle_diff_max: 8.0                   # 灯条角度差最大值
-   length_ratio_min: 0.75                  # 灯条长度比最大值
-   armor_perpendicularity_max: 60.0                  # 装甲板垂直度(degree)
-   mean_length_dist_ratio_min: 1.8                   # 灯条长度-距离比例最小值
-   mean_length_dist_ratio_max: 5.7                   # 灯条长度-距离比例最大值
+   angle_diff_max: 8.0                        # 灯条角度差最大值
+   length_ratio_min: 0.75                     # 灯条长度比最大值
+   armor_perpendicularity_max: 60.0           # 装甲板垂直度(degree)
+   mean_length_dist_ratio_min: 1.8            # 灯条长度-距离比例最小值
+   mean_length_dist_ratio_max: 5.7            # 灯条长度-距离比例最大值
    # 数字识别参数
-   classifier_threshold: 0.6                   # 数字识别阈值
-   model_01_path: "models/01/01.onnx"   # 01 model
-   model_cla8_path: "models/cla/cla.onnx" # cla model
+   classifier_threshold: 0.6                  # 数字识别阈值
+   model_01_path: "models/01/01.onnx"         # 01 model
+   model_cla8_path: "models/cla/cla.onnx"     # cla model
 
    # 装甲板尺寸
    lightbar_length: 55.0                  # 灯条长度

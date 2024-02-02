@@ -23,7 +23,7 @@ class SolvePose
 {
 private:
   cv::Mat             camera_matrix_ = cv::Mat::ones(3, 3, CV_64FC1);
-  std::vector<double> dist_coeffs_{};
+  std::vector<double> dist_coeffs_     {};
 
 public:
   SolvePose() = default;
