@@ -134,41 +134,54 @@ public:
 
     zarray_t *detections = apriltag_detector_detect(td, &im);
 
-    for (int i = 0; i < zarray_size(detections); i++) {
-      apriltag_detection_t *det;
-      zarray_get(detections, i, &det);
-
-    }
-    apriltag_detections_destroy(detections);
-//    if (UNLIKELY(armors_->empty())) return;
-
     // Publish armors
     autoaim_sys_interfaces::msg::Armors armors_msg;
     armors_msg.header.stamp    = image_msg->header.stamp;
     armors_msg.header.frame_id = "camera_frame";
 
-    // Build message
-//    for (const auto & armor : *armors_)
-//    {
-//      cv::Mat rot_mat;
-//      cv::Rodrigues(armor.r_vec, rot_mat);
-//
-//      const tf2::Matrix3x3 tf2_rot_mat(
-//        rot_mat.at<double>(0, 0), rot_mat.at<double>(0, 1), rot_mat.at<double>(0, 2),
-//        rot_mat.at<double>(1, 0), rot_mat.at<double>(1, 1), rot_mat.at<double>(1, 2),
-//        rot_mat.at<double>(2, 0), rot_mat.at<double>(2, 1), rot_mat.at<double>(2, 2));
-//      tf2::Quaternion tf2_quaternion;
-//      tf2_rot_mat.getRotation(tf2_quaternion);
-//
-//      autoaim_sys_interfaces::msg::Armor armor_msg;
-//      armor_msg.label            = armor.armor_label;
-//      armor_msg.size             = "Small";
-//      armor_msg.pose.position.x  = armor.t_vec.at<double>(2);
-//      armor_msg.pose.position.y  = -armor.t_vec.at<double>(0);
-//      armor_msg.pose.position.z  = armor.t_vec.at<double>(1);
-//      armor_msg.pose.orientation = tf2::toMsg(tf2_quaternion);
-//      armors_msg.armors.emplace_back(armor_msg);
-//    }
+    for (int i = 0; i < zarray_size(detections); i++)
+    {
+      apriltag_detection_t *det;
+      zarray_get(detections, i, &det);
+
+      const float l = 55;
+      std::array<cv::Point3f, 4> object =
+        {cv::Point3f(-l/2, l/2, 0),
+         cv::Point3f(l/2, l/2, 0),
+         cv::Point3f(l/2, -l/2, 0),
+         cv::Point3f(-l/2, -l/2, 0)};
+
+      std::array<cv::Point2f, 4> image =
+        {cv::Point2f(det->p[0][0], det->p[0][1]),
+         cv::Point2f(det->p[1][0], det->p[1][1]),
+         cv::Point2f(det->p[2][0], det->p[2][1]),
+         cv::Point2f(det->p[3][0], det->p[3][1])};
+
+      cv::Mat r_vec;
+      cv::Mat t_vec;
+      solve_->solvePnP(object, image, r_vec, t_vec);
+
+      cv::Mat rot_mat;
+      cv::Rodrigues(r_vec, rot_mat);
+
+      const tf2::Matrix3x3 tf2_rot_mat(
+        rot_mat.at<double>(0, 0), rot_mat.at<double>(0, 1), rot_mat.at<double>(0, 2),
+        rot_mat.at<double>(1, 0), rot_mat.at<double>(1, 1), rot_mat.at<double>(1, 2),
+        rot_mat.at<double>(2, 0), rot_mat.at<double>(2, 1), rot_mat.at<double>(2, 2));
+      tf2::Quaternion tf2_quaternion;
+      tf2_rot_mat.getRotation(tf2_quaternion);
+
+      autoaim_sys_interfaces::msg::Armor armor_msg;
+      armor_msg.label            = "Base";
+      armor_msg.size             = "Small";
+      armor_msg.pose.position.x  = t_vec.at<double>(2);
+      armor_msg.pose.position.y  = -t_vec.at<double>(0);
+      armor_msg.pose.position.z  = t_vec.at<double>(1);
+      armor_msg.pose.orientation = tf2::toMsg(tf2_quaternion);
+      armors_msg.armors.emplace_back(armor_msg);
+    }
+    apriltag_detections_destroy(detections);
+//    if (UNLIKELY(armors_->empty())) return;
     pub_armors_->publish(armors_msg);
   }
 
