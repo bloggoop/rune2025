@@ -89,9 +89,10 @@ class TrackerNode : public rclcpp::Node
     std::shared_ptr<SystemModel>              system_model;
     std::shared_ptr<PositionMeasurementModel> position_measurement_model;
     std::shared_ptr<KalmanFilter::LinearKalmanFilter<State>> lkf;
-    ArmorTracker(const State                                           & initial_x,
-          const SystemModel::SystemModelNoise                   & system_model_noise,
-          const PositionMeasurementModel::MeasurementModelNoise & measurement_model_noise)
+    ArmorTracker
+    (const State                                           & initial_x,
+     const SystemModel::SystemModelNoise                   & system_model_noise,
+     const PositionMeasurementModel::MeasurementModelNoise & measurement_model_noise)
     {
       system_model               = std::make_shared<SystemModel>(system_model_noise);
       position_measurement_model = std::make_shared<PositionMeasurementModel>(measurement_model_noise);
@@ -136,12 +137,18 @@ class TrackerNode : public rclcpp::Node
       {"Base",    7},
     };
 
+  struct FilterParams
+  {
+    SystemModel::SystemModelNoise system_model_noise{};
+    PositionMeasurementModel::MeasurementModelNoise measurement_model_noise{};
+  };
+
 private:
+  bool debug_ = false;
+  FilterParams filter_params_{};
   std::array<Unit, 8> units_;
   rclcpp::Time        last_filter_time_stamp_;
   State               filter_state_;
-
-
 
 
   // 设置话题名
@@ -170,6 +177,18 @@ public:
 
   void armorsCallback(const autoaim_sys_interfaces::msg::Armors::ConstSharedPtr & armors);
 
+   /**
+   * @brief 从ROS2参数服务器定义参数
+   */
+  void declareParams();
+   /**
+   * @brief 从ROS2参数服务器更新参数
+   */
+  void paramsUpdater();
+   /**
+   * @brief 从ROS2参数服务器检查参数
+   */
+  void checkParams();
 
     /**
    * @brief 计算给定参数的平方值
