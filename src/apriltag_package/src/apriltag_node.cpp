@@ -27,6 +27,8 @@
 
 // OpenCV
 #include <opencv2/opencv.hpp>
+#include <apriltag/apriltag.h>
+#include <apriltag/tagStandard41h12.h>
 #include "apriltag_package/SolvePose.hpp"
 // clang-format on
 namespace rm
@@ -70,6 +72,9 @@ private:
   image_transport::Publisher                                              debug_src_image_pub_;
   image_transport::Publisher                                              debug_rec_image_pub_;
   image_transport::Publisher                                              debug_classifier_input_pub_;
+
+  apriltag_family_t *tf = nullptr;
+  apriltag_detector_t *td = nullptr;
 #undef MAKE_CONST_SHARED
 #undef DEFINE_SHARED
 public:
@@ -89,8 +94,22 @@ public:
     pub_armors_ =
       this->create_publisher<autoaim_sys_interfaces::msg::Armors>(
         pub_armors_topic_name_, 10);
+
+    tf = tagStandard41h12_create();
+    td = apriltag_detector_create();
+    apriltag_detector_add_family(td, tf);
+
+    td->quad_decimate = 2.0;
+    td->quad_sigma = 0.0;
+    td->nthreads = 1;
+    td->debug = false;
+    td->refine_edges = true;
   }
-  ~AprilTagNode() {}
+  ~AprilTagNode() override
+  {
+    apriltag_detector_destroy(td);
+    tagStandard41h12_destroy(tf);
+  }
 
   /**
      * @brief 图像回调函数
@@ -109,7 +128,18 @@ public:
     }
 
     // rec
+    cv::cvtColor(*src_image_, *gray_img_, cv::COLOR_BGR2GRAY);
+    // Make an image_u8_t header for the Mat data
+    image_u8_t im = {gray_img_->cols, gray_img_->rows, gray_img_->cols, gray_img_->data};
 
+    zarray_t *detections = apriltag_detector_detect(td, &im);
+
+    for (int i = 0; i < zarray_size(detections); i++) {
+      apriltag_detection_t *det;
+      zarray_get(detections, i, &det);
+
+    }
+    apriltag_detections_destroy(detections);
 //    if (UNLIKELY(armors_->empty())) return;
 
     // Publish armors
