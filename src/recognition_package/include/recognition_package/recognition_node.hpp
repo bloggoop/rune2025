@@ -69,8 +69,7 @@ namespace rm
 template <class T>
 concept Point2D = requires(T &t)
 {
-  t.x;
-  t.y;
+  t.x; t.y;
 };
 
 template <class T>
