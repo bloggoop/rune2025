@@ -4,6 +4,6 @@
     process_sigma_x: 10000.0
     process_sigma_y: 10000.0
     process_sigma_z: 1000.0
-    measurement_sigma_x: 5000.0
-    measurement_sigma_theta: 2.5e-6
-    measurement_sigma_phi: 3.5e-6
+    measurement_sigma_x: 70.7107
+    measurement_sigma_theta: 2.5e-3
+    measurement_sigma_phi: 3.5e-3
