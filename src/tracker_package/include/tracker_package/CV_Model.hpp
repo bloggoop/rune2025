@@ -144,9 +144,9 @@ public:
     //! Predicted state vector after transition
     S x_next;
 
-    x_next.x()  = x.x() + dt.count() * x.dx();
-    x_next.y()  = x.y() + dt.count() * x.dy();
-    x_next.z()  = x.z() + dt.count() * x.dz();
+    x_next.x()  = x.x() + dt.count() / 1000.0 * x.dx();
+    x_next.y()  = x.y() + dt.count() / 1000.0 * x.dy();
+    x_next.z()  = x.z() + dt.count() / 1000.0 * x.dz();
     x_next.dx() = x.dx();
     x_next.dy() = x.dy();
     x_next.dz() = x.dz();
@@ -176,7 +176,7 @@ protected:
 
   void updateCovariance(const std::chrono::milliseconds & sampling_time) override
   {
-    const T t = sampling_time.count();
+    const T t = sampling_time.count() / 1000.0;
     // clang-format off
     this->A <<
       1, t, 0, 0, 0, 0,
@@ -313,7 +313,7 @@ protected:
   void updateCovariance(const M & m) override
   {
     const T camera_x_2 = m.x() * m.x();
-    const T tan_theta  = m.y() / m.x();
+    const T tan_theta  = -m.y() / m.x();
     const T tan_phi    = m.z() / m.x();
 
     const T tan_theta_2 = tan_theta * tan_theta;
@@ -330,8 +330,8 @@ protected:
     const T sigma_theta_2 = m_noise.sigma_theta * m_noise.sigma_theta;
     const T sigma_phi_2   = m_noise.sigma_phi   * m_noise.sigma_phi;
 
-    const T sigma_1 = sigma_x_2 * tan_phi* tan_theta;
-    const T sigma_2 = sigma_x_2 * tan_theta;
+    const T sigma_1 = -sigma_x_2 * tan_phi* tan_theta;
+    const T sigma_2 = -sigma_x_2 * tan_theta;
     const T sigma_3 = sigma_x_2 * tan_phi;
     const T sigma_4 = sigma_x_2 * tan_theta_2 + sigma_theta_2 * camera_x_2 / cos_theta_4;
     const T sigma_5 = sigma_x_2 * tan_phi_2   + sigma_phi_2   * camera_x_2 / cos_phi_4;
