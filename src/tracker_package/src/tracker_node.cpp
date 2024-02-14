@@ -41,7 +41,7 @@ TrackerNode::TrackerNode(const rclcpp::NodeOptions & options)
   // Register a callback with tf2_ros::MessageFilter to be called when transforms are available
   tf2_filter_->registerCallback(&TrackerNode::armorsCallback, this);
 
-  this->declare_parameter("timestamp_offset", 1.0);
+  this->declare_parameter("timestamp_offset", 1.5);
   this->declare_parameter("process_sigma_x", 0.0);
   this->declare_parameter("process_sigma_y", 0.0);
   this->declare_parameter("process_sigma_z", 0.0);
@@ -69,7 +69,8 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
     camera_frame_pose.header.stamp = armors->header.stamp;
     camera_frame_pose.header = armors->header;
     const double time_offset = this->get_parameter("timestamp_offset").as_double();
-    camera_frame_pose.header.stamp.nanosec += time_offset * 1000000;
+  
+    camera_frame_pose.header.stamp.nanosec -= time_offset * 1000000;
     camera_frame_pose.pose = armor_msg.pose;
     odom_frame_pose.header.stamp = armors->header.stamp;
     odom_frame_pose.header.frame_id = "odom_frame";
@@ -154,11 +155,11 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
           const auto predict_state = armor.system_model->f(armor.lkf->getState(), dt);
 
           const auto dist_x = predict_state.x() - armor_msg.pose.position.x;
-          const auto v_x = dist_x / static_cast<double>(dt.count());
+          const auto v_x = dist_x / static_cast<double>(dt.count()) / 1000.0;
           const auto dist_y = predict_state.y() - armor_msg.pose.position.y;
-          const auto v_y = dist_y / static_cast<double>(dt.count());
+          const auto v_y = dist_y / static_cast<double>(dt.count()) / 1000.0;
           const auto dist_z = predict_state.z() - armor_msg.pose.position.z;
-          const auto v_z = dist_z / static_cast<double>(dt.count());
+          const auto v_z = dist_z / static_cast<double>(dt.count()) / 1000.0;
 
           const auto v = std::sqrt(v_x*v_x + v_y*v_y + v_z*v_z);
           const auto filter_v =
@@ -232,7 +233,7 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
         ss << mat;
         return ss.str();
     };
-    RCLCPP_INFO(this->get_logger(), "lkf cov: \n%s", toString(match_armor->lkf->getCovariance()).c_str());
+    //RCLCPP_INFO(this->get_logger(), "lkf cov: \n%s", toString(match_armor->lkf->getCovariance()).c_str());
   }
 
   odom_armors.header = armors->header;
