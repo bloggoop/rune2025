@@ -320,7 +320,8 @@ protected:
     const T tan_phi_2   = tan_phi   * tan_phi;
 
     const T cos_theta = m.x() / std::sqrt( m.y()*m.y() + m.x()*m.x() );
-    const T cos_phi   = m.z() / std::sqrt( m.z()*m.z() + m.x()*m.x() );
+    //const T cos_phi   = m.z() / std::sqrt( m.z()*m.z() + m.x()*m.x() );
+    const T cos_phi   = m.x() / std::sqrt( m.z()*m.z() + m.x()*m.x() );
 
     const T cos_theta_4 = cos_theta * cos_theta * cos_theta * cos_theta;
     const T cos_phi_4   = cos_phi   * cos_phi   * cos_phi   * cos_phi;
