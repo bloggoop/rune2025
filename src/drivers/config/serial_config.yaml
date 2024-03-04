@@ -1,6 +1,6 @@
 /serial_bridge:
   ros__parameters:
-    port: /dev/ttyACM0
+    port: /dev/ttySTM32
     baud_rate: 460800
     byte_size: 8
     stop_bits: "1"
