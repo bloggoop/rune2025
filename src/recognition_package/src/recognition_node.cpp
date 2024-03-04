@@ -188,7 +188,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     armor_msg.size             = ArmorSize::SMALL == armor.armor_size ? "Small" : "Big";
     armor_msg.pose.position.x  = armor.t_vec.at<double>(2);
     armor_msg.pose.position.y  = -armor.t_vec.at<double>(0);
-    armor_msg.pose.position.z  = armor.t_vec.at<double>(1);
+    armor_msg.pose.position.z  = -armor.t_vec.at<double>(1);
     armor_msg.pose.orientation = tf2::toMsg(tf2_quaternion);
     armors_msg.armors.emplace_back(armor_msg);
   }
