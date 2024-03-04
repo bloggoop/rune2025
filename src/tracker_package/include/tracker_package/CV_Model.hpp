@@ -1,21 +1,16 @@
 /*
-* @Author: Vergissmeinnicht zjz0@outlook.com
-* @Date: 2024-01-06 11:00:00
-* @LastEditors: Vergissmeinnicht zjz0@outlook.com
-* @FilePath: src/tracker_package/include/tracker_package/CV_Model.hpp
-* @Description: CV Model.
-*
-* Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved.
-*/
+ * @Author: Zheng Junzhe
+ * @Email zjz0@outlook.com
+ * @Date: 2024/2/9 18:17
+ * @FilePath: CV_Model.hpp
+ * @Description:
+ *
+ */
+#ifndef KALMAN_FILTER_CV_MODEL_HPP
+#define KALMAN_FILTER_CV_MODEL_HPP
 
-#ifndef TRACKER_PACKAGE__CV_MODEL_HPP_
-#define TRACKER_PACKAGE__CV_MODEL_HPP_
-
-#include "KalmanFilter/LKF/LinearSystemModel.hpp"
-#include "KalmanFilter/LKF/LinearMeasurementModel.hpp"
 #include "KalmanFilter/LKF/LinearKalmanFilter.hpp"
-#include <tuple>
-
+#include "KalmanFilter/LKF/LinearModel.hpp"
 
 namespace CV_Model
 {
@@ -31,35 +26,35 @@ template<typename T>
 class State : public KalmanFilter::Vector<T, 6>
 {
 public:
-    KALMAN_VECTOR(State, T, 6)
+  KALMAN_VECTOR(KalmanFilter, State, T, 6)
 
-    //! X-position
-    static constexpr size_t X            = 0;
-    //! X-Velocity
-    static constexpr size_t DERIVATIVE_X = 1;
-    //! Y-position
-    static constexpr size_t Y            = 2;
-    //! Y-Velocity
-    static constexpr size_t DERIVATIVE_Y = 3;
-    //! Z-position
-    static constexpr size_t Z            = 4;
-    //! Z-Velocity
-    static constexpr size_t DERIVATIVE_Z = 5;
+  //! X-position
+  static constexpr size_t X            = 0;
+  //! X-Velocity
+  static constexpr size_t DERIVATIVE_X = 1;
+  //! Y-position
+  static constexpr size_t Y            = 2;
+  //! Y-Velocity
+  static constexpr size_t DERIVATIVE_Y = 3;
+  //! Z-position
+  static constexpr size_t Z            = 4;
+  //! Z-Velocity
+  static constexpr size_t DERIVATIVE_Z = 5;
 
 
-    T x()   const { return (*this)[X]; }
-    T y()   const { return (*this)[Y]; }
-    T z()   const { return (*this)[Z]; }
-    T dx()  const { return (*this)[DERIVATIVE_X]; }
-    T dy()  const { return (*this)[DERIVATIVE_Y]; }
-    T dz()  const { return (*this)[DERIVATIVE_Z]; }
+  T x()   const { return (*this)[X]; }
+  T y()   const { return (*this)[Y]; }
+  T z()   const { return (*this)[Z]; }
+  T dx()  const { return (*this)[DERIVATIVE_X]; }
+  T dy()  const { return (*this)[DERIVATIVE_Y]; }
+  T dz()  const { return (*this)[DERIVATIVE_Z]; }
 
-    T &x()  { return (*this)[X]; }
-    T &y()  { return (*this)[Y]; }
-    T &z()  { return (*this)[Z]; }
-    T &dx() { return (*this)[DERIVATIVE_X]; }
-    T &dy() { return (*this)[DERIVATIVE_Y]; }
-    T &dz() { return (*this)[DERIVATIVE_Z]; }
+  T &x()  { return (*this)[X]; }
+  T &y()  { return (*this)[Y]; }
+  T &z()  { return (*this)[Z]; }
+  T &dx() { return (*this)[DERIVATIVE_X]; }
+  T &dy() { return (*this)[DERIVATIVE_Y]; }
+  T &dz() { return (*this)[DERIVATIVE_Z]; }
 };
 
 /**
@@ -83,8 +78,8 @@ class Control : public KalmanFilter::Vector<T, 0> {};
  *  (as covariance matrix (StandardCovarianceBase) or as lower-triangular
  *  covariance square root (SquareRootCovariance))
  */
-template<typename T, template<class> class Covariance = KalmanFilter::StandardCovariance>
-class SystemModel : public KalmanFilter::LinearSystemModel<State<T>, Control<T>, Covariance>
+template<typename T, typename TimeUnitBase = std::chrono::milliseconds, template<class> class CovarianceBase = KalmanFilter::Covariance>
+class SystemModel : public KalmanFilter::LinearSystemModel<State<T>, Control<T>, TimeUnitBase, CovarianceBase>
 {
 public:
   //! State type shortcut definition
@@ -92,6 +87,9 @@ public:
 
   //! Control type shortcut definition
   using C = CV_Model::Control<T>;
+
+  //! Time Unit
+  using TimeUnit = TimeUnitBase;
 
   struct SystemModelNoise
   {
@@ -119,12 +117,12 @@ public:
    *
    * @param [in] x The system state in current time-step
    * @param [in] u The control vector input
-   * @param [in] dt The sampling time
+   * @param [in] sampling_time The sampling time
    * @returns The (predicted) system state in the next time-step
    */
-  S f(const S &x, [[maybe_unused]] const C &u, std::chrono::milliseconds dt) const override
+  S f(const S& x, [[maybe_unused]] const C& u, const TimeUnit& sampling_time) const override
   {
-    return f(x, dt);
+    return f(x, sampling_time);
   }
 
   /**
@@ -139,14 +137,14 @@ public:
    * @param [in] dt The sampling time
    * @returns The (predicted) system state in the next time-step
    */
-  S f(const S &x, const std::chrono::milliseconds & dt) const
+  S f(const S& x, const TimeUnit& dt) const
   {
     //! Predicted state vector after transition
     S x_next;
 
-    x_next.x()  = x.x() + dt.count() / 1000.0 * x.dx();
-    x_next.y()  = x.y() + dt.count() / 1000.0 * x.dy();
-    x_next.z()  = x.z() + dt.count() / 1000.0 * x.dz();
+    x_next.x()  = x.x() + dt.count() / 1e3 * x.dx();
+    x_next.y()  = x.y() + dt.count() / 1e3 * x.dy();
+    x_next.z()  = x.z() + dt.count() / 1e3 * x.dz();
     x_next.dx() = x.dx();
     x_next.dy() = x.dy();
     x_next.dz() = x.dz();
@@ -157,16 +155,16 @@ public:
 protected:
   SystemModel()
   {
-    this->A <<
-      1, 0, 0, 0, 0, 0,
+    this->F <<
+            1, 0, 0, 0, 0, 0,
       0, 1, 0, 0, 0, 0,
       0, 0, 1, 0, 0, 0,
       0, 0, 0, 1, 0, 0,
       0, 0, 0, 0, 1, 0,
       0, 0, 0, 0, 0, 1;
 
-    this->Q <<
-      0.1, 0,  0,   0,  0,   0,
+    this->P <<
+            0.1, 0,  0,   0,  0,   0,
       0,   50, 0,   0,  0,   0,
       0,   0,  0.1, 0,  0,   0,
       0,   0,  0,   50, 0,   0,
@@ -174,17 +172,22 @@ protected:
       0,   0,  0,   0,  0,   50;
   }
 
-  void updateCovariance(const std::chrono::milliseconds & sampling_time) override
+  void updateTransform(const TimeUnit& sampling_time) override
   {
-    const T t = sampling_time.count() / 1000.0;
-    // clang-format off
-    this->A <<
-      1, t, 0, 0, 0, 0,
+    const T t = sampling_time.count() / 1e3;
+    this->F <<
+            1, t, 0, 0, 0, 0,
       0, 1, 0, 0, 0, 0,
       0, 0, 1, t, 0, 0,
       0, 0, 0, 1, 0, 0,
       0, 0, 0, 0, 1, t,
       0, 0, 0, 0, 0, 1;
+  }
+
+  void updateCovariance(const TimeUnit& sampling_time) override
+  {
+    const T t = sampling_time.count();
+    // clang-format off
 
     const T t2 = t * t;
     const T t3 = t * t * t;
@@ -193,14 +196,14 @@ protected:
     const T sy_2 = system_model_noise_.sigma_y * system_model_noise_.sigma_y;
     const T sz_2 = system_model_noise_.sigma_z * system_model_noise_.sigma_z;
 
-    this->Q <<
-      t4 * sx_2 / 4, t3 * sx_2 / 2, 0,             0,             0,             0,
+    this->P <<
+            t4 * sx_2 / 4, t3 * sx_2 / 2, 0,             0,             0,             0,
       t3 * sx_2 / 2, t2 * sx_2,     0,             0,             0,             0,
       0,             0,             t4 * sy_2 / 4, t3 * sy_2 / 2, 0,             0,
       0,             0,             t3 * sy_2 / 2, t2 * sy_2,     0,             0,
       0,             0,             0,             0,             t4 * sz_2 / 4, t3 * sz_2 / 2,
       0,             0,             0,             0,             t3 * sz_2 / 2, t2 * sz_2;
-      // clang-format on
+    // clang-format on
   }
 private:
   SystemModelNoise system_model_noise_;
@@ -215,7 +218,7 @@ template<typename T>
 class PositionMeasurement : public KalmanFilter::Vector<T, 3>
 {
 public:
-  KALMAN_VECTOR(PositionMeasurement, T, 3)
+  KALMAN_VECTOR(KalmanFilter, PositionMeasurement, T, 3)
 
   //! X-position
   static constexpr size_t X = 0;
@@ -240,7 +243,7 @@ public:
   KalmanFilter::SquareMatrix<T, 3> & rot_camera2odom()       { return rot_camera2odom_; }
 private:
   // ! Rotation from Camera frame to Odom frame
-  KalmanFilter::SquareMatrix<T, 3> rot_camera2odom_ = Eigen::MatrixX<T>::Identity(3, 3);
+  KalmanFilter::SquareMatrix<T, 3> rot_camera2odom_ = KalmanFilter::SquareMatrix<T, 3>::Identity();
 };
 
 /**
@@ -255,8 +258,8 @@ private:
  *  (as covariance matrix (StandardCovarianceBase) or as lower-triangular
  *  covariance square root (SquareRootCovariance))
  */
-template<typename T, template<class> class Covariance = KalmanFilter::StandardCovariance>
-class PositionMeasurementModel : public KalmanFilter::LinearMeasurementModel<State<T>, PositionMeasurement<T>, Covariance>
+template<typename T, template<class> class CovarianceBase = KalmanFilter::Covariance>
+class PositionMeasurementModel : public KalmanFilter::LinearMeasurementModel<State<T>, PositionMeasurement<T>, CovarianceBase>
 {
 public:
   //! State type shortcut definition
@@ -276,10 +279,10 @@ public:
    */
   explicit PositionMeasurementModel(const MeasurementModelNoise & measurement_model_noise)
   {
-      this->H <<
-          1, 0, 0, 0, 0, 0,
-          0, 0, 1, 0, 0, 0,
-          0, 0, 0, 0, 1, 0;
+    this->H <<
+            1, 0, 0, 0, 0, 0,
+      0, 0, 1, 0, 0, 0,
+      0, 0, 0, 0, 1, 0;
 
     measurement_model_noise_ = measurement_model_noise;
   }
@@ -299,32 +302,31 @@ public:
    * @param [in] x The system state in current time-step
    * @returns The (predicted) sensor measurement for the system state
    */
-   M h(const S& x) const override
+  M h(const S& x) const override
   {
-      M measurement;
+    M measurement;
 
-      measurement.x() = x.x();
-      measurement.y() = x.y();
-      measurement.z() = x.z();
+    measurement.x() = x.x();
+    measurement.y() = x.y();
+    measurement.z() = x.z();
 
-      return measurement;
+    return measurement;
   }
 protected:
   void updateCovariance(const M & m) override
   {
-    const T camera_x_2 = m.x() * m.x();
+    const T camera_x_2 =  m.x() * m.x();
     const T tan_theta  = -m.y() / m.x();
-    const T tan_phi    = m.z() / m.x();
+    const T tan_phi    =  m.z() / m.x();
 
     const T tan_theta_2 = tan_theta * tan_theta;
     const T tan_phi_2   = tan_phi   * tan_phi;
 
     const T cos_theta = m.x() / std::sqrt( m.y()*m.y() + m.x()*m.x() );
-    //const T cos_phi   = m.z() / std::sqrt( m.z()*m.z() + m.x()*m.x() );
     const T cos_phi   = m.x() / std::sqrt( m.z()*m.z() + m.x()*m.x() );
 
     const T cos_theta_4 = cos_theta * cos_theta * cos_theta * cos_theta;
-    const T cos_phi_4   = cos_phi   * cos_phi   * cos_phi   * cos_phi;
+    const T cos_phi_4   = cos_phi * cos_phi * cos_phi * cos_phi;
 
     const auto m_noise = measurement_model_noise_;
     const T sigma_x_2     = m_noise.sigma_x     * m_noise.sigma_x;
@@ -340,17 +342,16 @@ protected:
     // clang-format off
     KalmanFilter::CovarianceMatrix<M> R_camera;
     R_camera <<
-      sigma_x_2, sigma_2,  sigma_3,
+             sigma_x_2, sigma_2,  sigma_3,
       sigma_2,   sigma_4,  sigma_1,
       sigma_3,   sigma_1,  sigma_5;
 
     const auto C_c2o = m.rot_camera2odom();
 
-    this->R << C_c2o * R_camera * C_c2o.transpose();
+    this->P << C_c2o * R_camera * C_c2o.transpose();
   }
 private:
   MeasurementModelNoise measurement_model_noise_;
 };
 }
-
-#endif //TRACKER_PACKAGE__CV_MODEL_HPP_
+#endif // KALMAN_FILTER_CV_MODEL_HPP
