@@ -92,6 +92,12 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
       RCLCPP_WARN(this->get_logger(), "Failure %s\n", ex.what());
     }
 
+    // TODO:之后删掉这个抽象操作，统一单位
+    odom_frame_pose.pose.position.x *= 1000.0;
+    odom_frame_pose.pose.position.y *= 1000.0;
+    odom_frame_pose.pose.position.z *= 1000.0;
+
+
     // Debug
     autoaim_sys_interfaces::msg::Armor odom_armor;
     odom_armor.label = armor_msg.label;
