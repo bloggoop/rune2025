@@ -19,8 +19,6 @@ def generate_launch_description():
         get_package_share_directory('recognition_package'), 'config', 'recognition_params.yaml')
     sub_pub_topic_name = os.path.join(
         get_package_share_directory('recognition_package'), 'config', 'sub_pub_topic_name.yaml')
-    serial_driver_config = os.path.join(
-        get_package_share_directory('rm_serial_driver'), 'config', 'serial_driver.yaml')
     filter_config = os.path.join(
         get_package_share_directory('tracker_package'), 'config', 'filter_params.yaml')
 
@@ -30,13 +28,13 @@ def generate_launch_description():
         package='rclcpp_components',
         executable='component_container',
         composable_node_descriptions=[
-            # ComposableNode(
-            #     package='drivers',
-            #     plugin='drivers::SerialBridge',
-            #     name='serial_bridge',
-            #     parameters=[serial_bridge_config],
-            #     extra_arguments=[{'use_intra_process_comms': True}],
-            #     ),
+            ComposableNode(
+                package='drivers',
+                plugin='drivers::SerialBridge',
+                name='serial_bridge',
+                parameters=[serial_bridge_config],
+                extra_arguments=[{'use_intra_process_comms': True}],
+                ),
             # ComposableNode(
             #     package='camera_sdk',
             #     plugin='rmCamera::RosCam',
@@ -60,17 +58,17 @@ def generate_launch_description():
             #     name='test_node',
             #     extra_arguments=[{'use_intra_process_comms': True}],
             #     ),
-            ComposableNode(
-                package='tracker_package',
-                plugin='rm::TrackerNode',
-                name='tracker_package',
-                parameters=[filter_config],
-                extra_arguments=[{'use_intra_process_comms': True}]),
             # ComposableNode(
-            #     package='fire_control_package',
-            #     plugin='rm::FireControlNode',
-            #     name='fire_control_package',
+            #     package='tracker_package',
+            #     plugin='rm::TrackerNode',
+            #     name='tracker_package',
+            #     parameters=[filter_config],
             #     extra_arguments=[{'use_intra_process_comms': True}]),
+            ComposableNode(
+                package='fire_control_package',
+                plugin='rm::FireControlNode',
+                name='fire_control_package',
+                extra_arguments=[{'use_intra_process_comms': True}]),
         ],
         output='both',
         # on_exit=launch.actions.Shutdown(),
