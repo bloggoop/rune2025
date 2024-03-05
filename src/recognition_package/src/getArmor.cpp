@@ -156,18 +156,7 @@ RecognitionNode::getArmor(
         cv::circle(*debug_img_, armor.lightbar_angle_points[0], 2, color, 2);
         cv::circle(*debug_img_, armor.lightbar_angle_points[1], 2, color, 2);
         cv::circle(*debug_img_, armor.lightbar_angle_points[2], 2, color, 2);
-        cv::circle(*debug_img_, armor.lightbar_angle_points[3], 2, color, 2);
-        const std::string size_name = ArmorSize::SMALL == armor.armor_size ? "Small" : "Big";
-        cv::drawFrameAxes(
-          *debug_img_,
-          camera_info_.camera_matrix, camera_info_.dist_coeffs,
-          armor.r_vec, armor.t_vec,
-          50, 10);
-      cv::putText(
-        *debug_img_,
-        "AS   : " + size_name,
-        armor.center_2d + cv::Point2d(-100, -30 + 80),
-        cv::FONT_HERSHEY_TRIPLEX, 1.0, cv::Scalar(255, 0, 255)););
+        cv::circle(*debug_img_, armor.lightbar_angle_points[3], 2, color, 2););
     }
 
     if ("No" == label) continue;
@@ -192,6 +181,12 @@ RecognitionNode::getArmor(
     {
       COMPUTE_EXPENSE(
         debug_expense_.debug, +=,
+        const std::string size_name = ArmorSize::SMALL == armor.armor_size ? "Small" : "Big";
+        cv::putText(
+          *debug_img_,
+          "AS   : " + size_name,
+          armor.center_2d + cv::Point2d(-100, -30 + 80),
+          cv::FONT_HERSHEY_TRIPLEX, 1.0, cv::Scalar(255, 0, 255));
         cv::putText(
           *debug_img_,
           "Unit: " + label,
