@@ -166,23 +166,8 @@ RecognitionNode::getArmor(
       cv::putText(
         *debug_img_,
         "AS   : " + size_name,
-        armor.center_2d + cv::Point2d(-100, -30),
+        armor.center_2d + cv::Point2d(-100, -30 + 80),
         cv::FONT_HERSHEY_TRIPLEX, 1.0, cv::Scalar(255, 0, 255)););
-    }
-    if (UNLIKELY(debug_params_.classifier && debug_))
-    {
-      COMPUTE_EXPENSE(
-        debug_expense_.debug, +=,
-        cv::putText(
-          *debug_img_,
-          "Unit: " + label,
-          armor.center_2d + cv::Point2d(-100, 0),
-          cv::FONT_HERSHEY_TRIPLEX, 1.0, cv::Scalar(255, 0, 255));
-        cv::putText(
-          *debug_img_,
-          "CM:   " + std::to_string(confidence),
-          armor.center_2d + cv::Point2d(-100, 30),
-          cv::FONT_HERSHEY_TRIPLEX, 1.0, cv::Scalar(255, 0, 255)););
     }
 
     if ("No" == label) continue;
@@ -191,6 +176,33 @@ RecognitionNode::getArmor(
 
     // 存入装甲板
     armors->emplace_back(armor);
+
+    if (UNLIKELY(debug_params_.rec && debug_))
+    {
+      COMPUTE_EXPENSE(
+        debug_expense_.debug, +=,
+          cv::drawFrameAxes(
+            *debug_img_,
+            camera_info_.camera_matrix, camera_info_.dist_coeffs,
+            armor.r_vec, armor.t_vec,
+            50, 10););
+    }
+
+    if (UNLIKELY(debug_params_.classifier && debug_))
+    {
+      COMPUTE_EXPENSE(
+        debug_expense_.debug, +=,
+        cv::putText(
+          *debug_img_,
+          "Unit: " + label,
+          armor.center_2d + cv::Point2d(-100, 0 + 80),
+          cv::FONT_HERSHEY_TRIPLEX, 1.0, cv::Scalar(255, 0, 255));
+        cv::putText(
+          *debug_img_,
+          "CM:   " + std::to_string(confidence),
+          armor.center_2d + cv::Point2d(-100, 30 + 80),
+          cv::FONT_HERSHEY_TRIPLEX, 1.0, cv::Scalar(255, 0, 255)););
+    }
   }
 }
 }  // namespace rm
