@@ -46,7 +46,7 @@ RecognitionNode::matchLightbarCouple(
         // 垂直度筛选
         // TODO: 未更改原参数，原参数为为0.3，对应为 1.045 rad 约为 60度
         const double armor_perpendicularity_max =
-          cos(params_.armor_perpendicularity_max / 180.0 * CV_PI);
+          std::abs(std::cos(params_.armor_perpendicularity_max / 180.0 * CV_PI));
         const double armor_perpendicularity = abs(v0_normalize.dot(v1_normalize));
         const bool perpendicularity_in_range =
           armor_perpendicularity_max > armor_perpendicularity;
