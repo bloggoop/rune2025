@@ -70,7 +70,7 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
     camera_frame_pose.header = armors->header;
     const double time_offset = this->get_parameter("timestamp_offset").as_double();
   
-    camera_frame_pose.header.stamp.nanosec += time_offset * 1000000;
+//    camera_frame_pose.header.stamp.nanosec += time_offset * 1000000;
     camera_frame_pose.pose = armor_msg.pose;
     odom_frame_pose.header.stamp = armors->header.stamp;
     odom_frame_pose.header.frame_id = "odom_frame";
