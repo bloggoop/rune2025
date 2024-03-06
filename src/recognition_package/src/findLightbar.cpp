@@ -147,7 +147,16 @@ RecognitionNode::findLightbar(
     }
 
     // 长宽比
-    double h_w_ratio = light_rect_rebuild.size.height / light_rect_rebuild.size.width;
+    // TODO: 重新审查流程，替换此处理
+    double h_w_ratio;
+    if (light_rect_rebuild.size.height > light_rect_rebuild.size.width)
+    {
+      h_w_ratio = light_rect_rebuild.size.height / light_rect_rebuild.size.width;
+    }
+    else
+    {
+      h_w_ratio = light_rect_rebuild.size.width / light_rect_rebuild.size.height;
+    }
     const bool ratio_in_range =
       h_w_ratio_min_revise < h_w_ratio && h_w_ratio < params_.contour_h_w_ratio_max;
     if (!ratio_in_range)
