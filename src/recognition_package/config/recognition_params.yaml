@@ -31,7 +31,7 @@
    mean_length_dist_ratio_min: 1.8            # 灯条长度-距离比例最小值
    mean_length_dist_ratio_max: 5.7            # 灯条长度-距离比例最大值
    # 数字识别参数
-   classifier_threshold: 0.6                  # 数字识别阈值
+   classifier_threshold: 0.7                  # 数字识别阈值
    model_01_path: "models/01/01.onnx"         # 01 model
    model_cla8_path: "models/cla/cla.onnx"     # cla model
 
