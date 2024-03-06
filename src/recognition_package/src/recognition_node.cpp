@@ -130,6 +130,13 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   // 将 ROS2 sensor_msgs::msg::Image message 转换为 cv::Mat
   *src_image_ = cv_bridge::toCvShare(image_msg, "bgr8")->image;
 
+  // Publish Recognition image
+  if (UNLIKELY(debug_params_.rec && debug_))
+  {
+    COMPUTE_EXPENSE(
+      debug_expense_.debug, +=,
+      debug_rec_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *debug_img_).toImageMsg()));
+  }
   // Debug
   if (UNLIKELY(debug_params_.src && debug_))
   {
