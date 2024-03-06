@@ -107,7 +107,7 @@ RecognitionNode::getArmor(
           classifier_input.at<uchar>(y, 31 - x) = 0;
         }
       for (int x = 0; x < 32; ++x)
-        for (int y = 0; y < 3; ++y)
+        for (int y = 0; y < 1; ++y)
         {
           classifier_input.at<uchar>(y, x) = 0;
           classifier_input.at<uchar>(31 - y, x) = 0;
@@ -130,6 +130,12 @@ RecognitionNode::getArmor(
         debug_classifier_input_pub_.publish(cv_bridge::CvImage(header, "mono8", classifier_input).toImageMsg()););
     }
 
+    if ("No" == label) continue;
+    armor.armor_label = label;
+    armor.label_confidence = confidence;
+
+    // 存入装甲板
+    armors->emplace_back(armor);
     // Debug画图
     if (UNLIKELY(debug_params_.rec && debug_))
     {
@@ -156,25 +162,12 @@ RecognitionNode::getArmor(
         cv::circle(*debug_img_, armor.lightbar_angle_points[0], 2, color, 2);
         cv::circle(*debug_img_, armor.lightbar_angle_points[1], 2, color, 2);
         cv::circle(*debug_img_, armor.lightbar_angle_points[2], 2, color, 2);
-        cv::circle(*debug_img_, armor.lightbar_angle_points[3], 2, color, 2););
-    }
-
-    if ("No" == label) continue;
-    armor.armor_label = label;
-    armor.label_confidence = confidence;
-
-    // 存入装甲板
-    armors->emplace_back(armor);
-
-    if (UNLIKELY(debug_params_.rec && debug_))
-    {
-      COMPUTE_EXPENSE(
-        debug_expense_.debug, +=,
-          cv::drawFrameAxes(
-            *debug_img_,
-            camera_info_.camera_matrix, camera_info_.dist_coeffs,
-            armor.r_vec, armor.t_vec,
-            50, 10););
+        cv::circle(*debug_img_, armor.lightbar_angle_points[3], 2, color, 2);
+        cv::drawFrameAxes(
+          *debug_img_,
+          camera_info_.camera_matrix, camera_info_.dist_coeffs,
+          armor.r_vec, armor.t_vec,
+          50, 10););
     }
 
     if (UNLIKELY(debug_params_.classifier && debug_))
