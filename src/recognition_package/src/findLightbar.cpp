@@ -95,24 +95,24 @@ RecognitionNode::findLightbar(
 
     // 角度
     // TODO: 我觉得不应该有这种限制，倾斜的装甲板也应该识别
-    const bool angle_in_range = 40.0 > light_rect.angle || 140.0 < light_rect.angle;
-    if (!angle_in_range)
-    {
-      if (UNLIKELY(debug_params_.lightbar_angle && debug_))
-      {
-        COMPUTE_EXPENSE(
-          debug_expense_.debug, +=,
-          drawContoursParameter(
-            *debug_img_,
-            light_contour,
-            cv::Scalar(144, 238, 144),
-            light_contour[0],
-            "angle: ",
-            light_rect.angle,
-            cv::Scalar(255, 255, 255)));
-      }
-      continue;
-    }
+//    const bool angle_in_range = 40.0 > light_rect.angle || 140.0 < light_rect.angle;
+//    if (!angle_in_range)
+//    {
+//      if (UNLIKELY(debug_params_.lightbar_angle && debug_))
+//      {
+//        COMPUTE_EXPENSE(
+//          debug_expense_.debug, +=,
+//          drawContoursParameter(
+//            *debug_img_,
+//            light_contour,
+//            cv::Scalar(144, 238, 144),
+//            light_contour[0],
+//            "angle: ",
+//            light_rect.angle,
+//            cv::Scalar(255, 255, 255)));
+//      }
+//      continue;
+//    }
 
     // 修正角度
     if (90.0 < light_rect.angle) light_rect.angle -= 180.0;
