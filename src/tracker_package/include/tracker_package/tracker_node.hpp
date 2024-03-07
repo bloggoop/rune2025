@@ -54,6 +54,7 @@
 #include "tf2_ros/create_timer_ros.h"
 #include "tf2_ros/message_filter.h"
 #include "tf2_ros/transform_listener.h"
+#include "visualization_msgs/msg/marker_array.hpp"
 
 #include "KalmanFilter/LKF/LinearKalmanFilter.hpp"
 #include "tracker_package/CV_Model.hpp"
@@ -171,6 +172,14 @@ private:
 
   // Serial-TF2
   rclcpp::CallbackGroup::SharedPtr tf2_publish_group = create_callback_group(rclcpp::CallbackGroupType::Reentrant);
+
+  // Debug Marker
+  visualization_msgs::msg::Marker small_armor_marker_;
+  visualization_msgs::msg::Marker big_armor_marker_;
+  visualization_msgs::msg::Marker point_marker_;
+  visualization_msgs::msg::Marker velocity_marker_;
+  visualization_msgs::msg::Marker type_text_;
+  rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr pub_markers_;
 
 public:
   explicit TrackerNode(const rclcpp::NodeOptions & options);

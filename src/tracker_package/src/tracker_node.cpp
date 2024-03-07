@@ -48,6 +48,55 @@ TrackerNode::TrackerNode(const rclcpp::NodeOptions & options)
   this->declare_parameter("measurement_sigma_x", 0.0);
   this->declare_parameter("measurement_sigma_theta", 0.0);
   this->declare_parameter("measurement_sigma_phi", 0.0);
+
+  // Debug Marker
+  // https://docs.ros.org/en/noetic/api/visualization_msgs/html/msg/Marker.html
+  small_armor_marker_.ns = "small_armors";
+  small_armor_marker_.type = visualization_msgs::msg::Marker::CUBE;
+  small_armor_marker_.scale.x = 0.03;
+  small_armor_marker_.scale.y = 0.135;
+  small_armor_marker_.scale.z = 0.125;
+  small_armor_marker_.color.a = 1.0;
+  small_armor_marker_.color.r = 1.0;
+  small_armor_marker_.lifetime = rclcpp::Duration::from_seconds(1);
+  big_armor_marker_.ns = "big_armors";
+  big_armor_marker_.type = visualization_msgs::msg::Marker::CUBE;
+  big_armor_marker_.scale.x = 0.03;
+  big_armor_marker_.scale.y = 0.229;
+  big_armor_marker_.scale.z = 0.125;
+  big_armor_marker_.color.a = 1.0;
+  big_armor_marker_.color.r = 1.0;
+  big_armor_marker_.lifetime = rclcpp::Duration::from_seconds(1);
+  point_marker_.ns = "points";
+  point_marker_.type = visualization_msgs::msg::Marker::SPHERE;
+  point_marker_.scale.x = 0.1;
+  point_marker_.scale.y = 0.1;
+  point_marker_.scale.z = 0.1;
+  point_marker_.color.g = 1.0;
+  point_marker_.color.a = 1.0;
+  point_marker_.lifetime = rclcpp::Duration::from_seconds(1);
+  velocity_marker_.ns = "velocity";
+  velocity_marker_.type = visualization_msgs::msg::Marker::ARROW;
+  velocity_marker_.scale.x = 0.03;
+  velocity_marker_.scale.y = 0.03;
+  velocity_marker_.scale.z = 0.02;
+  velocity_marker_.color.a = 1.0;
+  velocity_marker_.color.b = 1.0;
+  velocity_marker_.lifetime = rclcpp::Duration::from_seconds(1);
+  type_text_.ns = "type";
+  type_text_.type = visualization_msgs::msg::Marker::TEXT_VIEW_FACING;
+  type_text_.scale.x = 0.3;
+  type_text_.scale.y = 0.1;
+  type_text_.scale.z = 0.1;
+  type_text_.color.a = 1.0;
+  type_text_.color.r = 1.0;
+  type_text_.color.b = 1.0;
+  type_text_.lifetime = rclcpp::Duration::from_seconds(1);
+
+
+
+  pub_markers_ = this->create_publisher<visualization_msgs::msg::MarkerArray>("/tracker/marker", 10);
+
 }
 
 void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::ConstSharedPtr & armors)
@@ -62,6 +111,8 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
   //Debug
   autoaim_sys_interfaces::msg::Armors odom_armors;
 
+  visualization_msgs::msg::MarkerArray marker_array;
+  int marker_id = 0;
   for (const auto & armor_msg : armors->armors)
   {
     geometry_msgs::msg::PoseStamped odom_frame_pose;
@@ -90,6 +141,26 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
     catch (const tf2::TransformException &ex)
     {
       RCLCPP_WARN(this->get_logger(), "Failure %s\n", ex.what());
+    }
+
+    // Debug Marker
+    {
+      marker_id++;
+      big_armor_marker_.header = odom_frame_pose.header;
+      small_armor_marker_.header = odom_frame_pose.header;
+      point_marker_.header = odom_frame_pose.header;
+      velocity_marker_.header = odom_frame_pose.header;
+      type_text_.header = odom_frame_pose.header;
+      visualization_msgs::msg::Marker& armor_marker = armor_msg.size == "Small" ? small_armor_marker_ : big_armor_marker_;
+      armor_marker.action = visualization_msgs::msg::Marker::ADD;
+      armor_marker.id = marker_id;
+      armor_marker.pose = odom_frame_pose.pose;
+      type_text_.action = visualization_msgs::msg::Marker::ADD;
+      type_text_.pose = odom_frame_pose.pose;
+      type_text_.text = armor_msg.label;
+      type_text_.id = marker_id;
+      marker_array.markers.emplace_back(armor_marker);
+      marker_array.markers.emplace_back(type_text_);
     }
 
     // TODO:之后删掉这个抽象操作，统一单位
@@ -245,6 +316,58 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
   odom_armors.header = armors->header;
   pub_odom_armors_->publish(odom_armors);
 
+  int marker_id2 = 0;
+  for (const auto& unit : units_)
+  {
+    if (unit.target_status == TargetStatus::LOST && 0)
+    {
+      // armor_marker_.action = visualization_msgs::msg::Marker::DELETE;
+      point_marker_.action = visualization_msgs::msg::Marker::DELETE;
+      velocity_marker_.action = visualization_msgs::msg::Marker::DELETE;
+      marker_array.markers.emplace_back(point_marker_);
+      marker_array.markers.emplace_back(velocity_marker_);
+      pub_markers_->publish(marker_array);
+    }
+    else
+    {
+      for (const auto& armor_tracker : unit.armor_trackers)
+      {
+        if (armor_tracker.target_status == TargetStatus::LOST)
+        {
+          point_marker_.action = visualization_msgs::msg::Marker::DELETE;
+          velocity_marker_.action = visualization_msgs::msg::Marker::DELETE;
+          marker_array.markers.emplace_back(point_marker_);
+          marker_array.markers.emplace_back(velocity_marker_);
+        }
+        else
+        {
+          ++marker_id2;
+          point_marker_.action = visualization_msgs::msg::Marker::ADD;
+          const auto & state = armor_tracker.lkf->getState();
+          point_marker_.pose.position.x = state.x() / 1000.0;
+          point_marker_.pose.position.y = state.y() / 1000.0;
+          point_marker_.pose.position.z = state.z() / 1000.0;
+          point_marker_.id = marker_id2;
+
+          velocity_marker_.action = visualization_msgs::msg::Marker::ADD;
+          velocity_marker_.points.clear();
+          velocity_marker_.points.emplace_back(point_marker_.pose.position);
+          geometry_msgs::msg::Point arrow_end = point_marker_.pose.position;
+          arrow_end.x += state.dx() / 100.0;
+          arrow_end.y += state.dy() / 100.0;
+          arrow_end.z += state.dz() / 100.0;
+          velocity_marker_.points.emplace_back(arrow_end);
+          velocity_marker_.id = marker_id2;
+          marker_array.markers.emplace_back(point_marker_);
+          marker_array.markers.emplace_back(velocity_marker_);
+        }
+        pub_markers_->publish(marker_array);
+      }
+    }
+
+  }
+    ++marker_id2;
+
   // 构造message
   autoaim_sys_interfaces::msg::Units units_msg;
   auto tracked_units =
@@ -284,6 +407,8 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
     }
     units_msg.units.emplace_back(unit_msg);
   }
+
+  pub_markers_->publish(marker_array);
   pub_odom_units_->publish(units_msg);
 }
 
