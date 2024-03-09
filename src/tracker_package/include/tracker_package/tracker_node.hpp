@@ -101,13 +101,22 @@ class TrackerNode : public rclcpp::Node
       lkf->init(initial_x);
       KalmanFilter::SquareMatrix<T, 6> initial_P;
       initial_P <<
-          1000, 0.1,    0.1,  0.1,    0.1,  0.1,
-          0.1,  100000, 0.1,  0.1,    0.1,  0.1,
-          0.1,  0.1,    1000, 0.1,    0.1,  0.1,
-          0.1,  0.1,    0.1,  100000, 0.1,  0.1,
-          0.1,  0.1,    0.1,  0.1,    1000, 0.1,
-          0.1,  0.1,    0.1,  0.1,    0.1,  100000;
+          1e-3, 0,    0,    0,    0,    0,
+          0,    1e-1, 0,    0,    0,    0,
+          0,    0,    1e-3, 0,    0,    0,
+          0,    0,    0,    1e-1, 0,    0,
+          0,    0,    0,    0,    1e-3, 0,
+          0,    0,    0,    0,    0,    1e-1;
       lkf->setCovariance(initial_P);
+      KalmanFilter::SquareMatrix<T, 6> initial_Q;
+      initial_Q <<
+        1e-7, 0,    0,    0,    0,    0,
+        0,    5e-4, 0,    0,    0,    0,
+        0,    0,    1e-7, 0,    0,    0,
+        0,    0,    0,    5e-4, 0,    0,
+        0,    0,    0,    0,    1e-7, 0,
+        0,    0,    0,    0,    0,    5e-4;
+      system_model->setCovariance(initial_Q);
     }
   };
 

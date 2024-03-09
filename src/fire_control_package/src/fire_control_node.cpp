@@ -63,13 +63,18 @@ void FireControlNode::unitsCallback(
 
   const auto s = units->units.at(0).armors.at(0).target_state;
 
-  //  const double dt = (this->now() - units.units.at(0).header.stamp).nanoseconds() / 1000000.0;
-  const double x = s.x /* + s.dx * dt*/;
-  const double y = s.y /* + s.dy * dt*/;
-  const double z = s.z /* + s.dz * dt*/;
+    const double dt = duration.nanoseconds() / 1.0e9;
+    const double x = s.x  + s.dx * dt;
+    const double y = s.y  + s.dy * dt;
+    const double z = s.z  + s.dz * dt;
 
-  const double yaw = std::atan(y / x);
-  const double pitch = std::atan(z / sqrt(x * x + y * y));
+
+    const double yaw = std::atan2(y, x);
+    const double pitch = std::atan2(z, sqrt(x * x + y * y));
+
+//    const double distance_xy = std::sqrt(x*x + y*y);
+//    float t;
+//    const double pitch = Ballistic_Compensation(distance_xy, z, s.dz, 30, &t);
 
   std_msgs::msg::Float64 yaw_msg;
   yaw_msg.data = yaw / M_PI * 180.0;

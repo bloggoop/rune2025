@@ -134,17 +134,18 @@ public:
    * the system control input \f$u\f$.
    *
    * @param [in] x The system state in current time-step
-   * @param [in] dt The sampling time
+   * @param [in] sampling_time The sampling time
    * @returns The (predicted) system state in the next time-step
    */
-  S f(const S& x, const TimeUnit& dt) const
+  S f(const S& x, const TimeUnit& sampling_time) const
   {
+    const T dt = sampling_time.count() / 1.0e3; // seconds
     //! Predicted state vector after transition
     S x_next;
 
-    x_next.x()  = x.x() + dt.count() / 1e3 * x.dx();
-    x_next.y()  = x.y() + dt.count() / 1e3 * x.dy();
-    x_next.z()  = x.z() + dt.count() / 1e3 * x.dz();
+    x_next.x()  = x.x() + dt * x.dx();
+    x_next.y()  = x.y() + dt * x.dy();
+    x_next.z()  = x.z() + dt * x.dz();
     x_next.dx() = x.dx();
     x_next.dy() = x.dy();
     x_next.dz() = x.dz();
@@ -156,7 +157,7 @@ protected:
   SystemModel()
   {
     this->F <<
-            1, 0, 0, 0, 0, 0,
+      1, 0, 0, 0, 0, 0,
       0, 1, 0, 0, 0, 0,
       0, 0, 1, 0, 0, 0,
       0, 0, 0, 1, 0, 0,
@@ -164,19 +165,19 @@ protected:
       0, 0, 0, 0, 0, 1;
 
     this->P <<
-            0.1, 0,  0,   0,  0,   0,
-      0,   50, 0,   0,  0,   0,
-      0,   0,  0.1, 0,  0,   0,
-      0,   0,  0,   50, 0,   0,
-      0,   0,  0,   0,  0.1, 0,
-      0,   0,  0,   0,  0,   50;
+      1e-3, 0,    0,    0,    0,    0,
+      0,    1e-1, 0,    0,    0,    0,
+      0,    0,    1e-3, 0,    0,    0,
+      0,    0,    0,    1e-1, 0,    0,
+      0,    0,    0,    0,    1e-3, 0,
+      0,    0,    0,    0,    0,    1e-1;
   }
 
   void updateTransform(const TimeUnit& sampling_time) override
   {
-    const T t = sampling_time.count() / 1e3;
+    const T t = sampling_time.count() / 1e3; // seconds
     this->F <<
-            1, t, 0, 0, 0, 0,
+      1, t, 0, 0, 0, 0,
       0, 1, 0, 0, 0, 0,
       0, 0, 1, t, 0, 0,
       0, 0, 0, 1, 0, 0,
@@ -186,7 +187,7 @@ protected:
 
   void updateCovariance(const TimeUnit& sampling_time) override
   {
-    const T t = sampling_time.count();
+    const T t = sampling_time.count() / 10.0e3; // seconds
     // clang-format off
 
     const T t2 = t * t;
@@ -197,7 +198,7 @@ protected:
     const T sz_2 = system_model_noise_.sigma_z * system_model_noise_.sigma_z;
 
     this->P <<
-            t4 * sx_2 / 4, t3 * sx_2 / 2, 0,             0,             0,             0,
+      t4 * sx_2 / 4, t3 * sx_2 / 2, 0,             0,             0,             0,
       t3 * sx_2 / 2, t2 * sx_2,     0,             0,             0,             0,
       0,             0,             t4 * sy_2 / 4, t3 * sy_2 / 2, 0,             0,
       0,             0,             t3 * sy_2 / 2, t2 * sy_2,     0,             0,
@@ -280,7 +281,7 @@ public:
   explicit PositionMeasurementModel(const MeasurementModelNoise & measurement_model_noise)
   {
     this->H <<
-            1, 0, 0, 0, 0, 0,
+      1, 0, 0, 0, 0, 0,
       0, 0, 1, 0, 0, 0,
       0, 0, 0, 0, 1, 0;
 
@@ -342,7 +343,7 @@ protected:
     // clang-format off
     KalmanFilter::CovarianceMatrix<M> R_camera;
     R_camera <<
-             sigma_x_2, sigma_2,  sigma_3,
+      sigma_x_2, sigma_2,  sigma_3,
       sigma_2,   sigma_4,  sigma_1,
       sigma_3,   sigma_1,  sigma_5;
 

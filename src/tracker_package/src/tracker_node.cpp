@@ -163,12 +163,6 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
       marker_array.markers.emplace_back(type_text_);
     }
 
-    // TODO:之后删掉这个抽象操作，统一单位
-    odom_frame_pose.pose.position.x *= 1000.0;
-    odom_frame_pose.pose.position.y *= 1000.0;
-    odom_frame_pose.pose.position.z *= 1000.0;
-
-
     // Debug
     autoaim_sys_interfaces::msg::Armor odom_armor;
     odom_armor.label = armor_msg.label;
@@ -344,18 +338,18 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
           ++marker_id2;
           point_marker_.action = visualization_msgs::msg::Marker::ADD;
           const auto & state = armor_tracker.lkf->getState();
-          point_marker_.pose.position.x = state.x() / 1000.0;
-          point_marker_.pose.position.y = state.y() / 1000.0;
-          point_marker_.pose.position.z = state.z() / 1000.0;
+          point_marker_.pose.position.x = state.x();
+          point_marker_.pose.position.y = state.y();
+          point_marker_.pose.position.z = state.z();
           point_marker_.id = marker_id2;
 
           velocity_marker_.action = visualization_msgs::msg::Marker::ADD;
           velocity_marker_.points.clear();
           velocity_marker_.points.emplace_back(point_marker_.pose.position);
           geometry_msgs::msg::Point arrow_end = point_marker_.pose.position;
-          arrow_end.x += state.dx() / 100.0;
-          arrow_end.y += state.dy() / 100.0;
-          arrow_end.z += state.dz() / 100.0;
+          arrow_end.x += state.dx();
+          arrow_end.y += state.dy();
+          arrow_end.z += state.dz();
           velocity_marker_.points.emplace_back(arrow_end);
           velocity_marker_.id = marker_id2;
           marker_array.markers.emplace_back(point_marker_);
