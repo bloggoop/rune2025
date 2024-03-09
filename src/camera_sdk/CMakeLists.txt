@@ -1,6 +1,9 @@
 cmake_minimum_required (VERSION 3.8)
 project(camera_sdk)
 
+set(CMAKE_BUILD_TYPE "Release")
+set(CMAKE_CXX_FLAGS_RELEASE "-O3")
+
 find_package (ament_cmake_auto REQUIRED) 
 find_package (OpenCV REQUIRED)
 set (CMAKE_EXPORT_COMPILE_COMMANDS ON)
