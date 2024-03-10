@@ -187,7 +187,7 @@ protected:
 
   void updateCovariance(const TimeUnit& sampling_time) override
   {
-    const T t = sampling_time.count() / 10.0e3; // seconds
+    const T t = sampling_time.count() / 1.0e3; // seconds
     // clang-format off
 
     const T t2 = t * t;
