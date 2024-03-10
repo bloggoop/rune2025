@@ -93,7 +93,6 @@ void FireControlNode::unitsCallback(
   packet.Yaw = static_cast<float>(yaw);
   packet.Pitch = static_cast<float>(pitch);
   std::vector<uint8_t> send_buf(sizeof(packet));
-  //  std::copy(reinterpret_cast<uint8_t*>(&packet), reinterpret_cast<uint8_t*>(&packet) + sizeof(packet), send_buf.begin());
   drivers_interfaces::msg::SerialData data;
   data.cmd = 1;
   data.data.resize(sizeof(packet));
