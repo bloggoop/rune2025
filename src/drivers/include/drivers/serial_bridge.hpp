@@ -50,6 +50,7 @@ private:
   serial::flowcontrol_t flow_control_;
   serial::parity_t parity_;
   serial::Timeout timeout_;
+  rclcpp::Duration transmit_cost_ = rclcpp::Duration::from_seconds(0.0);
 
 
   rclcpp::Subscription<drivers_interfaces::msg::SerialData>::SharedPtr sub_send_;

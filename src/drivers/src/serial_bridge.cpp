@@ -201,6 +201,8 @@ void SerialBridge::declareParams()
     const auto time_out = this->declare_parameter<int>("time_out", 1000);
     timeout_ = serial::Timeout::simpleTimeout(time_out);
 
+    const auto transmit_cost = this->declare_parameter<double>("transmit_cost", 0.0);
+    transmit_cost_ = rclcpp::Duration::from_seconds(transmit_cost);
   }
   catch (const std::exception & e)
   {
