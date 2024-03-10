@@ -180,15 +180,21 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   // Build message
   for (const auto & armor : *armors_)
   {
+      const cv::Mat OpenCV_2_REP103 = (cv::Mat_<double>(3,3)
+        << 0,0,1,
+           -1,0,0,
+           0,-1,0);
+      const cv::Mat t_vec_REP103 = OpenCV_2_REP103 * armor.t_vec;
+      const cv::Mat r_vec_REP103 = OpenCV_2_REP103 * armor.r_vec;
     autoaim_sys_interfaces::msg::Armor armor_msg;
     armor_msg.label            = armor.armor_label;
     armor_msg.size             = ArmorSize::SMALL == armor.armor_size ? "Small" : "Big";
-    armor_msg.pose.position.x  = armor.t_vec.at<double>(0) / 1.0e3;
-    armor_msg.pose.position.y  = armor.t_vec.at<double>(1) / 1.0e3;
-    armor_msg.pose.position.z  = armor.t_vec.at<double>(2) / 1.0e3;
+    armor_msg.pose.position.x  = t_vec_REP103.at<double>(0) / 1.0e3;
+    armor_msg.pose.position.y  = t_vec_REP103.at<double>(1) / 1.0e3;
+    armor_msg.pose.position.z  = t_vec_REP103.at<double>(2) / 1.0e3;
 
     cv::Mat r_mat;
-    cv::Rodrigues(armor.r_vec, r_mat);
+    cv::Rodrigues(r_vec_REP103, r_mat);
     tf2::Matrix3x3 tf2_rot_mat(
       r_mat.at<double>(0, 0), r_mat.at<double>(0, 1), r_mat.at<double>(0, 2),
       r_mat.at<double>(1, 0), r_mat.at<double>(1, 1), r_mat.at<double>(1, 2),
