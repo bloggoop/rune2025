@@ -47,10 +47,10 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
     t.transform.translation.x = 0.1;
     t.transform.translation.y = 0.0;
     t.transform.translation.z = 0.053;
-    t.transform.rotation.x = 0.5;
-    t.transform.rotation.y = -0.5;
-    t.transform.rotation.z = 0.5;
-    t.transform.rotation.w = -0.5;
+    t.transform.rotation.x = 0;
+    t.transform.rotation.y = 0;
+    t.transform.rotation.z = 0;
+    t.transform.rotation.w = 1;
     tf2_static_broadcaster_->sendTransform(t);
   }
 }
