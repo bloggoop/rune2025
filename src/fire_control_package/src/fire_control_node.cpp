@@ -78,9 +78,8 @@ void FireControlNode::unitsCallback(
   s.x += s.dx * dt;
   s.y += s.dy * dt;
   s.z += s.dz * dt;
-  const auto [pitch, yaw] = bullet_solve({s.x, s.y, s.z, s.dx, s.dy, s.dz});
-  // RCLCPP_INFO(this->get_logger(), "cost: %ld", (this->now()-start_stamp).to_chrono<std::chrono::microseconds>().count());
-
+  const double pitch = std::atan2(s.z, std::sqrt(s.x*s.x + s.y*s.y));
+  const double yaw = std::atan2(s.y, s.x);
   std_msgs::msg::Float64 yaw_msg;
   yaw_msg.data = yaw / M_PI * 180.0;
   std_msgs::msg::Float64 pitch_msg;
