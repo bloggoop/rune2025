@@ -61,20 +61,25 @@ void FireControlNode::unitsCallback(
   if (units->units.empty()) return;
   if (units->units.at(0).armors.empty()) return;
 
-  const auto s = units->units.at(0).armors.at(0).target_state;
+  autoaim_sys_interfaces::msg::Unit aim_unit;
+  for (const auto& unit : units->units)
+  {
+    const auto stamp = unit.header.stamp;
+    const auto duration = this->now() - stamp;
+    if (duration.seconds() > 0.1)
+    {
+      continue;
+    }
+    aim_unit = unit;
+  }
 
-    const double dt = duration.nanoseconds() / 1.0e9;
-    const double x = s.x  + s.dx * dt;
-    const double y = s.y  + s.dy * dt;
-    const double z = s.z  + s.dz * dt;
-
-
-    const double yaw = std::atan2(y, x);
-    const double pitch = std::atan2(z, sqrt(x * x + y * y));
-
-//    const double distance_xy = std::sqrt(x*x + y*y);
-//    float t;
-//    const double pitch = Ballistic_Compensation(distance_xy, z, s.dz, 30, &t);
+  const double dt = (this->now() - aim_unit.header.stamp).nanoseconds() / 1.0e9;
+  auto s = aim_unit.armors.at(0).target_state;
+  s.x += s.dx * dt;
+  s.y += s.dy * dt;
+  s.z += s.dz * dt;
+  const auto [pitch, yaw] = bullet_solve({s.x, s.y, s.z, s.dx, s.dy, s.dz});
+  // RCLCPP_INFO(this->get_logger(), "cost: %ld", (this->now()-start_stamp).to_chrono<std::chrono::microseconds>().count());
 
   std_msgs::msg::Float64 yaw_msg;
   yaw_msg.data = yaw / M_PI * 180.0;
