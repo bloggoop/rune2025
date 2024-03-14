@@ -178,6 +178,22 @@ RecognitionNode::findLightbar(
     }
 
     // 颜色筛选，目前简单筛去己方灯条
+    {
+      const auto enemy_color_str = this->get_parameter("lightbar_color").as_string();
+      if ("Red" == enemy_color_str)
+      {
+        enemy_color_ = LightColor::RED;
+      }
+      else if ("Blue" == enemy_color_str)
+      {
+        enemy_color_ = LightColor::BLUE;
+      }
+      else
+      {
+        throw std::out_of_range("Enemy Lightbar Color is not in range!");
+      }
+      enemy_color_ = ("Red" == enemy_color_str) ? LightColor::RED : LightColor::BLUE;
+    }
     const bool is_enemy =
       enemy_color_ == judgeColor(*channel_imgs_, light_rect_rebuild);
     if (!is_enemy)

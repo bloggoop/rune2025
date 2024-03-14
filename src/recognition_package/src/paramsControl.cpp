@@ -32,6 +32,21 @@ RecognitionNode::paramsUpdater()
   debug_params_.dist_length_ratio         = this->get_parameter("debug_dist_length_ratio").as_bool();
   debug_params_.classifier                = this->get_parameter("debug_classifier").as_bool();
 
+  const auto enemy_color_str = this->get_parameter("lightbar_color").as_string();
+  if ("Red" == enemy_color_str)
+  {
+    enemy_color_ = LightColor::RED;
+  }
+  else if ("Blue" == enemy_color_str)
+  {
+    enemy_color_ = LightColor::BLUE;
+  }
+  else
+  {
+    throw std::out_of_range("Enemy Lightbar Color is not in range!");
+  }
+  enemy_color_ = ("Red" == enemy_color_str) ? LightColor::RED : LightColor::BLUE;
+
   params_.binarization_threshold_min      = this->get_parameter("binarization_threshold_min").as_double();
 
   static std::unordered_map<std::string, ContourModes> mode_map = {
@@ -129,6 +144,9 @@ RecognitionNode::declareParams()
     debug_params_.dist_length_ratio         = this->declare_parameter<bool>("debug_dist_length_ratio", false);
     debug_params_.classifier                = this->declare_parameter<bool>("debug_classifier", false);
 
+    const auto enemy_color_str = this->declare_parameter("lightbar_color", "Blue");
+    enemy_color_ = ("Red" == enemy_color_str) ? LightColor::RED : LightColor::BLUE;
+
     params_.binarization_threshold_min      = this->declare_parameter<double>("binarization_threshold_min", 0.0);
     static std::unordered_map<std::string, ContourModes> mode_map = {
     {"CHAIN_APPROX_NONE",      cv::CHAIN_APPROX_NONE},
@@ -201,6 +219,7 @@ RecognitionNode::checkParams()
        "contour_area_max",
        "contour_fit_degree_min",
        "lightbar_length_min",
+       "lightbar_color",
        "angle_diff_max",
        "length_ratio_min",
        "mean_length_dist_ratio_min",
