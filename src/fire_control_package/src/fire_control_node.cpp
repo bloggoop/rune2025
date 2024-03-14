@@ -73,13 +73,18 @@ void FireControlNode::unitsCallback(
     aim_unit = unit;
   }
 
-  const double dt = (this->now() - aim_unit.header.stamp).nanoseconds() / 1.0e9;
+  const double dt = (this->now() - aim_unit.header.stamp).seconds();
   auto s = aim_unit.armors.at(0).target_state;
   s.x += s.dx * dt;
   s.y += s.dy * dt;
   s.z += s.dz * dt;
-  const double pitch = std::atan2(s.z, std::sqrt(s.x*s.x + s.y*s.y));
-  const double yaw = std::atan2(s.y, s.x);
+
+//  const double pitch = std::atan2(s.z, std::sqrt(s.x*s.x + s.y*s.y));
+//  const double yaw = std::atan2(s.y, s.x);
+  double pitch;
+  double yaw;
+  bullet_solve_->query({s.x, s.y, s.z}, {s.dx, s.dy, s.dz}, yaw, pitch);
+
   std_msgs::msg::Float64 yaw_msg;
   yaw_msg.data = yaw / M_PI * 180.0;
   std_msgs::msg::Float64 pitch_msg;
@@ -197,46 +202,6 @@ void FireControlNode::receiveCallback(
     }
   }
 }
-
-/*void FireControlNode::controlGimbal()
-{
-  sync_mutex_.lock();
-  RCLCPP_INFO(this->get_logger(), "co lock");
-  if (units_.units.empty())
-  {
-    sync_mutex_.unlock();
-    RCLCPP_INFO(this->get_logger(), "co unlock");
-    return;
-  }
-  if (units_.units.at(0).armors.empty())
-  {
-    sync_mutex_.unlock();
-    RCLCPP_INFO(this->get_logger(), "co unlock");
-    return;
-  }
-
-  autoaim_sys_interfaces::msg::Units units = units_;
-  sync_mutex_.unlock();
-  RCLCPP_INFO(this->get_logger(), "co unlock");
-  const auto s = units.units.at(0).armors.at(0).target_state;
-
-  const double dt = (this->now() - units.units.at(0).header.stamp).nanoseconds() / 1000000.0;
-  const double x = s.x + s.dx * dt;
-  const double y = s.y + s.dy * dt;
-  const double z = s.z + s.dz * dt;
-
-
-  double yaw = std::atan(y / x);
-  double pitch = std::atan(z / x);
-
-  std_msgs::msg::Float64 yaw_msg;
-  yaw_msg.data = yaw / M_2_PI * 360.0;
-  std_msgs::msg::Float64 pitch_msg;
-  pitch_msg.data = pitch / M_2_PI * 360.0;
-
-  pub_debug_yaw_->publish(yaw_msg);
-  pub_debug_pitch_->publish(pitch_msg);
-}*/
 
 }  // namespace rm
 
