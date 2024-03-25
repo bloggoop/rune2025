@@ -1,12 +1,12 @@
 /serial_bridge:
   ros__parameters:
-    port: /dev/ttySTM32
+    port: /dev/ttyACM0
     baud_rate: 460800
     byte_size: 8
     stop_bits: "1"
     flow_control: none
     parity: none
     time_out: 1000
-    transmit_cost: 0.0
+    transmit_cost: 0.8
 
     verify_method: "CRC16"

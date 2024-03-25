@@ -132,7 +132,9 @@ void SerialBridge::receiveData()
     {
       drivers_interfaces::msg::SerialData data_msg;
       data_msg.header.frame_id = "serial";
-      data_msg.header.stamp = this->now();
+      const auto transmit_cost = this->get_parameter("transmit_cost").as_double();
+      transmit_cost_ = rclcpp::Duration::from_seconds(transmit_cost * 1e-3);
+      data_msg.header.stamp = this->now() - transmit_cost_;
       data_msg.cmd = cmd;
       data_msg.data = data;
 //      RCLCPP_INFO(this->get_logger(), "Push.");
