@@ -143,8 +143,8 @@ void FireControlNode::unitsCallback(
   send_serial_data_->publish(data);
 }
 
-void FireControlNode::receiveCallback(
-  const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data)
+
+FireControlNode::EulerAngle FireControlNode::Quaterniond2EulerAngle(const Eigen::Quaterniond& q)
 {
   if (serial_data->data.empty()) return;
 
