@@ -24,6 +24,7 @@
 #include <unordered_map>
 #include <algorithm>
 #include <ranges>
+#include <cmath>
 // clang-format on
 
 // Eigen
@@ -57,6 +58,22 @@ namespace rm
 {
 class FireControlNode : public rclcpp::Node
 {
+  enum AutoAimMode : uint8_t
+  {
+    NORMAL_MODE = 0x00,
+    AUTO_AIM_MODE = 0x01
+  };
+  const std::unordered_map<std::string, int> label_2_index =
+    {
+      {"One",     0},
+      {"Two",     1},
+      {"Three",   2},
+      {"Four",    3},
+      {"Five",    4},
+      {"Outpost", 5},
+      {"Sentry",  6},
+      {"Base",    7},
+    };
 public:
   explicit FireControlNode(const rclcpp::NodeOptions & options);
 
@@ -82,8 +99,20 @@ private:
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
 
-//  void controlGimbal();
+  // ID Lock
+  std::string id_lock = "None";
+  rclcpp::Time id_lock_stamp = this->now();
 
+  std::string autoaim_mode = "normal";
+
+  constexpr inline double rad2deg(double rad)
+  {
+    return rad / M_PI * 180.0;
+  }
+  constexpr inline double deg2rad(double deg)
+  {
+    return deg / 180.0 * M_PI;
+  }
 };
 }
 

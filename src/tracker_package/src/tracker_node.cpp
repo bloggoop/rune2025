@@ -41,6 +41,10 @@ TrackerNode::TrackerNode(const rclcpp::NodeOptions & options)
   // Register a callback with tf2_ros::MessageFilter to be called when transforms are available
   tf2_filter_->registerCallback(&TrackerNode::armorsCallback, this);
 
+  pub_debug_yaw_ = this->create_publisher<std_msgs::msg::Float64>("/debug/odom/yaw", 10);
+  pub_debug_pitch_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/odom/pitch", 10);
+
   this->declare_parameter("timestamp_offset", 1.5);
   this->declare_parameter("process_sigma_x", 0.0);
   this->declare_parameter("process_sigma_y", 0.0);
@@ -48,6 +52,26 @@ TrackerNode::TrackerNode(const rclcpp::NodeOptions & options)
   this->declare_parameter("measurement_sigma_x", 0.0);
   this->declare_parameter("measurement_sigma_theta", 0.0);
   this->declare_parameter("measurement_sigma_phi", 0.0);
+
+
+  State initial_x;
+  initial_x.x() = 0.0;
+  initial_x.y() = 0.0;
+  initial_x.z() = 0.0;
+  initial_x.dx() = 0.0;
+  initial_x.dy() = 0.0;
+  initial_x.dz() = 0.0;
+  const auto p_sigma_x = this->get_parameter("process_sigma_x").as_double();
+  const auto p_sigma_y = this->get_parameter("process_sigma_y").as_double();
+  const auto p_sigma_z = this->get_parameter("process_sigma_z").as_double();
+  const auto m_sigma_x = this->get_parameter("measurement_sigma_x").as_double();
+  const auto m_sigma_theta = this->get_parameter("measurement_sigma_theta").as_double();
+  const auto m_sigma_phi = this->get_parameter("measurement_sigma_phi").as_double();
+  for (auto& unit : units_)
+  {
+    unit.armor_tracker = std::make_shared<ArmorTracker>(ArmorTracker{initial_x, {p_sigma_x, p_sigma_y, p_sigma_z}, {m_sigma_x, m_sigma_theta, m_sigma_phi}});
+  }
+
 
   // Debug Marker
   // https://docs.ros.org/en/noetic/api/visualization_msgs/html/msg/Marker.html
@@ -93,35 +117,52 @@ TrackerNode::TrackerNode(const rclcpp::NodeOptions & options)
   type_text_.color.b = 1.0;
   type_text_.lifetime = rclcpp::Duration::from_seconds(1);
 
-
-
   pub_markers_ = this->create_publisher<visualization_msgs::msg::MarkerArray>("/tracker/marker", 10);
-
 }
 
-void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::ConstSharedPtr & armors)
+void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::ConstSharedPtr& armors)
 {
   if (armors->armors.empty())
   {
     RCLCPP_WARN(this->get_logger(), "Armors is empty.");
     return;
   }
-  const rclcpp::Time now_time_stamp = armors->header.stamp;
 
+  for (auto& unit : units_ | std::ranges::views::filter([](const auto& unit){ return unit.target_status == TargetStatus::TRACK; }))
+  {
+    // 清除过期追踪器
+    if ((static_cast<rclcpp::Time>(armors->header.stamp) - unit.armor_tracker->time_stamp).seconds() > 4000.0e-3)
+    {
+      RCLCPP_INFO(this->get_logger(), "Remove a lost AT: %lf", (static_cast<rclcpp::Time>(armors->header.stamp) - unit.armor_tracker->time_stamp).seconds());
+      unit.armor_tracker->target_status = TargetStatus::LOST;
+      unit.target_status = TargetStatus::LOST;
+      unit.armor_tracker->reset();
+    }
+  }
   //Debug
   autoaim_sys_interfaces::msg::Armors odom_armors;
 
   visualization_msgs::msg::MarkerArray marker_array;
   int marker_id = 0;
-  for (const auto & armor_msg : armors->armors)
+  for (const auto& armor_msg : armors->armors)
   {
+    if (
+      !std::isnormal(armor_msg.pose.position.x) ||
+      !std::isnormal(armor_msg.pose.position.y) ||
+      !std::isnormal(armor_msg.pose.position.z) ||
+      !std::isnormal(armor_msg.pose.orientation.w) ||
+      !std::isnormal(armor_msg.pose.orientation.x) ||
+      !std::isnormal(armor_msg.pose.orientation.y) ||
+      !std::isnormal(armor_msg.pose.orientation.z))
+    {
+      RCLCPP_INFO(this->get_logger(), "Input is not normal.");
+      continue;
+    }
     geometry_msgs::msg::PoseStamped odom_frame_pose;
     geometry_msgs::msg::PoseStamped camera_frame_pose;
     camera_frame_pose.header.stamp = armors->header.stamp;
     camera_frame_pose.header = armors->header;
-    const double time_offset = this->get_parameter("timestamp_offset").as_double();
-  
-//    camera_frame_pose.header.stamp.nanosec += time_offset * 1000000;
+
     camera_frame_pose.pose = armor_msg.pose;
     odom_frame_pose.header.stamp = armors->header.stamp;
     odom_frame_pose.header.frame_id = "odom_frame";
@@ -140,7 +181,11 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
     }
     catch (const tf2::TransformException &ex)
     {
-      RCLCPP_WARN(this->get_logger(), "Failure %s\n", ex.what());
+      RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
+    }
+    catch (...)
+    {
+      RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
     }
 
     // Debug Marker
@@ -164,30 +209,28 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
     }
 
     // Debug
-    autoaim_sys_interfaces::msg::Armor odom_armor;
-    odom_armor.label = armor_msg.label;
-    odom_armor.size = armor_msg.size;
-    odom_armor.pose = odom_frame_pose.pose;
-    odom_armors.armors.emplace_back(odom_armor);
-
-    // 清除过期追踪器
-    for (auto & unit : units_)
     {
-      std::ranges::remove_if(
-        unit.armor_trackers,
-        [&now_time_stamp](const ArmorTracker & armor_tracker)
-        {
-          return (now_time_stamp - armor_tracker.time_stamp).nanoseconds() > 40 * 1000000; // 40ms
-        });
+      autoaim_sys_interfaces::msg::Armor odom_armor;
+      odom_armor.label = armor_msg.label;
+      odom_armor.size = armor_msg.size;
+      odom_armor.pose = odom_frame_pose.pose;
+      odom_armors.armors.emplace_back(odom_armor);
 
-      if (unit.armor_trackers.empty()) unit.target_status = TargetStatus::LOST;
+      std_msgs::msg::Float64 odom_yaw;
+      std_msgs::msg::Float64 odom_pitch;
+      odom_yaw.data = std::atan2(odom_armor.pose.position.y, odom_armor.pose.position.x) / M_PI * 180.0;
+      odom_pitch.data = std::atan2(odom_armor.pose.position.z, std::sqrt(odom_armor.pose.position.x*odom_armor.pose.position.x + odom_armor.pose.position.y*odom_armor.pose.position.y)) / M_PI * 180.0;
+
+      pub_debug_yaw_->publish(odom_yaw);
+      pub_debug_pitch_->publish(odom_pitch);
     }
 
     // 按照label匹配单位
-    auto & match_unit = units_[label_2_index.at(armor_msg.label)];
-
-    // 单位丢失处理
-    if (TargetStatus::LOST == match_unit.target_status)
+    auto& match_unit = units_.at(label_2_index.at(armor_msg.label));
+    // RCLCPP_INFO(this->get_logger(), "AT size: %ld", match_unit.armor_trackers.size());
+    // 单位丢失处理(无有效跟踪器)
+    // 第一次输入
+    if (match_unit.armor_tracker->target_status == TargetStatus::LOST)
     {
       // 初始化装甲板跟踪器
       State initial_x;
@@ -204,53 +247,34 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
       const auto m_sigma_theta = this->get_parameter("measurement_sigma_theta").as_double();
       const auto m_sigma_phi = this->get_parameter("measurement_sigma_phi").as_double();
 
-      ArmorTracker armor_tracker(initial_x, {p_sigma_x, p_sigma_y, p_sigma_z}, {m_sigma_x, m_sigma_theta, m_sigma_phi});
-      armor_tracker.label = armor_msg.label;
-      armor_tracker.size = armor_msg.size;
-      armor_tracker.time_stamp = armors->header.stamp;
       match_unit.unit_type = armor_msg.label;
       match_unit.target_status = TargetStatus::TRACK;
-      match_unit.armor_trackers.push_back(armor_tracker);
+      RCLCPP_INFO(this->get_logger(), "Make shared.");
+      match_unit.armor_tracker->lkf->init(initial_x);
+      match_unit.armor_tracker->updateNoise({p_sigma_x, p_sigma_y, p_sigma_z}, {m_sigma_x, m_sigma_theta, m_sigma_phi});
+      match_unit.armor_tracker->label = armor_msg.label;
+      match_unit.armor_tracker->size = armor_msg.size;
+      match_unit.armor_tracker->time_stamp = armors->header.stamp;
+      match_unit.armor_tracker->target_status = TargetStatus::TRACK;
 
       continue;
     }
-
-    // 反向搜索已存在的装甲板跟踪器
-    const auto match_armor =
-      std::ranges::find_if(
-        match_unit.armor_trackers,
-        [&armor_msg, &now_time_stamp, this](const ArmorTracker & armor)
-        {
-          // TODO: 此处为简单异常速度筛选，后续更换为"卡方检验"
-          const auto dt = (now_time_stamp - armor.time_stamp).to_chrono<std::chrono::milliseconds>();
-          const auto predict_state = armor.system_model->f(armor.lkf->getState(), dt);
-
-          const auto dist_x = predict_state.x() - armor_msg.pose.position.x;
-          const auto v_x = dist_x / static_cast<double>(dt.count()) / 1000.0;
-          const auto dist_y = predict_state.y() - armor_msg.pose.position.y;
-          const auto v_y = dist_y / static_cast<double>(dt.count()) / 1000.0;
-          const auto dist_z = predict_state.z() - armor_msg.pose.position.z;
-          const auto v_z = dist_z / static_cast<double>(dt.count()) / 1000.0;
-
-          const auto v = std::sqrt(v_x*v_x + v_y*v_y + v_z*v_z);
-          const auto filter_v =
-            std::sqrt(
-              predict_state.dx() * predict_state.dx() +
-              predict_state.dy() * predict_state.dy() +
-              predict_state.dz() * predict_state.dz());
-
-          return 10 * 1000 > std::abs(filter_v - v);
-        });
-
-    // 未匹配到已存在的装甲板跟踪器
-    if (match_unit.armor_trackers.cend() == match_armor)
+    auto match_armor_tracker = match_unit.armor_tracker;
+    // 判断匹配到的ArmorTracker是否正常
+    const auto match_dt = (static_cast<rclcpp::Time>(armors->header.stamp) - match_armor_tracker->time_stamp).to_chrono<std::chrono::microseconds >();
+    const auto match_predict = match_armor_tracker->system_model->f(match_armor_tracker->lkf->getState(), match_dt);
+    const auto dist = dist3D(odom_frame_pose.pose.position, match_predict);
+    if (dist > odom_frame_pose.pose.position.x * 10.0 && 0)
     {
-      // 识别器最多同时识别两个装甲板
-      if (match_unit.armor_trackers.size() >= 2)
+      // RCLCPP_INFO(this->get_logger(), "Dist out: %lf", dist);
+      // RCLCPP_INFO(this->get_logger(), "Dist range: %lf", odom_frame_pose.pose.position.x * 1.0);
+      if (100 > match_armor_tracker->out_data_count++ || 1)
       {
-        // 删除最早装甲板
-        match_unit.armor_trackers.pop_front();
+        continue;
       }
+
+      RCLCPP_INFO(this->get_logger(), "Reset AT.");
+      match_armor_tracker->out_data_count = 0;
 
       // 构建新装甲板跟踪器
       State initial_x;
@@ -266,146 +290,133 @@ void TrackerNode::armorsCallback(const autoaim_sys_interfaces::msg::Armors::Cons
       const auto m_sigma_x = this->get_parameter("measurement_sigma_x").as_double();
       const auto m_sigma_theta = this->get_parameter("measurement_sigma_theta").as_double();
       const auto m_sigma_phi = this->get_parameter("measurement_sigma_phi").as_double();
-      ArmorTracker armor_tracker(initial_x, {p_sigma_x, p_sigma_y, p_sigma_z}, {m_sigma_x, m_sigma_theta, m_sigma_phi});
 
-      armor_tracker.label = armor_msg.label;
-      armor_tracker.size = armor_msg.size;
-      armor_tracker.time_stamp = armors->header.stamp;
-      match_unit.armor_trackers.push_back(armor_tracker);
-
+      match_unit.armor_tracker->lkf->init(initial_x);
+      match_unit.armor_tracker->updateNoise({p_sigma_x, p_sigma_y, p_sigma_z}, {m_sigma_x, m_sigma_theta, m_sigma_phi});
+      match_unit.armor_tracker->label = armor_msg.label;
+      match_unit.armor_tracker->size = armor_msg.size;
+      match_unit.armor_tracker->time_stamp = armors->header.stamp;
+      match_unit.armor_tracker->target_status = TargetStatus::TRACK;
       continue;
     }
 
-     // 量测矩阵
+    // measure update
     PositionMeasurement positionMeasurement;
     positionMeasurement.x() = odom_frame_pose.pose.position.x;
     positionMeasurement.y() = odom_frame_pose.pose.position.y;
     positionMeasurement.z() = odom_frame_pose.pose.position.z;
+    positionMeasurement.camera_frame_position()[0] = camera_frame_pose.pose.position.x;
+    positionMeasurement.camera_frame_position()[1] = camera_frame_pose.pose.position.y;
+    positionMeasurement.camera_frame_position()[2] = camera_frame_pose.pose.position.z;
     positionMeasurement.rot_camera2odom() = camera2odom_rotation;
 
-    auto dt = (now_time_stamp - match_armor->time_stamp).to_chrono<std::chrono::milliseconds>();
-    match_armor->time_stamp = now_time_stamp;
+    auto dt = (static_cast<rclcpp::Time>(armors->header.stamp) - match_armor_tracker->time_stamp).to_chrono<std::chrono::microseconds>();
+    match_armor_tracker->time_stamp = armors->header.stamp;
 
-    // 更新噪声协方差矩阵控制变量
+    // Kalman 更新
     const auto p_sigma_x = this->get_parameter("process_sigma_x").as_double();
     const auto p_sigma_y = this->get_parameter("process_sigma_y").as_double();
     const auto p_sigma_z = this->get_parameter("process_sigma_z").as_double();
     const auto m_sigma_x = this->get_parameter("measurement_sigma_x").as_double();
     const auto m_sigma_theta = this->get_parameter("measurement_sigma_theta").as_double();
     const auto m_sigma_phi = this->get_parameter("measurement_sigma_phi").as_double();
-    match_armor->system_model->setNoise({p_sigma_x, p_sigma_y, p_sigma_z});
-    match_armor->position_measurement_model->setNoise({m_sigma_x, m_sigma_theta, m_sigma_phi});
-
-    match_armor->lkf->predict(*match_armor->system_model, dt);
-    match_armor->lkf->update(*match_armor->position_measurement_model, positionMeasurement);
-    auto toString = [&](const Eigen::MatrixXd & mat)
+    match_armor_tracker->updateNoise(
+      {p_sigma_x, p_sigma_y, p_sigma_z}, 
+      {m_sigma_x, m_sigma_theta, m_sigma_phi});
+    match_armor_tracker->update(dt, positionMeasurement);
+    match_armor_tracker->is_updated = true;
+    match_armor_tracker->target_status = TargetStatus::TRACK;
+    match_unit.target_status = TargetStatus::TRACK;
+    if (!match_armor_tracker->is_normal())
     {
-        std::stringstream ss;
-        ss << mat;
-        return ss.str();
-    };
+      RCLCPP_INFO(this->get_logger(), "match armor is not normal, delete.");
+      match_armor_tracker->reset();
+      continue;
+    }
+//    auto toString = [&](const Eigen::MatrixXd & mat)
+//    {
+//        std::stringstream ss;
+//        ss << mat;
+//        return ss.str();
+//    };
     //RCLCPP_INFO(this->get_logger(), "lkf cov: \n%s", toString(match_armor->lkf->getCovariance()).c_str());
   }
 
   odom_armors.header = armors->header;
   pub_odom_armors_->publish(odom_armors);
 
+  // Markers Debug
   int marker_id2 = 0;
+  int all_lost = 0;
   for (const auto& unit : units_)
   {
-    if (unit.target_status == TargetStatus::LOST && 0)
+    if (unit.armor_tracker->target_status == TargetStatus::LOST)
     {
-      // armor_marker_.action = visualization_msgs::msg::Marker::DELETE;
-      point_marker_.action = visualization_msgs::msg::Marker::DELETE;
-      velocity_marker_.action = visualization_msgs::msg::Marker::DELETE;
-      marker_array.markers.emplace_back(point_marker_);
-      marker_array.markers.emplace_back(velocity_marker_);
-      pub_markers_->publish(marker_array);
+      ++all_lost;
     }
     else
     {
-      for (const auto& armor_tracker : unit.armor_trackers)
-      {
-        if (armor_tracker.target_status == TargetStatus::LOST)
-        {
-          point_marker_.action = visualization_msgs::msg::Marker::DELETE;
-          velocity_marker_.action = visualization_msgs::msg::Marker::DELETE;
-          marker_array.markers.emplace_back(point_marker_);
-          marker_array.markers.emplace_back(velocity_marker_);
-        }
-        else
-        {
-          ++marker_id2;
-          point_marker_.action = visualization_msgs::msg::Marker::ADD;
-          const auto & state = armor_tracker.lkf->getState();
-          point_marker_.pose.position.x = state.x();
-          point_marker_.pose.position.y = state.y();
-          point_marker_.pose.position.z = state.z();
-          point_marker_.id = marker_id2;
+      ++marker_id2;
+      point_marker_.action = visualization_msgs::msg::Marker::ADD;
+      const auto& state = unit.armor_tracker->lkf->getState();
+      point_marker_.pose.position.x = state.x();
+      point_marker_.pose.position.y = state.y();
+      point_marker_.pose.position.z = state.z();
+      point_marker_.id = marker_id2;
 
-          velocity_marker_.action = visualization_msgs::msg::Marker::ADD;
-          velocity_marker_.points.clear();
-          velocity_marker_.points.emplace_back(point_marker_.pose.position);
-          geometry_msgs::msg::Point arrow_end = point_marker_.pose.position;
-          arrow_end.x += state.dx();
-          arrow_end.y += state.dy();
-          arrow_end.z += state.dz();
-          velocity_marker_.points.emplace_back(arrow_end);
-          velocity_marker_.id = marker_id2;
-          marker_array.markers.emplace_back(point_marker_);
-          marker_array.markers.emplace_back(velocity_marker_);
-        }
-        pub_markers_->publish(marker_array);
-      }
+      velocity_marker_.action = visualization_msgs::msg::Marker::ADD;
+      velocity_marker_.points.clear();
+      velocity_marker_.points.emplace_back(point_marker_.pose.position);
+      geometry_msgs::msg::Point arrow_end = point_marker_.pose.position;
+      arrow_end.x += state.dx();
+      arrow_end.y += state.dy();
+      arrow_end.z += state.dz();
+      velocity_marker_.points.emplace_back(arrow_end);
+      velocity_marker_.id = marker_id2;
+      marker_array.markers.emplace_back(point_marker_);
+      marker_array.markers.emplace_back(velocity_marker_);
     }
-
+    pub_markers_->publish(marker_array);
   }
-    ++marker_id2;
+  if (all_lost >= 8)
+  {
+    RCLCPP_INFO(this->get_logger(), "All lost");
+    point_marker_.action = visualization_msgs::msg::Marker::DELETE;
+    velocity_marker_.action = visualization_msgs::msg::Marker::DELETE;
+    marker_array.markers.emplace_back(point_marker_);
+    marker_array.markers.emplace_back(velocity_marker_);
+  }
 
   // 构造message
   autoaim_sys_interfaces::msg::Units units_msg;
-  auto tracked_units =
-    units_ | std::ranges::views::filter([](const Unit & unit){ return unit.target_status == TargetStatus::TRACK;});
-  for (const auto & unit : tracked_units)
+  auto tracked_units = units_
+  | std::ranges::views::filter([](const Unit& unit){ return TargetStatus::TRACK == unit.target_status; });
+  for (const auto& unit : tracked_units)
   {
     autoaim_sys_interfaces::msg::Unit unit_msg;
-    unit_msg.header.stamp = now_time_stamp;
-    unit_msg.is_track = unit.target_status == TargetStatus::TRACK;
+    unit_msg.header.stamp = armors->header.stamp;
+  
+    autoaim_sys_interfaces::msg::Armor tracked_armor_msg;
+    unit_msg.is_track = 1;
     unit_msg.unit_type = unit.unit_type;
-
-    auto tracked_armors_msg =
-      unit.armor_trackers
-      | std::ranges::views::filter(
-        [](const ArmorTracker & armor)
-          {
-            return armor.target_status == TargetStatus::TRACK;
-          })
-      | std::ranges::views::transform(
-        [](const ArmorTracker & armor)
-          {
-            autoaim_sys_interfaces::msg::Armor armor_msg;
-            armor_msg.label = armor.label;
-            armor_msg.size = armor.size;
-            const State & state = armor.lkf->getState();
-            armor_msg.target_state.x  = state.x();
-            armor_msg.target_state.dx = state.dx();
-            armor_msg.target_state.y  = state.y();
-            armor_msg.target_state.dy = state.dy();
-            armor_msg.target_state.z  = state.z();
-            armor_msg.target_state.dz = state.dz();
-            return armor_msg;
-          });
-    for (const auto & tracked_armor_msg : tracked_armors_msg)
-    {
-      unit_msg.armors.emplace_back(tracked_armor_msg);
-    }
+    const auto& tracked_AT = unit.armor_tracker;
+    tracked_armor_msg.label = tracked_AT->label;
+    tracked_armor_msg.size = tracked_AT->size;
+    const State & state = tracked_AT->lkf->getState();
+    tracked_armor_msg.target_state.x  = state.x();
+    tracked_armor_msg.target_state.dx = state.dx();
+    tracked_armor_msg.target_state.y  = state.y();
+    tracked_armor_msg.target_state.dy = state.dy();
+    tracked_armor_msg.target_state.z  = state.z();
+    tracked_armor_msg.target_state.dz = state.dz();
+    unit_msg.armor = tracked_armor_msg;
+    
     units_msg.units.emplace_back(unit_msg);
   }
+  pub_odom_units_->publish(units_msg);
 
   pub_markers_->publish(marker_array);
-  pub_odom_units_->publish(units_msg);
 }
-
 }
 
 #include "rclcpp_components/register_node_macro.hpp"

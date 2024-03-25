@@ -59,22 +59,61 @@ void FireControlNode::unitsCallback(
   const autoaim_sys_interfaces::msg::Units::ConstSharedPtr & units)
 {
   if (units->units.empty()) return;
-  if (units->units.at(0).armors.empty()) return;
 
   autoaim_sys_interfaces::msg::Unit aim_unit;
-  for (const auto& unit : units->units)
+  std::string autoaim_mode = this->get_parameter("autoaim_mode").as_string();
+   if (autoaim_mode == "normal")
+   {
+     id_lock = "None";
+     return;
+   }
+  if (id_lock == "None")
   {
-    const auto stamp = unit.header.stamp;
-    const auto duration = this->now() - stamp;
-    if (duration.seconds() > 0.1)
+    autoaim_sys_interfaces::msg::Unit min_unit;
+    double target_distance = INFINITY;
+    for (auto& unit : units->units)
     {
-      continue;
+      double dist = getGimbalDist(unit);
+      if (dist < target_distance)
+      {
+        min_unit = unit;
+        target_distance = dist;
+      }
     }
-    aim_unit = unit;
+    aim_unit = min_unit;
+    // RCLCPP_INFO(this->get_logger(), "Armor Label: %s, distance: %lf", aim_unit.armor.label.c_str(), target_distance);
+    id_lock = aim_unit.armor.label;
+    id_lock_stamp = this->now();
+  }
+  else
+  {
+    bool is_find = false;
+    for (auto& unit : units->units)
+    {
+      if (unit.armor.label == id_lock && unit.is_track == 1)
+      {
+        aim_unit = unit;
+        id_lock_stamp = this->now();
+        is_find = true;
+        break;
+      }
+    }
+    if ((this->now() - id_lock_stamp).seconds() > 1.0)
+    {
+      RCLCPP_INFO(this->get_logger(), "Lost Target.");
+      id_lock = "None";
+      id_lock_stamp = this->now();
+    }
+    if (!is_find) return;
+  }
+  if (!aim_unit.is_track)
+  {
+    RCLCPP_INFO(this->get_logger(), "Lock unit isn't track");
+    return;
   }
 
   const double dt = (this->now() - aim_unit.header.stamp).seconds();
-  auto s = aim_unit.armors.at(0).target_state;
+  auto s = aim_unit.armor.target_state;
   s.x += s.dx * dt;
   s.y += s.dy * dt;
   s.z += s.dz * dt;

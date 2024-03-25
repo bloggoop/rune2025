@@ -56,8 +56,7 @@
 #include "tf2_ros/transform_listener.h"
 #include "visualization_msgs/msg/marker_array.hpp"
 
-#include "KalmanFilter/LKF/LinearKalmanFilter.hpp"
-#include "tracker_package/CV_Model.hpp"
+#include "tracker_package/ArmorTracker.hpp"
 
 #include <chrono>
 #include <iostream>
@@ -67,59 +66,6 @@ namespace rm
 {
 class TrackerNode : public rclcpp::Node
 {
-  using T                        = double;
-  using State                    = CV_Model::State<T>;
-  using SystemModel              = CV_Model::SystemModel<T>;
-  using PositionMeasurement      = CV_Model::PositionMeasurement<T>;
-  using PositionMeasurementModel = CV_Model::PositionMeasurementModel<T>;
-
-  enum class TargetStatus
-  {
-    LOST,
-    TRACK
-  };
-
-  struct ArmorTracker
-  {
-    TargetStatus                              target_status = TargetStatus::TRACK;
-    rclcpp::Time                              time_stamp;
-    std::string                               label;
-    std::string                               size;
-    geometry_msgs::msg::Pose                  camera_frame_pose;
-    geometry_msgs::msg::Pose                  odom_frame_pose;
-    std::shared_ptr<SystemModel>              system_model;
-    std::shared_ptr<PositionMeasurementModel> position_measurement_model;
-    std::shared_ptr<KalmanFilter::LinearKalmanFilter<State>> lkf;
-    ArmorTracker
-    (const State                                           & initial_x,
-     const SystemModel::SystemModelNoise                   & system_model_noise,
-     const PositionMeasurementModel::MeasurementModelNoise & measurement_model_noise)
-    {
-      system_model               = std::make_shared<SystemModel>(system_model_noise);
-      position_measurement_model = std::make_shared<PositionMeasurementModel>(measurement_model_noise);
-      lkf                        = std::make_shared<KalmanFilter::LinearKalmanFilter<State>>();
-      lkf->init(initial_x);
-      KalmanFilter::SquareMatrix<T, 6> initial_P;
-      initial_P <<
-          1e-3, 0,    0,    0,    0,    0,
-          0,    1e-1, 0,    0,    0,    0,
-          0,    0,    1e-3, 0,    0,    0,
-          0,    0,    0,    1e-1, 0,    0,
-          0,    0,    0,    0,    1e-3, 0,
-          0,    0,    0,    0,    0,    1e-1;
-      lkf->setCovariance(initial_P);
-      KalmanFilter::SquareMatrix<T, 6> initial_Q;
-      initial_Q <<
-        1e-7, 0,    0,    0,    0,    0,
-        0,    5e-4, 0,    0,    0,    0,
-        0,    0,    1e-7, 0,    0,    0,
-        0,    0,    0,    5e-4, 0,    0,
-        0,    0,    0,    0,    1e-7, 0,
-        0,    0,    0,    0,    0,    5e-4;
-      system_model->setCovariance(initial_Q);
-    }
-  };
-
   // 1-英雄 Hero
   // 2-工程 Engineer
   // 全向轮步兵
@@ -132,7 +78,8 @@ class TrackerNode : public rclcpp::Node
   {
     TargetStatus       target_status = TargetStatus::LOST;
     std::string        unit_type;
-    std::deque<ArmorTracker> armor_trackers;
+    std::shared_ptr<ArmorTracker> armor_tracker;
+    int error_armor_count = 0;
   };
 
   const std::unordered_map<std::string, int> label_2_index =
@@ -172,6 +119,9 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Armors>::SharedPtr       pub_odom_armors_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackerDebug>::SharedPtr pub_tracker_debug_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr        pub_odom_units_;
+
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
 
   // TF2
   std::shared_ptr<tf2_ros::Buffer>                                             tf2_buffer_{nullptr};
@@ -255,6 +205,40 @@ public:
     {
       return std::sqrt(square(t1.x - t2.x) + square(t1.y - t2.y) + square(t1.z - t2.z));
     }
+
+  /**
+ * @brief 计算三维空间中两个点之间的欧几里德距离
+ *
+ * @tparam T 点的类型
+ * @param t1 第一个点
+ * @param t2 第二个点
+ * @return double 两个点之间的欧几里德距离
+ */
+  template <typename A, typename B>
+  requires requires(A& a, B& b)
+  { a.x; a.y; a.z; b.x(); b.y(); b.z();}
+  constexpr inline double
+  dist3D(const A & a, const B & b) const
+  {
+    return std::sqrt(square(a.x - b.x()) + square(a.y - b.y()) + square(a.z - b.z()));
+  }
+
+  /**
+ * @brief 计算三维空间中两个点之间的欧几里德距离
+ *
+ * @tparam T 点的类型
+ * @param t1 第一个点
+ * @param t2 第二个点
+ * @return double 两个点之间的欧几里德距离
+ */
+  template <typename A, typename B>
+  requires requires(A& a, B& b)
+  { a.x(); a.y(); a.z(); b.x(); b.y(); b.z();}
+  constexpr inline double
+  dist3D(const A & a, const B & b) const
+  {
+    return std::sqrt(square(a.x() - b.x()) + square(a.y() - b.y()) + square(a.z() - b.z()));
+  }
 };
 }
 

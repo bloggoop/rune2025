@@ -78,7 +78,7 @@ class Control : public KalmanFilter::Vector<T, 0> {};
  *  (as covariance matrix (StandardCovarianceBase) or as lower-triangular
  *  covariance square root (SquareRootCovariance))
  */
-template<typename T, typename TimeUnitBase = std::chrono::milliseconds, template<class> class CovarianceBase = KalmanFilter::Covariance>
+template<typename T, typename TimeUnitBase = std::chrono::microseconds, template<class> class CovarianceBase = KalmanFilter::Covariance>
 class SystemModel : public KalmanFilter::LinearSystemModel<State<T>, Control<T>, TimeUnitBase, CovarianceBase>
 {
 public:
@@ -139,7 +139,7 @@ public:
    */
   S f(const S& x, const TimeUnit& sampling_time) const
   {
-    const T dt = sampling_time.count() / 1.0e3; // seconds
+    const T dt = sampling_time.count() / 1e6; // seconds
     //! Predicted state vector after transition
     S x_next;
 
@@ -175,7 +175,7 @@ protected:
 
   void updateTransform(const TimeUnit& sampling_time) override
   {
-    const T t = sampling_time.count() / 1e3; // seconds
+    const T t = sampling_time.count() / 1e6; // seconds
     this->F <<
       1, t, 0, 0, 0, 0,
       0, 1, 0, 0, 0, 0,
@@ -187,7 +187,7 @@ protected:
 
   void updateCovariance(const TimeUnit& sampling_time) override
   {
-    const T t = sampling_time.count() / 1.0e3; // seconds
+    const T t = sampling_time.count() / 1e6; // seconds
     // clang-format off
 
     const T t2 = t * t;
@@ -240,12 +240,17 @@ public:
 
   T &z()  { return (*this)[Z]; }
 
+  KalmanFilter::Vector<T, 3>         camera_frame_position() const { return camera_frame_position_; }
+  KalmanFilter::Vector<T, 3>&        camera_frame_position()       { return camera_frame_position_; }
   KalmanFilter::SquareMatrix<T, 3>   rot_camera2odom() const { return rot_camera2odom_; }
   KalmanFilter::SquareMatrix<T, 3> & rot_camera2odom()       { return rot_camera2odom_; }
 private:
   // ! Rotation from Camera frame to Odom frame
   KalmanFilter::SquareMatrix<T, 3> rot_camera2odom_ = KalmanFilter::SquareMatrix<T, 3>::Identity();
+  // ! Camera target position
+  KalmanFilter::Vector<T, 3>       camera_frame_position_;
 };
+
 
 /**
  * @brief Measurement model for measuring the position of the robot
@@ -314,17 +319,20 @@ public:
     return measurement;
   }
 protected:
-  void updateCovariance(const M & m) override
+  void updateCovariance([[maybe_unused]] const M & m) override
   {
-    const T camera_x_2 =  m.x() * m.x();
-    const T tan_theta  = -m.y() / m.x();
-    const T tan_phi    =  m.z() / m.x();
+    const T c_x = m.camera_frame_position()[0];
+    const T c_y = m.camera_frame_position()[1];
+    const T c_z = m.camera_frame_position()[2];
+    const T camera_x_2 =  c_x * c_x;
+    const T tan_theta  = -c_y / c_x;
+    const T tan_phi    =  c_z / c_x;
 
     const T tan_theta_2 = tan_theta * tan_theta;
     const T tan_phi_2   = tan_phi   * tan_phi;
 
-    const T cos_theta = m.x() / std::sqrt( m.y()*m.y() + m.x()*m.x() );
-    const T cos_phi   = m.x() / std::sqrt( m.z()*m.z() + m.x()*m.x() );
+    const T cos_theta = c_x / std::sqrt( c_y*c_y + c_x*c_x );
+    const T cos_phi   = c_x / std::sqrt( c_z*c_z + c_x*c_x );
 
     const T cos_theta_4 = cos_theta * cos_theta * cos_theta * cos_theta;
     const T cos_phi_4   = cos_phi * cos_phi * cos_phi * cos_phi;
