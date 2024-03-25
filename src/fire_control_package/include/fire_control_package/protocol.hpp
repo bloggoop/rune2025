@@ -8,8 +8,8 @@
  * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved.
  */
 
-#ifndef BUILD_PROTOCOL_HPP
-#define BUILD_PROTOCOL_HPP
+#ifndef PROTOCOL_HPP
+#define PROTOCOL_HPP
 
 namespace rm
 {
@@ -20,6 +20,8 @@ namespace rm
     float q_x{};
     float q_y{};
     float q_z{};
+    uint8_t autoaim_status{};
+    uint8_t my_team{};
   } __attribute__((__packed__));
 
   struct UploadCMD_2
@@ -36,6 +38,15 @@ namespace rm
 
   struct DownloadCMD_1
   {
+    uint8_t allow_shoot = 0;
+    uint8_t shoot_frequency{};
+    float   yaw{};
+    float   pitch{};
+    uint8_t health_check{};
+  } __attribute__((__packed__));
+
+  struct DownloadCMD_2
+  {
     uint8_t TgtStatus{};
     uint16_t PH1{};
     float Yaw{};
@@ -47,4 +58,4 @@ namespace rm
 }
 
 
-#endif //BUILD_PROTOCOL_HPP
+#endif //PROTOCOL_HPP
