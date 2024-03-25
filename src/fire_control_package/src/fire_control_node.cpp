@@ -130,9 +130,19 @@ void FireControlNode::unitsCallback(
   pub_debug_pitch_->publish(pitch_msg);
 
   DownloadCMD_1 packet;
-  packet.TgtStatus = 1;
-  packet.Yaw = static_cast<float>(yaw);
-  packet.Pitch = static_cast<float>(pitch);
+  if (isAllowShoot(
+    s.x,
+    {0.0, pitch, yaw},
+    aim_unit.armor.size == "Small" ? ArmorSize::SMALL : ArmorSize::BIG))
+  {
+    // RCLCPP_INFO(this->get_logger(), "Can shoot.");
+    packet.allow_shoot = 1;
+  }
+  packet.shoot_frequency = 6;
+  packet.yaw = static_cast<float>(yaw);
+  packet.pitch = static_cast<float>(pitch);
+  packet.health_check = 1;
+  
   std::vector<uint8_t> send_buf(sizeof(packet));
   drivers_interfaces::msg::SerialData data;
   data.cmd = 1;
@@ -146,97 +156,92 @@ void FireControlNode::unitsCallback(
 
 FireControlNode::EulerAngle FireControlNode::Quaterniond2EulerAngle(const Eigen::Quaterniond& q)
 {
-  if (serial_data->data.empty()) return;
+  const double roll = std::atan2(2.0*(q.w()*q.x() + q.y()*q.z()), 1.0 - 2.0*(q.x()*q.x() + q.y()*q.y()));
+  const double pitch = std::asin(2.0*(q.w()*q.y() - q.x()*q.z()));
+  const double yaw = -std::atan2(2.0*(q.w()*q.z() + q.x()*q.y()), 1.0 - 2.0*(q.y()*q.y() + q.z()*q.z()));
+  return {roll, pitch, yaw};
+}
 
-  if (serial_data->cmd == 1)
+FireControlNode::EulerAngle FireControlNode::getGimbalEulerAngle()
+{
+  try
   {
-    UploadCMD_1 receive_packet;
-    if (serial_data->data.size() != sizeof(receive_packet))
-    {
-      RCLCPP_ERROR(
-        this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(1)",
-        serial_data->data.size(), sizeof(receive_packet));
-      return;
-    }
-    std::copy(
-      serial_data->data.begin(), serial_data->data.end(),
-      reinterpret_cast<uint8_t *>(&receive_packet));
-
-    // TF2 Publish
-    geometry_msgs::msg::TransformStamped t;
-    t.header.stamp = (rclcpp::Time)serial_data->header.stamp -
-                     rclcpp::Duration::from_nanoseconds(receive_packet.INSTimeCost * 1000000);
-    t.header.frame_id = "odom_frame";
-    t.child_frame_id = "gimbal_frame";
-    tf2::Quaternion q(
-      receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
-    q.normalize();
-    t.transform.rotation = tf2::toMsg(q);
-    tf_broadcaster_->sendTransform(t);
-
-    std_msgs::msg::Float64 dt;
-    dt.data = receive_packet.INSTimeCost;
-    debug_dt_->publish(dt);
+    // 构造相机坐标系到惯性坐标系的旋转矩阵
+    using std::chrono::operator""ms;
+    const geometry_msgs::msg::TransformStamped odom2gimbal_transform =
+    tf2_buffer_->lookupTransform("gimbal_frame", "odom_frame", tf2::TimePointZero, 50ms);
+    const Eigen::Quaterniond gimbal_quaternion(
+      odom2gimbal_transform.transform.rotation.w, odom2gimbal_transform.transform.rotation.x,
+      odom2gimbal_transform.transform.rotation.y, odom2gimbal_transform.transform.rotation.z);
+    return Quaterniond2EulerAngle(gimbal_quaternion);
   }
-  else if (serial_data->cmd == 2)
+  catch (const tf2::TransformException &ex)
   {
-    UploadCMD_2 receive_packet;
-    if (serial_data->data.size() != sizeof(receive_packet))
-    {
-      RCLCPP_ERROR(
-        this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(1)",
-        serial_data->data.size(), sizeof(receive_packet));
-      return;
-    }
-    std::copy(
-      serial_data->data.begin(), serial_data->data.end(),
-      reinterpret_cast<uint8_t *>(&receive_packet));
-
-    {
-      // TF2 Publish
-      geometry_msgs::msg::TransformStamped t;
-      t.header.stamp = (rclcpp::Time)serial_data->header.stamp -
-                       rclcpp::Duration::from_nanoseconds(receive_packet.INSTimeCost * 1000000);
-      t.header.frame_id = "odom_frame";
-      t.child_frame_id = "gimbal_frame";
-      tf2::Quaternion q(
-        receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
-      q.normalize();
-      t.transform.rotation = tf2::toMsg(q);
-      tf_broadcaster_->sendTransform(t);
-
-      std_msgs::msg::Float64 dt;
-      dt.data = receive_packet.INSTimeCost;
-      debug_dt_->publish(dt);
-    }
-
-    {
-      pub_imu_ = this->create_publisher<sensor_msgs::msg::Imu>("/imu_stm32", rclcpp::SensorDataQoS());
-
-      sensor_msgs::msg::Imu imu_msg;
-
-      std_msgs::msg::Float64 _dt;
-      _dt.data = receive_packet.INSTimeCost;
-      debug_dt_->publish(_dt);
-
-      imu_msg.header.frame_id = "IMU";
-      imu_msg.header.stamp = (rclcpp::Time)serial_data->header.stamp -
-                             rclcpp::Duration::from_nanoseconds(receive_packet.INSTimeCost * 1000000);
-      tf2::Quaternion q(
-        receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, -receive_packet.q_w);
-      q.normalize();
-
-      imu_msg.orientation = tf2::toMsg(q);
-      imu_msg.linear_acceleration.x = receive_packet.accel[0];
-      imu_msg.linear_acceleration.y = receive_packet.accel[1];
-      imu_msg.linear_acceleration.z = receive_packet.accel[2];
-      imu_msg.angular_velocity.x = receive_packet.gyro[0];
-      imu_msg.angular_velocity.y = receive_packet.gyro[1];
-      imu_msg.angular_velocity.z = receive_packet.gyro[2];
-
-      pub_imu_->publish(imu_msg);
-    }
+    RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
+    return {0.0, 0.0, 0.0};
   }
+  catch (...)
+  {
+    RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
+    return {0.0, 0.0, 0.0};
+  }
+  
+}
+
+bool FireControlNode::isAllowShoot(double armor_distance, const EulerAngle& shoot_euler_angle, ArmorSize armor_size)
+{
+  // RCLCPP_INFO(this->get_logger(), "check:%lf, %lf ,%lf, %lf", armor_distance, shoot_euler_angle.roll, shoot_euler_angle.pitch, shoot_euler_angle.yaw);
+  const double pitch_length = (125.0/2.0) / 1e3;
+  const double yaw_length = (armor_size == ArmorSize::SMALL ? 135.0/2.0 : 225.0/2.0) / 1e3;
+  const double pitch_angle = std::atan2(pitch_length, armor_distance);
+  const double yaw_angle = std::atan2(yaw_length, armor_distance);
+
+  auto [gimbal_roll, gimbal_pitch, gimbal_yaw] = getGimbalEulerAngle();
+
+  // RCLCPP_INFO(
+  //   this->get_logger(), "shoot yaw: %lf, gimbal yaw: %lf, diff yaw: %lf \nshoot pitch: %lf, gimbal pitch: %lf, diff pitch: %lf",
+  //   rad2deg(shoot_euler_angle.yaw), rad2deg(gimbal_yaw), rad2deg(std::abs(shoot_euler_angle.yaw - gimbal_yaw)),
+  //   rad2deg(shoot_euler_angle.pitch), rad2deg(gimbal_pitch), rad2deg(std::abs(shoot_euler_angle.pitch - gimbal_pitch)));
+  if (
+    std::abs(shoot_euler_angle.pitch - gimbal_pitch) < pitch_angle &&
+    std::abs(shoot_euler_angle.yaw - gimbal_yaw) < yaw_angle
+  )
+  {
+    return true;
+  }
+  return false;
+}
+
+double FireControlNode::getGimbalDist(const autoaim_sys_interfaces::msg::Unit& unit)
+{
+  geometry_msgs::msg::PoseStamped odom_frame_pose;
+  geometry_msgs::msg::PoseStamped gimbal_frame_pose;
+  gimbal_frame_pose.header.stamp = unit.header.stamp;
+  gimbal_frame_pose.header.frame_id = "";
+  odom_frame_pose.pose.position.x = unit.armor.target_state.x;
+  odom_frame_pose.pose.position.y = unit.armor.target_state.y;
+  odom_frame_pose.pose.position.z = unit.armor.target_state.z;
+  odom_frame_pose.header.stamp = unit.header.stamp;
+  odom_frame_pose.header.frame_id = "odom_frame";
+
+  Eigen::Matrix3d camera2odom_rotation;
+  try
+  {
+    tf2_buffer_->transform(odom_frame_pose, gimbal_frame_pose, "gimbal_frame");
+  }
+  catch (const tf2::TransformException &ex)
+  {
+    RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
+  }
+  catch (...)
+  {
+    RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
+  }
+
+  const auto& p = odom_frame_pose.pose.position;
+  const double dist = std::sqrt(p.y*p.y + p.z*p.z);
+  RCLCPP_INFO(this->get_logger(), "Armor: %s, Dist: %lf", unit.armor.label.c_str(), dist);
+  return dist;
 }
 
 }  // namespace rm

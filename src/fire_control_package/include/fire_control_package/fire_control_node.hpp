@@ -51,6 +51,7 @@
 #include <tf2_ros/message_filter.h>
 #include <tf2_ros/transform_broadcaster.h>
 #include <tf2_ros/static_transform_broadcaster.h>
+#include "tf2_ros/transform_listener.h"
 
 // Protocol
 #include "fire_control_package/protocol.hpp"
@@ -63,6 +64,16 @@ namespace rm
 {
 class FireControlNode : public rclcpp::Node
 {
+  struct EulerAngle
+  {
+    double roll;
+    double pitch;
+    double yaw;
+  };
+  enum class ArmorSize
+  {
+    SMALL, BIG
+  };
   enum AutoAimMode : uint8_t
   {
     NORMAL_MODE = 0x00,
@@ -93,7 +104,11 @@ private:
   std::shared_ptr<BulletSolve> bullet_solve_ = std::make_shared<BulletSolve>();
 
   void unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSharedPtr & units);
-  void receiveCallback(const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data);
+
+  EulerAngle getGimbalEulerAngle();
+  EulerAngle Quaterniond2EulerAngle(const Eigen::Quaterniond& q);
+  bool isAllowShoot(double armor_distance, const EulerAngle& shoot_euler_angle, ArmorSize armor_size);
+  double getGimbalDist(const autoaim_sys_interfaces::msg::Unit& unit);
 
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
