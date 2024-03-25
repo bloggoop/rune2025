@@ -38,6 +38,7 @@
 #include <geometry_msgs/msg/transform.hpp>
 #include <std_msgs/msg/float64.hpp>
 #include <sensor_msgs/msg/imu.hpp>
+#include <rclcpp/parameter.hpp>
 
 #include "autoaim_sys_interfaces/msg/serial_data.hpp"
 #include "autoaim_sys_interfaces/msg/units.hpp"
@@ -53,6 +54,10 @@
 
 // Protocol
 #include "fire_control_package/protocol.hpp"
+
+// Bullet Solve
+#include "fire_control_package/bullet_solve.hpp"
+
 
 namespace rm
 {
@@ -83,15 +88,15 @@ private:
   rclcpp::Subscription<autoaim_sys_interfaces::msg::Units>::SharedPtr sub_tracker_units_;
 //  rclcpp::Publisher<autoaim_sys_interfaces::msg::SerialData>::SharedPtr pub_serial_data_;
   rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr send_serial_data_;
-  rclcpp::Subscription<drivers_interfaces::msg::SerialData>::SharedPtr receive_serial_data_;
-  rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr pub_imu_;
+
+  autoaim_sys_interfaces::msg::Units::SharedPtr units_state_ = std::make_shared<autoaim_sys_interfaces::msg::Units>();
+  std::shared_ptr<BulletSolve> bullet_solve_ = std::make_shared<BulletSolve>();
 
   void unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSharedPtr & units);
   void receiveCallback(const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data);
 
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_dt_;
 
   std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf2_listener_{nullptr};

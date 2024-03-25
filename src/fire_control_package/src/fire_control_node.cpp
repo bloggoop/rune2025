@@ -95,16 +95,36 @@ void FireControlNode::unitsCallback(
   s.y += s.dy * dt;
   s.z += s.dz * dt;
 
-//  const double pitch = std::atan2(s.z, std::sqrt(s.x*s.x + s.y*s.y));
-//  const double yaw = std::atan2(s.y, s.x);
-  double pitch;
-  double yaw;
-  bullet_solve_->query({s.x, s.y, s.z}, {s.dx, s.dy, s.dz}, yaw, pitch);
+  double bullet_fly_time{}; 
+  double bullet_speed = this->get_parameter("bullet_speed").as_double();
+  double pitch = bullet_solve_->bulletCompensation(std::sqrt(s.x*s.x + s.y*s.y), s.z, 0, bullet_speed, bullet_fly_time);
+  pitch += deg2rad(0.7);
+  // RCLCPP_INFO(this->get_logger(), "Pitch: %lf", pitch);
+  s.x += s.dx * bullet_fly_time;
+  s.y += s.dy * bullet_fly_time;
+  s.z += s.dz * bullet_fly_time;
+  // RCLCPP_INFO(this->get_logger(), "Bullet fly time: %lf", bullet_fly_time);
+  double yaw = std::atan2(s.y, s.x)
+  +deg2rad(0.2);
+  // double pitch = std::atan2(s.z, std::sqrt(s.x*s.x+s.y+s.y));
+  //  + deg2rad(0.3);
+
+  if (180.0 < yaw)  yaw -= 360.0;
+  if (-180.0 > yaw) yaw += 360.0;
+
+  if (180.0 < pitch)  pitch -= 360.0;
+  if (-180.0 > pitch) pitch += 360.0;
+
+  if (!std::isnormal(yaw) || !std::isnormal(pitch))
+  {
+    RCLCPP_ERROR(this->get_logger(), "yaw: %lf, pitch: %lf", yaw, pitch);
+    return;
+  }
 
   std_msgs::msg::Float64 yaw_msg;
-  yaw_msg.data = yaw / M_PI * 180.0;
+  yaw_msg.data = rad2deg(yaw);
   std_msgs::msg::Float64 pitch_msg;
-  pitch_msg.data = pitch / M_PI * 180.0;
+  pitch_msg.data = rad2deg(pitch);
 
   pub_debug_yaw_->publish(yaw_msg);
   pub_debug_pitch_->publish(pitch_msg);
