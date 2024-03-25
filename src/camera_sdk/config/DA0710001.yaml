@@ -4,14 +4,14 @@ camera_name: DA0710001
 camera_matrix:
   rows: 3
   cols: 3
-  data: [2351.55699,    0.     ,  716.95746,
-         0.     , 2349.89714,  547.81957,
+  data: [2372.16393,    0.     ,  713.35557,
+         0.     , 2367.42916,  526.93689,
          0.     ,    0.     ,    1.     ]
 distortion_model: plumb_bob
 distortion_coefficients:
   rows: 1
   cols: 5
-  data: [-0.104800, 0.140335, -0.000984, -0.000920, 0.000000]
+  data: [-0.103192, 0.163011, -0.000776, -0.001349, 0.000000]
 rectification_matrix:
   rows: 3
   cols: 3
@@ -21,6 +21,6 @@ rectification_matrix:
 projection_matrix:
   rows: 3
   cols: 4
-  data: [2331.06892,    0.     ,  716.2913 ,    0.     ,
-         0.     , 2337.75243,  547.52758,    0.     ,
+  data: [2350.90161,    0.     ,  711.85665,    0.     ,
+         0.     , 2353.37451,  526.03755,    0.     ,
          0.     ,    0.     ,    1.     ,    0.     ]
