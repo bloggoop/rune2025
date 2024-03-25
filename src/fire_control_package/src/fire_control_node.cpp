@@ -7,52 +7,29 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
 {
   RCLCPP_INFO(this->get_logger(), "Fire Control Node start...");
 
-  rclcpp::SubscriptionOptions send_serial_options;
-  send_serial_options.callback_group = send_serial_group_;
   sub_tracker_units_ = this->create_subscription<autoaim_sys_interfaces::msg::Units>(
     "/tracker/units", rclcpp::SensorDataQoS(),
-    std::bind(&FireControlNode::unitsCallback, this, std::placeholders::_1), send_serial_options);
+    std::bind(&FireControlNode::unitsCallback, this, std::placeholders::_1));
 
   rclcpp::PublisherOptions send_options;
   send_options.callback_group = send_serial_group_;
   send_serial_data_ = this->create_publisher<drivers_interfaces::msg::SerialData>(
     "/driver/serial/send", 10, send_options);
 
-  rclcpp::SubscriptionOptions receive_options;
-  receive_options.callback_group = receive_serial_group_;
-  receive_serial_data_ = this->create_subscription<drivers_interfaces::msg::SerialData>(
-    "/driver/serial/receive", rclcpp::SensorDataQoS(),
-    std::bind(&FireControlNode::receiveCallback, this, std::placeholders::_1), receive_options);
-  //  using std::chrono::operator""ms;
-  //  timer_ = this->create_wall_timer(
-  //      10ms, std::bind(&FireControlNode::controlGimbal, this)
-  //    );
-
-  debug_dt_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
-
-  pub_debug_yaw_ = this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/yaw", 10);
+  pub_debug_yaw_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/yaw", 10);
   pub_debug_pitch_ =
     this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/pitch", 10);
 
   // TF2
-  tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
-  tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
+  tf2_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
+  tf2_buffer_->setUsingDedicatedThread(true);
+  tf2_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf2_buffer_);
+  tf2_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
   tf2_static_broadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
-  {
-    geometry_msgs::msg::TransformStamped t;
-    t.header.stamp = rclcpp::Time(0);
-    t.header.frame_id = "gimbal_frame";
-    t.child_frame_id = "camera_frame";
-    t.transform.translation.x = 0.1;
-    t.transform.translation.y = 0.0;
-    t.transform.translation.z = 0.053;
-    t.transform.rotation.x = 0;
-    t.transform.rotation.y = 0;
-    t.transform.rotation.z = 0;
-    t.transform.rotation.w = 1;
-    tf2_static_broadcaster_->sendTransform(t);
-  }
+
+  autoaim_mode = this->declare_parameter<std::string>("autoaim_mode", "normal");
+  this->declare_parameter<double>("bullet_speed", 26.5);
 }
 
 void FireControlNode::unitsCallback(

@@ -29,24 +29,37 @@ def generate_launch_description():
         executable='component_container',
         composable_node_descriptions=[
             ComposableNode(
+                package='fire_control_package',
+                plugin='rm::FireControlNode',
+                name='fire_control_package',
+                extra_arguments=[{'use_intra_process_comms': True}]),
+            ComposableNode(
+              package='information_package',
+              plugin='rm::InformationNode',
+              name='information_package',
+              extra_arguments=[{'use_intra_process_comms': True}]),
+            ComposableNode(
                 package='drivers',
                 plugin='drivers::SerialBridge',
                 name='serial_bridge',
                 parameters=[serial_bridge_config],
                 extra_arguments=[{'use_intra_process_comms': True}],
                 ),
-            # ComposableNode(
-            #     package='camera_sdk',
-            #     plugin='rmCamera::RosCam',
-            #     name='hk_camera',
-            #     parameters=[camera_params_],
-            #     extra_arguments=[{'use_intra_process_comms': True}]),
-            # ComposableNode(
-            #     package='recognition_package',
-            #     plugin='rm::RecognitionNode',
-            #     name='recognition_package',
-            #     parameters=[recognition_config, sub_pub_topic_name],
-            #     extra_arguments=[{'use_intra_process_comms': True}]),
+
+            ComposableNode(
+                package='camera_sdk',
+                plugin='rmCamera::RosCam',
+                name='hk_camera',
+                parameters=[camera_params_],
+                extra_arguments=[{'use_intra_process_comms': True}]),
+
+            ComposableNode(
+                package='recognition_package',
+                plugin='rm::RecognitionNode',
+                name='recognition_package',
+                parameters=[recognition_config, sub_pub_topic_name],
+                extra_arguments=[{'use_intra_process_comms': True}]),
+
             # ComposableNode(
             #     package='apriltag_package',
             #     plugin='rm::AprilTagNode',
@@ -56,18 +69,14 @@ def generate_launch_description():
             #     package='test_package',
             #     plugin='TestNode',
             #     name='test_node',
-            #     extra_arguments=[{'use_intra_process_comms': True}],
+            #     extra_arguments=[{'use_intra_process_comms': True}],~
             #     ),
-            # ComposableNode(
-            #     package='tracker_package',
-            #     plugin='rm::TrackerNode',
-            #     name='tracker_package',
-            #     parameters=[filter_config],
-            #     extra_arguments=[{'use_intra_process_comms': True}]),
+
             ComposableNode(
-                package='fire_control_package',
-                plugin='rm::FireControlNode',
-                name='fire_control_package',
+                package='tracker_package',
+                plugin='rm::TrackerNode',
+                name='tracker_package',
+                parameters=[filter_config],
                 extra_arguments=[{'use_intra_process_comms': True}]),
         ],
         output='both',

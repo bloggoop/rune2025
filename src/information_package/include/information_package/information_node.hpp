@@ -1,0 +1,94 @@
+#ifndef INFORMATION_PACKAGE__INFORMATION_NODE_HPP_
+#define INFORMATION_PACKAGE__INFORMATION_NODE_HPP_
+
+// ROS2 .h
+
+// clang-format off
+// C++
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <string>
+#include <vector>
+#include <array>
+#include <unordered_map>
+#include <algorithm>
+#include <ranges>
+#include <cmath>
+// clang-format on
+
+// Eigen
+#include <tf2_eigen/tf2_eigen.hpp>
+
+// ROS2
+#include <rclcpp/rclcpp.hpp>
+#include <geometry_msgs/msg/pose.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
+#include <geometry_msgs/msg/point_stamped.hpp>
+#include <geometry_msgs/msg/transform.hpp>
+#include <std_msgs/msg/float64.hpp>
+#include <sensor_msgs/msg/imu.hpp>
+#include <rclcpp/parameter.hpp>
+
+#include "autoaim_sys_interfaces/msg/serial_data.hpp"
+#include "autoaim_sys_interfaces/msg/units.hpp"
+#include "drivers_interfaces/msg/serial_data.hpp"
+#include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
+
+// TF2
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/create_timer_ros.h>
+#include <tf2_ros/message_filter.h>
+#include <tf2_ros/transform_broadcaster.h>
+#include <tf2_ros/static_transform_broadcaster.h>
+
+// Protocol
+#include "information_package/protocol.hpp"
+namespace rm
+{
+class InformationNode : public rclcpp::Node
+{
+  enum TeamColor : uint8_t
+  {
+    NONE_TEAM = 0x00,
+    RED_TEAM = 0x1F,
+    BLUE_TEAM = 0xF1
+  };
+private:
+  rclcpp::CallbackGroup::SharedPtr receive_serial_group_ = create_callback_group(rclcpp::CallbackGroupType::Reentrant);
+  rclcpp::Subscription<drivers_interfaces::msg::SerialData>::SharedPtr receive_serial_data_;
+  rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr pub_imu_;
+
+  void receiveCallback(const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data);
+  void setRecoParamAsync(const rclcpp::Parameter & param);
+  void setFCParamAsync(const rclcpp::Parameter & param);
+
+  // TF2
+  std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
+  std::unique_ptr<tf2_ros::TransformBroadcaster> tf2_broadcaster_;
+  std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
+
+  // Params
+  using ResultFuturePtr = std::shared_future<std::vector<rcl_interfaces::msg::SetParametersResult>>;
+  bool initial_set_param_ = false;
+  uint8_t previous_my_team_color_ = NONE_TEAM;
+  rclcpp::AsyncParametersClient::SharedPtr detector_param_client_;
+  ResultFuturePtr set_param_future_;
+
+  rclcpp::AsyncParametersClient::SharedPtr fc_param_client_;
+  ResultFuturePtr set_fc_param_future_;
+  std::string autoaim_status_last{};
+
+  // Debug
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_dt_;
+
+public:
+  public:
+  explicit InformationNode(const rclcpp::NodeOptions & options);
+  ~InformationNode() = default;
+};
+
+} // namespace rm
+
+
+#endif // INFORMATION_PACKAGE__INFORMATION_NODE_HPP_
