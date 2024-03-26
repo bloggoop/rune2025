@@ -226,8 +226,8 @@ private:
 #define MAKE_CONST_SHARED(type, name) const std::shared_ptr<type> name = std::make_shared<type>()
 #define DEFINE_SHARED(type, name) std::shared_ptr<type> name
   // 定义话题名
-  std::string sub_image_topic_name_                  = "/camera/back/capture";
-  std::string sub_camera_info_topic_name_            = "/camera/back/camera_info";
+  std::string sub_image_topic_name_                  = "/camera/front/capture";
+  std::string sub_camera_info_topic_name_            = "/camera/front/camera_info";
   std::string pub_armors_topic_name_                 = "/autoaim/armors";
   std::string pub_debug_src_topic_name_              = "/debug/src_image";
   std::string pub_debug_rec_topic_name_              = "/debug/rec_image";

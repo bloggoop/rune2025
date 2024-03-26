@@ -13,8 +13,10 @@ from launch_ros.actions import Node
 def generate_launch_description():
     serial_bridge_config = os.path.join(
         get_package_share_directory('drivers'), 'config', 'serial_config.yaml')
+    # camera_params_ = os.path.join(
+    #     get_package_share_directory('camera_sdk'), 'config', 'camParams.yaml')
     camera_params_ = os.path.join(
-        get_package_share_directory('camera_sdk'), 'config', 'camParams.yaml')
+        get_package_share_directory('ros_camera'), 'config', 'front.yaml')
     recognition_config = os.path.join(
         get_package_share_directory('recognition_package'), 'config', 'recognition_params.yaml')
     sub_pub_topic_name = os.path.join(
@@ -46,9 +48,16 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': True}],
                 ),
 
+            # ComposableNode(
+            #     package='camera_sdk',
+            #     plugin='rmCamera::RosCam',
+            #     name='hk_camera',
+            #     parameters=[camera_params_],
+            #     extra_arguments=[{'use_intra_process_comms': True}]),
+            
             ComposableNode(
-                package='camera_sdk',
-                plugin='rmCamera::RosCam',
+                package='ros_camera',
+                plugin='rmCamera::HKCam',
                 name='hk_camera',
                 parameters=[camera_params_],
                 extra_arguments=[{'use_intra_process_comms': True}]),

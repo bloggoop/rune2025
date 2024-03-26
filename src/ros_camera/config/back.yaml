@@ -1,0 +1,11 @@
+/hk_camera:
+  ros__parameters:
+    exposure_time: 2000.0 # can be changed
+    gain: 16.0 # can be changed
+    camera_acsn: 'DA0498810' # shouldn't be changed
+    camera_namespace: 'camera/back' # shouldn't be changed
+    use_sensor_data_qos: True
+    fps: 180.0
+    # the none-compressed image topic is "/camera/back/capture"
+    # compressed image topic is "/camera/back/compressed"
+    # other topic is I-N-V-A-L-I-D !!!

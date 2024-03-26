@@ -4,5 +4,5 @@
     gain: 16.0
     camera_info_file: 'file:///home/mol/workspace/work_now/Sentry_AutoSystem/src/camera_sdk/config/DA0710001.yaml'
     camera_acsn: 'DA0710001'
-    camera_namespace: 'camera/back'
+    camera_namespace: 'camera/front'
     camera_type: 'HK'
