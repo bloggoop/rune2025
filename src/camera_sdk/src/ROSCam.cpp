@@ -64,7 +64,7 @@ RosCam::RosCam(const rclcpp::NodeOptions& options) : Node("ros_camera_sdk", opti
   RCLCPP_INFO(this->get_logger(), "%s Find %ld Camera.", camera_type_.c_str(), camera_list_.size());
   for(int i=0;i<camera_list_.size();i++)
     RCLCPP_INFO(this->get_logger(), "%s (%d,%s).", camera_type_.c_str(), i, camera_list_[i].c_str());
-  
+
   auto res = camera_->open(camera_acsn_);
   if (!res.ok())
   {
@@ -87,7 +87,7 @@ RosCam::RosCam(const rclcpp::NodeOptions& options) : Node("ros_camera_sdk", opti
   image_msg_.encoding = "bgr8";
 
   params_callback_handle_ =
-      this->add_on_set_parameters_callback(std::bind(&RosCam::parametersCallback, this, std::placeholders::_1));
+    this->add_on_set_parameters_callback(std::bind(&RosCam::parametersCallback, this, std::placeholders::_1));
   capture_thread_ = std::thread(&RosCam::captureFunc, this);
 }
 
@@ -95,31 +95,38 @@ void RosCam::captureFunc()
 {
   int failCount = 0;
   int imgCount = 0;
-  const int buf_size_ = 100;
-  std::vector<double> buf_(buf_size_);
-  int idx_ = 0;
+  time_t lastT = time(NULL);
+  int frameCnt = 0;
+  rclcpp::Time timeStamp;
+  bool output = true;
   while (rclcpp::ok())
   {
-//    const auto before_grab = this->now();
-    auto res = camera_->grab(image_msg_.data.data());
+    camera_info_msg_.header.stamp = image_msg_.header.stamp = this->now();
+    auto res = camera_->grab(image_msg_.data.data(), timeStamp, this);
+    // camera_info_msg_.header.stamp = image_msg_.header.stamp = timeStamp;
     if (res.ok())
     {
-      camera_info_msg_.header.stamp = image_msg_.header.stamp = this->now();
-//      long time_cost_ms = ((rclcpp::Time)image_msg_.header.stamp - before_grab).to_rmw_time().nsec / 1000000;
-//      RCLCPP_INFO(this->get_logger(), "Time cost: %ld", time_cost_ms);
+      //      long time_cost_ms = ((rclcpp::Time)image_msg_.header.stamp - before_grab).to_rmw_time().nsec / 1000000;
+      //      RCLCPP_INFO(this->get_logger(), "Time cost: %ld", time_cost_ms);
       camera_info_msg_.height = image_msg_.height = camera_->camHeight;
       camera_info_msg_.width = image_msg_.width = camera_->camWidth;
       image_msg_.step = image_msg_.width * 3;
+      
       camera_pub_.publish(image_msg_, camera_info_msg_);
 
-      buf_[idx_] = this->now().seconds();
-      if (imgCount % 1000 == 500)
+      if(output)
       {
-        double recent_fps_ = buf_size_ / (buf_[idx_] - buf_[(idx_ + 1) % buf_size_]);
-        RCLCPP_INFO(this->get_logger(), "Published %d Imgs, Recent FPS %6.1f", imgCount, recent_fps_);
+        imgCount++;
+        frameCnt++;
+        time_t nowt = time(NULL);
+        if(nowt-lastT >= 4)
+        {
+          RCLCPP_INFO(this->get_logger(), "Collected %d, Current FPS %.1f", 
+              imgCount, frameCnt/double(nowt-lastT));
+          lastT = nowt;  
+          frameCnt = 0;  
+        }
       }
-      imgCount++;
-      idx_ = (idx_ + 1) % buf_size_;
       failCount = 0;
     }
     else

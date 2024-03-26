@@ -51,7 +51,7 @@ public:
   virtual CamResult open(const std::string& camAcSn) = 0;
   virtual CamResult close() = 0;
   virtual CamResult uninit() = 0;
-  virtual CamResult grab(unsigned char* frameBuf) = 0;
+  virtual CamResult grab(unsigned char* frameBuf, rclcpp::Time &timeStamp, rclcpp::Node *h) = 0;
   virtual CamResult setExpo(const double &expo_us) = 0;
   virtual CamResult setGain(const double &gain_db) = 0;
   int camHeight = 0;
@@ -69,7 +69,7 @@ public:
   CamResult open(const std::string& camAcSn) override;
   CamResult close() override;
   CamResult uninit() override;
-  CamResult grab(unsigned char* frameBuf) override;
+  CamResult grab(unsigned char* frameBuf, rclcpp::Time &timeStamp, rclcpp::Node *h) override;
   CamResult setExpo(const double &expo_us) override;
   CamResult setGain(const double &gain_db) override;
 private:

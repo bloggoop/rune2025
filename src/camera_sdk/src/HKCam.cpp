@@ -50,7 +50,7 @@ CamResult HKCam::open(const std::string& camAcSn)
     return CamResult("HK ERROR: No corresponding AcSn found!");
 
   nRet = MV_CC_CreateHandle(
-      &hCamera, stDeviceList.pDeviceInfo[nowCamIdx]);  // 相机初始化。初始化成功后，才能调用任何其他相机相关的操作接口
+    &hCamera, stDeviceList.pDeviceInfo[nowCamIdx]);  // 相机初始化。初始化成功后，才能调用任何其他相机相关的操作接口
   if (nRet != MV_OK)
     return CamResult("HK ERROR: Create Handle Failed!");
   nRet = MV_CC_OpenDevice(hCamera);  // connect with the camera
@@ -66,9 +66,10 @@ CamResult HKCam::open(const std::string& camAcSn)
   MV_CC_SetEnumValue(hCamera, "PixelFormat", 0x01080009);  // 0x01080009 for BayerRG8
   MV_CC_SetEnumValue(hCamera, "ADCBitDepth", 0);           // 0 for Bits_8, 3 for Bits_12
 
-  MV_CC_SetFloatValue(hCamera, "AcquisitionFrameRate",
-                      240);  // this seems to be unuseful, becauseof the operations above
-  MV_CC_SetEnumValue(hCamera, "TriggerMode", MV_TRIGGER_MODE_OFF);  // 设置触发模式为off
+  MV_CC_SetFloatValue(hCamera, "AcquisitionFrameRate", 240);  // this seems to be unuseful, becauseof the operations above
+  // MV_CC_SetEnumValue(hCamera, "TriggerMode", MV_TRIGGER_MODE_OFF);  // 设置触发模式为off
+  MV_CC_SetEnumValue(hCamera, "TriggerMode", MV_TRIGGER_MODE_ON);
+  MV_CC_SetEnumValue(hCamera, "TriggerSource", MV_TRIGGER_SOURCE_SOFTWARE);
 
   MV_CC_SetEnumValue(hCamera, "ExposureAuto", MV_EXPOSURE_AUTO_MODE_OFF);
   MV_CC_SetEnumValue(hCamera, "ExposureMode", MV_EXPOSURE_MODE_TIMED);
@@ -91,6 +92,7 @@ CamResult HKCam::open(const std::string& camAcSn)
 }
 CamResult HKCam::close()
 {
+  std::cout<<"HK destroy called"<<std::endl;
   if (hCamera != nullptr)
   {
     MV_CC_StopGrabbing(hCamera);
@@ -104,14 +106,21 @@ CamResult HKCam::uninit()
 {
   return CamResult();
 }
-CamResult HKCam::grab(unsigned char* frameBuf)
+CamResult HKCam::grab(unsigned char* frameBuf, rclcpp::Time &timeStamp, rclcpp::Node *h)
 {
   memset(&stConvertParam, 0, sizeof(MV_CC_PIXEL_CONVERT_PARAM));
-  nRet = MV_CC_GetImageBuffer(hCamera, &stOutFrame, 1000);
+  MV_CC_SetCommandValue(hCamera, "TriggerSoftware");
+  auto t1 = std::chrono::high_resolution_clock::now();
+  nRet = MV_CC_GetImageBuffer(hCamera, &stOutFrame, 50);
   CamResult res;
   if (nRet == MV_OK)
   {
     sFrameInfo = stOutFrame.stFrameInfo;
+    // timeStamp = rclcpp::Time(sFrameInfo.nHostTimeStamp*int64(1e6));
+    timeStamp = rclcpp::Time(t1.time_since_epoch().count());
+    
+    // RCLCPP_INFO(h->get_logger(), "trig %.3f shitt %ld", t1.time_since_epoch().count()/1.0e6, sFrameInfo.nHostTimeStamp);
+    
     // 从上到下依次是：图像宽，图像高，输入数据缓存，输入数据大小，源像素格式，
     // 目标像素格式，输出数据缓存，提供的输出缓冲区大小
     // Top to bottom are：image width, image height, input data buffer, input data size, source pixel format,
@@ -127,15 +136,14 @@ CamResult HKCam::grab(unsigned char* frameBuf)
     camWidth = sFrameInfo.nWidth;
     camHeight = sFrameInfo.nHeight;
     nRet = MV_CC_ConvertPixelType(hCamera, &stConvertParam);
-    if (nRet != MV_OK)
-      res.set("HK Error At ConvertPixelType(), " + std::to_string(nRet));
+    MV_CC_FreeImageBuffer(hCamera, &stOutFrame);
   }
   else
   {
     res.set("HK Error At GetImageBuffer(), " + std::to_string(nRet));
+    MV_CC_StopGrabbing(hCamera);
+    MV_CC_StartGrabbing(hCamera);
   }
-  if (NULL != stOutFrame.pBufAddr)
-    MV_CC_FreeImageBuffer(hCamera, &stOutFrame);
   return res;
 }
 CamResult HKCam::setExpo(const double& expo_us)
