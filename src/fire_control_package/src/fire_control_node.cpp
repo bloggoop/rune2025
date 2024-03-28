@@ -238,7 +238,7 @@ double FireControlNode::getGimbalDist(const autoaim_sys_interfaces::msg::Unit& u
     RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
   }
 
-  const auto& p = odom_frame_pose.pose.position;
+  const auto& p = gimbal_frame_pose.pose.position;
   const double dist = std::sqrt(p.y*p.y + p.z*p.z);
   RCLCPP_INFO(this->get_logger(), "Armor: %s, Dist: %lf", unit.armor.label.c_str(), dist);
   return dist;
