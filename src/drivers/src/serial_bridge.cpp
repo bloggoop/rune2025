@@ -32,15 +32,16 @@ SerialBridge::SerialBridge(const rclcpp::NodeOptions & options)
 
   // Open Serial
   using std::chrono::operator""ms;
-//  int error_num = 0;
+  int error_num = 0;
   while (!openSerial())
   {
-//    ++error_num;
-    rclcpp::sleep_for(500ms);
-//    if (error_num > 10)
-//    {
-//      throw std::runtime_error("Failed to open the port: " + serial_->getPort());
-//    }
+    ++error_num;
+    rclcpp::sleep_for(100ms);
+    if (error_num > 10)
+    {
+      RCLCPP_ERROR(this->get_logger(), "Failed to open the port: %s", serial_->getPort().c_str());
+      return;
+    }
   }
 
   serial_->flush();
