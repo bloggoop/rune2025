@@ -28,14 +28,15 @@ enum class TargetStatus
   LOST,
   TRACK
 };
-using T = double;
-using State = CV_Model::State<T>;
-using SystemModel = CV_Model::SystemModel<T>;
-using PositionMeasurement = CV_Model::PositionMeasurement<T>;
-using PositionMeasurementModel = CV_Model::PositionMeasurementModel<T>;
-using LKF = KalmanFilter::LinearKalmanFilter<State>;
 class ArmorTracker
 {
+public:
+  using T = double;
+  using State = CV_Model::State<T>;
+  using SystemModel = CV_Model::SystemModel<T>;
+  using PositionMeasurement = CV_Model::PositionMeasurement<T>;
+  using PositionMeasurementModel = CV_Model::PositionMeasurementModel<T>;
+  using LKF = KalmanFilter::LinearKalmanFilter<State>;
 private:
   SystemModel::SystemModelNoise system_model_noise_;
   PositionMeasurementModel::MeasurementModelNoise measurement_model_noise_;
@@ -44,13 +45,14 @@ public:
   rclcpp::Time time_stamp;
   std::string label;
   std::string size;
-  geometry_msgs::msg::Pose camera_frame_pose;
-  geometry_msgs::msg::Pose odom_frame_pose;
+  geometry_msgs::msg::Pose last_camera_frame_pose;
+  // geometry_msgs::msg::Pose last_odom_frame_pose;
+  tf2::Quaternion last_odom_frame_q = tf2::Quaternion(0, 0, 0, 1);
   std::shared_ptr<SystemModel> system_model;
   std::shared_ptr<PositionMeasurementModel> position_measurement_model;
   std::shared_ptr<LKF> lkf;
-  bool is_updated = false;
   int out_data_count = 0;
+
 
 public:
   ArmorTracker(

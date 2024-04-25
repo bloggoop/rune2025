@@ -1,8 +1,0 @@
-/hk_camera:
-  ros__parameters:
-    exposure_time: 2500.0
-    gain: 8.0
-    camera_info_file: 'file:///home/junble19768/code/Sentry_AutoSystem/src/camera_sdk/config/DA0498810.yaml'
-    camera_acsn: 'DA0498810'
-    camera_namespace: 'camera/form'
-    camera_type: 'HK'

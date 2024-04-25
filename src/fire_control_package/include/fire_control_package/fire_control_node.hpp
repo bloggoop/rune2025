@@ -41,7 +41,9 @@
 #include <rclcpp/parameter.hpp>
 
 #include "autoaim_sys_interfaces/msg/serial_data.hpp"
-#include "autoaim_sys_interfaces/msg/units.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_armor.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_unit.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_units.hpp"
 #include "drivers_interfaces/msg/serial_data.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 
@@ -90,25 +92,53 @@ class FireControlNode : public rclcpp::Node
       {"Sentry",  6},
       {"Base",    7},
     };
+    enum ShootFrequency : int8_t
+    {
+      BASE_SHOOT_FREQ = 18,
+      LOW_SHOOT_FREQ = 3,
+      MEDIUM_SHOOT_FREQ = 6,
+      MAX_SHOOT_FREQ = 10
+    };
+
+    struct ShootEvaluationParams
+    {
+      const double max_bullet_flight_time = 0.35; // 最大弹丸飞行时间,超过此值则认为难以击中不进行射击
+      const double safe_bullet_flight_time = 0.15; // 安全弹丸飞行时间,低于此值则认为有极高命中率
+      const double shoot_delay_time = 0.05; // 发弹延迟时间
+    } shoot_evaluation_params_;
 public:
   explicit FireControlNode(const rclcpp::NodeOptions & options);
 
 private:
+  // Fuck FUck fuCk
+  double center_x;
+  double center_y;
+  double center_z;
+  double r1;
+  double r2;
+  double theta;
+  double dtheta;
+
+
+
   rclcpp::CallbackGroup::SharedPtr send_serial_group_ = create_callback_group(rclcpp::CallbackGroupType::Reentrant);
 
-  rclcpp::Subscription<autoaim_sys_interfaces::msg::Units>::SharedPtr sub_tracker_units_;
+  rclcpp::Subscription<autoaim_sys_interfaces::msg::TrackedUnits>::SharedPtr sub_tracker_units_;
 //  rclcpp::Publisher<autoaim_sys_interfaces::msg::SerialData>::SharedPtr pub_serial_data_;
   rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr send_serial_data_;
+  rclcpp::TimerBase::SharedPtr control_gimbal_timer_;
 
-  autoaim_sys_interfaces::msg::Units::SharedPtr units_state_ = std::make_shared<autoaim_sys_interfaces::msg::Units>();
+  autoaim_sys_interfaces::msg::TrackedUnits::SharedPtr units_state_ = std::make_shared<autoaim_sys_interfaces::msg::TrackedUnits>();
   std::shared_ptr<BulletSolve> bullet_solve_ = std::make_shared<BulletSolve>();
 
-  void unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSharedPtr & units);
+  void tracked_unitsCallback(const autoaim_sys_interfaces::msg::TrackedUnits::ConstSharedPtr & units);
+  void controlGimbalCallback();
 
   EulerAngle getGimbalEulerAngle();
   EulerAngle Quaterniond2EulerAngle(const Eigen::Quaterniond& q);
-  bool isAllowShoot(double armor_distance, const EulerAngle& shoot_euler_angle, ArmorSize armor_size);
-  double getGimbalDist(const autoaim_sys_interfaces::msg::Unit& unit);
+  int shootEvaluate(double armor_distance, double bullet_fly_time, const EulerAngle& shoot_euler_angle, ArmorSize armor_size);
+  double getGimbalDist(const autoaim_sys_interfaces::msg::TrackedUnit& tracked_unit);
+  double getGimbalForwardDist(const autoaim_sys_interfaces::msg::TrackedUnit& tracked_unit);
 
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
@@ -118,8 +148,11 @@ private:
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf2_broadcaster_;
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
 
+  // Unit
+  autoaim_sys_interfaces::msg::TrackedUnit::SharedPtr aim_tracked_unit_;
+
   // ID Lock
-  std::string id_lock = "None";
+  int id_lock = -1;
   rclcpp::Time id_lock_stamp = this->now();
 
   std::string autoaim_mode = "normal";

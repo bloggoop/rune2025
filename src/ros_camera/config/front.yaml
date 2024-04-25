@@ -1,8 +1,8 @@
 /hk_camera:
   ros__parameters:
-    exposure_time: 2000.0 # can be changed
-    gain: 16.0 # can be changed
-    camera_acsn: 'DA0498810' # shouldn't be changed
+    exposure_time: 1000.0 # can be changed
+    gain: 8.0 # can be changed
+    camera_acsn: 'DA0498835' # shouldn't be changed
     camera_namespace: 'camera/front' # shouldn't be changed
     use_sensor_data_qos: True
     fps: 200.0

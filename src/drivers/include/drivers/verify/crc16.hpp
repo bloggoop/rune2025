@@ -90,6 +90,11 @@ public:
   }
   void operator() (uint8_t byte_data, const AnalysisFunc & analysis_func)
   {
+    if (buffer_.size() > 200)
+    {
+      buffer_.clear();
+      status = Status::SOF_1;
+    }
     //进行数据解析 状态机
     switch(status)
     {

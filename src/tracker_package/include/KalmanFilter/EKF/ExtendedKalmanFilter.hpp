@@ -12,6 +12,7 @@
 #include "../Basic/KalmanFilterBase.hpp"
 #include "LinearizedModel.hpp"
 #include <chrono>
+#include <iostream>
 
 namespace KalmanFilter
 {
@@ -27,7 +28,7 @@ template<class StateType>
 class ExtendedKalmanFilter : public KalmanFilterBase<StateType>,
                              public Covariance<StateType>
 {
-public:
+  public:
   //! Kalman Filter base type
   using KalmanBase = KalmanFilterBase<StateType>;
   //! Covariance base type
@@ -44,8 +45,8 @@ public:
   using MeasurementModelType = LinearizedMeasurementModel<State, Measurement, CovarianceBase>;
 
   //! Linearized System Model Type
-  template<class Control, template<class> class CovarianceBase>
-  using SystemModelType = LinearizedSystemModel<State, Control, CovarianceBase>;
+  template<class Control, typename TimeUnitBase, template<class> class CovarianceBase>
+  using SystemModelType = LinearizedSystemModel<State, Control, TimeUnitBase, CovarianceBase>;
 
 protected:
   //! Kalman Gain Matrix Type
@@ -75,13 +76,13 @@ public:
    * @param [in] sampling_time The sampling time
    * @return The updated state estimate
    */
-  template<class Control, template<class> class CovarianceBase>
-  const State& predict(SystemModelType<Control, CovarianceBase>& s, const std::chrono::milliseconds& sampling_time)
+  template<class Control, typename TimeUnitBase, template<class> class CovarianceBase>
+  const State& predict(SystemModelType<Control, TimeUnitBase, CovarianceBase>& s, const TimeUnitBase& sampling_time)
   {
     // predict state (without control)
     Control u;
     u.setZero();
-    return predict(s, u);
+    return predict(s, u, sampling_time);
   }
 
   /**
@@ -92,13 +93,13 @@ public:
    * @param [in] sampling_time The sampling time
    * @return The updated state estimate
    */
-  template<class Control, template<class> class CovarianceBase>
-  const State& predict(SystemModelType<Control, CovarianceBase>& s, const Control& u, const std::chrono::milliseconds& sampling_time)
+  template<class Control, typename TimeUnitBase, template<class> class CovarianceBase>
+  const State& predict(SystemModelType<Control, TimeUnitBase, CovarianceBase>& s, const Control& u, const TimeUnitBase& sampling_time)
   {
-    s.updateJacobians( x, u );
-
+    s.updateJacobians(x, u, sampling_time);
+    
     // predict state
-    x = s.f(x, u);
+    x = s.f(x, u, sampling_time);
 
     // predict covariance
     P  = ( s.F * P * s.F.transpose() ) + ( s.W * s.getCovariance() * s.W.transpose() );
@@ -117,11 +118,11 @@ public:
   template<class Measurement, template<class> class CovarianceBase>
   const State& update(MeasurementModelType<Measurement, CovarianceBase>& m, const Measurement& z)
   {
-    m.updateJacobians( x );
+    m.updateJacobians( x, z );
 
     // COMPUTE KALMAN GAIN
     // compute innovation covariance
-    Covariance<Measurement> S = ( m.H * P * m.H.transpose() ) + ( m.V * m.getCovariance() * m.V.transpose() );
+    CovarianceMatrix<Measurement> S = ( m.H * P * m.H.transpose() ) + ( m.V * m.getCovariance() * m.V.transpose() );
 
     // compute kalman gain
     KalmanGain<Measurement> K = P * m.H.transpose() * S.inverse();

@@ -42,10 +42,13 @@
 #include <geometry_msgs/msg/transform.hpp>
 #include <std_msgs/msg/float64.hpp>
 
-#include "autoaim_sys_interfaces/msg/armors.hpp"
 #include "autoaim_sys_interfaces/msg/serial_data.hpp"
 #include "autoaim_sys_interfaces/msg/tracker_debug.hpp"
 #include "autoaim_sys_interfaces/msg/units.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_armor.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_unit.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_units.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_spinning.hpp"
 #include "drivers_interfaces/msg/serial_data.hpp"
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -57,6 +60,7 @@
 #include "visualization_msgs/msg/marker_array.hpp"
 
 #include "tracker_package/ArmorTracker.hpp"
+// #include "tracker_package/SpinningTracker.hpp"
 
 #include <chrono>
 #include <iostream>
@@ -82,6 +86,12 @@ class TrackerNode : public rclcpp::Node
     int error_armor_count = 0;
   };
 
+  struct MeasurementTuple
+  {
+    autoaim_sys_interfaces::msg::Units odom_units;
+    autoaim_sys_interfaces::msg::Units camera_units;
+  };
+
   const std::unordered_map<std::string, int> label_2_index =
     {
       {"One",     0},
@@ -96,8 +106,15 @@ class TrackerNode : public rclcpp::Node
 
   struct FilterParams
   {
-    SystemModel::SystemModelNoise system_model_noise{};
-    PositionMeasurementModel::MeasurementModelNoise measurement_model_noise{};
+    ArmorTracker::SystemModel::SystemModelNoise system_model_noise{};
+    ArmorTracker::PositionMeasurementModel::MeasurementModelNoise measurement_model_noise{};
+  };
+
+  struct EulerAngle
+  {
+    double roll;
+    double pitch;
+    double yaw;
   };
 
 private:
@@ -105,20 +122,21 @@ private:
   FilterParams filter_params_{};
   std::array<Unit, 8> units_;
   rclcpp::Time        last_filter_time_stamp_;
-  State               filter_state_;
+  ArmorTracker::State               filter_state_;
 
 
   // 设置话题名
-  const std::string kSubArmors_topicname_    = "/autoaim/armors";
-  const std::string PubOdomArmors_topicname_ = "/tracker/armors";
+  const std::string kSubUnits_topicname_    = "/autoaim/units";
+  const std::string PubOdomUnits_topicname_ = "/tracker/odom_units";
   const std::string kDebug_KLF_dt_topicname_ = "/debug/KLF_dt";
 
   // 订阅
   rclcpp::Subscription<autoaim_sys_interfaces::msg::SerialData>::SharedPtr sub_pose_;
   // 发布
-  rclcpp::Publisher<autoaim_sys_interfaces::msg::Armors>::SharedPtr       pub_odom_armors_;
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr       pub_odom_units_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackerDebug>::SharedPtr pub_tracker_debug_;
-  rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr        pub_odom_units_;
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedUnits>::SharedPtr        pub_odom_tracked_units_;
+  // rclcpp::Publisher<autoaim_sys_interfaces::msg::Trac>
 
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
@@ -126,8 +144,8 @@ private:
   // TF2
   std::shared_ptr<tf2_ros::Buffer>                                             tf2_buffer_{nullptr};
   std::shared_ptr<tf2_ros::TransformListener>                                  tf2_listener_{nullptr};
-  message_filters::Subscriber<autoaim_sys_interfaces::msg::Armors>             armor_sub_{};
-  std::shared_ptr<tf2_ros::MessageFilter<autoaim_sys_interfaces::msg::Armors>> tf2_filter_{nullptr};
+  message_filters::Subscriber<autoaim_sys_interfaces::msg::Units>             units_sub_{};
+  std::shared_ptr<tf2_ros::MessageFilter<autoaim_sys_interfaces::msg::Units>> tf2_filter_{nullptr};
 
   // Serial-TF2
   rclcpp::CallbackGroup::SharedPtr tf2_publish_group = create_callback_group(rclcpp::CallbackGroupType::Reentrant);
@@ -143,9 +161,16 @@ private:
 public:
   explicit TrackerNode(const rclcpp::NodeOptions & options);
 
-  void armorsCallback(const autoaim_sys_interfaces::msg::Armors::ConstSharedPtr & armors);
-
-   /**
+  void unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSharedPtr & armors);
+  
+  inline EulerAngle Quaterniond2EulerAngle(const Eigen::Quaterniond& q)
+  {
+    const double roll = std::atan2(2.0*(q.w()*q.x() + q.y()*q.z()), 1.0 - 2.0*(q.x()*q.x() + q.y()*q.y()));
+    const double pitch = std::asin(2.0*(q.w()*q.y() - q.x()*q.z()));
+    const double yaw = -std::atan2(2.0*(q.w()*q.z() + q.x()*q.y()), 1.0 - 2.0*(q.y()*q.y() + q.z()*q.z()));
+    return {roll, pitch, yaw};
+  }
+     /**
    * @brief 从ROS2参数服务器定义参数
    */
   void declareParams();

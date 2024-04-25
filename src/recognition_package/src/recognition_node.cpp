@@ -43,7 +43,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
     std::bind(&RecognitionNode::cameraInfoCallback, this, std::placeholders::_1));
 
   // Publish armors messages.
-  pub_armors_ = this->create_publisher<autoaim_sys_interfaces::msg::Armors>(
+  pub_units_ = this->create_publisher<autoaim_sys_interfaces::msg::Units>(
       pub_armors_topic_name_,
       10);
   RCLCPP_INFO(this->get_logger(), "Create subscription and publisher over.");
@@ -172,20 +172,35 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
 
   if (UNLIKELY(armors_->empty())) return;
 
-  // Publish armors
-  autoaim_sys_interfaces::msg::Armors armors_msg;
-  armors_msg.header.stamp    = image_msg->header.stamp;
-  armors_msg.header.frame_id = "camera_frame";
+  // Publish units
+  autoaim_sys_interfaces::msg::Units units;
+  units.header.stamp    = image_msg->header.stamp;
+  units.header.frame_id = "camera_frame";
 
   // Build message
   for (const auto & armor : *armors_)
   {
-      const cv::Mat OpenCV_2_REP103 = (cv::Mat_<double>(3,3)
-        << 0,0,1,
-           -1,0,0,
-           0,-1,0);
-      const cv::Mat t_vec_REP103 = OpenCV_2_REP103 * armor.t_vec;
-      const cv::Mat r_vec_REP103 = OpenCV_2_REP103 * armor.r_vec;
+    const cv::Mat OpenCV_2_REP103 = (cv::Mat_<double>(3,3)
+      << 0,0,1,
+        -1,0,0,
+         0,-1,0);
+    const cv::Mat t_vec_REP103 = OpenCV_2_REP103 * armor.t_vec;
+    const cv::Mat r_vec_REP103 = OpenCV_2_REP103 * armor.r_vec;
+
+    auto& match_unit = units.units.at(label_2_index.at(armor.armor_label));
+    const auto unit_type = getUnitType(armor.armor_label, armor.armor_size);
+    if (unit_type == "Impossible")
+    {
+      RCLCPP_WARN(this->get_logger(), "Impossible to match the unit type of %s, %s",
+      armor.armor_label.c_str(), armor.armor_size == ArmorSize::BIG ? "BIG" : "SMALL");
+      continue;
+    }
+    if (unit_type == "Base")
+    {
+      continue;
+    }
+    match_unit.unit_type = unit_type;
+
     autoaim_sys_interfaces::msg::Armor armor_msg;
     armor_msg.label            = armor.armor_label;
     armor_msg.size             = ArmorSize::SMALL == armor.armor_size ? "Small" : "Big";
@@ -203,9 +218,10 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     tf2::Quaternion tf2_quaternion;
     tf2_rot_mat.getRotation(tf2_quaternion);
     armor_msg.pose.orientation = tf2::toMsg(tf2_quaternion);
-    armors_msg.armors.emplace_back(armor_msg);
+    
+    match_unit.armors.emplace_back(armor_msg);
   }
-  pub_armors_->publish(armors_msg);
+  pub_units_->publish(units);
 
   const auto total_end_stamp = this->now();
   debug_expense_.total = (total_end_stamp - total_start_stamp).to_chrono<std::chrono::microseconds>();
@@ -237,6 +253,26 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     debug_expense_msg.net_total             = static_cast<double>(debug_expense_.net_total.count())           / 1000.0;
     pub_debug_expense_->publish(debug_expense_msg);
   }
+}
+
+std::string RecognitionNode::getUnitType(const std::string& armor_label, const ArmorSize& armor_size) const
+{
+  if (ArmorSize::BIG == armor_size)
+  {
+    if (armor_label == "Two" || armor_label == "Outpost" || armor_label == "Sentry") return "Impossible";
+    if (armor_label == "One") return "Hero";
+    if (armor_label == "Base") return "Base";
+    if (armor_label == "Three" || armor_label == "Four" || armor_label == "Five") return "BalanceInfantry";
+  }
+  else
+  {
+    if (armor_label == "One" || armor_label == "Base") return "Impossible";
+    if (armor_label == "Two") return "Engineer";
+    if (armor_label == "Outpost") return "Outpost";
+    if (armor_label == "Sentry") return "Sentry";
+    if (armor_label == "Three" || armor_label == "Four" || armor_label == "Five") return "ODWInfantry";
+  }
+  return "Impossible";
 }
 
 void RecognitionNode::cameraInfoCallback(

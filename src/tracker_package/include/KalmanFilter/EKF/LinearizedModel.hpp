@@ -19,7 +19,7 @@ class ExtendedKalmanFilter;
      * @param ControlType The vector-type of the control input (usually some type derived from Kalman::Vector)
      * @param CovarianceBase The class template used for covariance storage (must be either StandardBase or SquareRootBase)
      */
-template<class StateType, class ControlType = Vector<typename StateType::Scalar, 0>, typename TimeUnitBase = std::chrono::milliseconds, template<typename> typename CovarianceBase = Covariance>
+template<class StateType, class ControlType = Vector<typename StateType::Scalar, 0>, typename TimeUnitBase = std::chrono::microseconds, template<typename> typename CovarianceBase = Covariance>
 class LinearizedSystemModel : public SystemModel<StateType, ControlType, TimeUnitBase, CovarianceBase>
 {
   friend class ExtendedKalmanFilter<StateType>;
@@ -93,10 +93,11 @@ protected:
   /**
    * Callback function for state-dependent update of Jacobi-matrices H and V before each update step
    */
-  virtual void updateJacobians( const State& x )
+  virtual void updateJacobians( const State& x, const Measurement& m)
   {
     // No update by default
     (void)x;
+    (void)m;
   }
 protected:
   LinearizedMeasurementModel() = default;

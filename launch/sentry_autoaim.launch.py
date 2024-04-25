@@ -19,10 +19,12 @@ def generate_launch_description():
         get_package_share_directory('ros_camera'), 'config', 'front.yaml')
     recognition_config = os.path.join(
         get_package_share_directory('recognition_package'), 'config', 'recognition_params.yaml')
-    sub_pub_topic_name = os.path.join(
+    reco_sub_pub_topic_name = os.path.join(
         get_package_share_directory('recognition_package'), 'config', 'sub_pub_topic_name.yaml')
     filter_config = os.path.join(
-        get_package_share_directory('tracker_package'), 'config', 'filter_params.yaml')
+        get_package_share_directory('tracker'), 'config', 'filter_params.yaml')
+    tracker_topic_name = os.path.join(
+        get_package_share_directory('tracker'), 'config', 'sub_pub_topic_name.yaml')
 
     sentry_auto_system = ComposableNodeContainer(
         name='sentry_auto_system_container',
@@ -36,6 +38,11 @@ def generate_launch_description():
                 name='fire_control_package',
                 extra_arguments=[{'use_intra_process_comms': True}]),
             ComposableNode(
+            package='transform',
+            plugin='rm::transform::Coordinate',
+            name='coordinate',
+            extra_arguments=[{'use_intra_process_comms': True}]),
+            ComposableNode(
               package='information_package',
               plugin='rm::InformationNode',
               name='information_package',
@@ -47,13 +54,6 @@ def generate_launch_description():
                 parameters=[serial_bridge_config],
                 extra_arguments=[{'use_intra_process_comms': True}],
                 ),
-
-            # ComposableNode(
-            #     package='camera_sdk',
-            #     plugin='rmCamera::RosCam',
-            #     name='hk_camera',
-            #     parameters=[camera_params_],
-            #     extra_arguments=[{'use_intra_process_comms': True}]),
             
             ComposableNode(
                 package='ros_camera',
@@ -66,7 +66,7 @@ def generate_launch_description():
                 package='recognition_package',
                 plugin='rm::RecognitionNode',
                 name='recognition_package',
-                parameters=[recognition_config, sub_pub_topic_name],
+                parameters=[recognition_config, reco_sub_pub_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]),
 
             # ComposableNode(
@@ -78,18 +78,30 @@ def generate_launch_description():
             #     package='test_package',
             #     plugin='TestNode',
             #     name='test_node',
-            #     extra_arguments=[{'use_intra_process_comms': True}],~
+            #     extra_arguments=[{'use_intra_process_comms': True}],
             #     ),
 
+            # ComposableNode(
+            #     package='tracker_package',
+            #     plugin='rm::TrackerNode',
+            #     name='tracker_package',
+            #     parameters=[filter_config],
+            #     extra_arguments=[{'use_intra_process_comms': True}]),
             ComposableNode(
-                package='tracker_package',
-                plugin='rm::TrackerNode',
-                name='tracker_package',
-                parameters=[filter_config],
-                extra_arguments=[{'use_intra_process_comms': True}]),
+               package='tracker',
+               plugin='rm::tracker::CV_Model',
+               name='CV_Model',
+               parameters=[filter_config, tracker_topic_name],
+               extra_arguments=[{'use_intra_process_comms': True}]),
+            # ComposableNode(
+            #    package='tracker',
+            #    plugin='rm::tracker::Spinning_Model',
+            #    name='Spinning_Model',
+            #    parameters=[filter_config, tracker_topic_name],
+            #    extra_arguments=[{'use_intra_process_comms': True}]),
         ],
         output='both',
-        # on_exit=launch.actions.Shutdown(),
+        on_exit=launch.actions.Shutdown(),
         # respawn=True,
         # respawn_delay=5,
     )

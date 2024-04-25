@@ -1,8 +1,8 @@
 /recognition_package:
   ros__parameters:
-   debug: true                                # 调试模式
+   debug: false                                # 调试模式
    debug_src: false                           # 显示原图
-   debug_rec: true                            # 显示识别图
+   debug_rec: false                            # 显示识别图
    debug_classifier_input: true               # 显示数字识别输入
    debug_lightbar_area: false                 # 显示面积筛除
    debug_lightbar_fit_degree: false           # 显示拟合度筛除
@@ -24,7 +24,7 @@
    contour_area_max: 15000.0                  # 灯条面积最大值
    contour_fit_degree_min: 0.37               # 灯条拟合度最小值
    lightbar_length_min: 20.0                  # 灯条长度最小值
-   lightbar_color: "Blue"                     # 灯条匹配颜色
+   lightbar_color: "Red"                     # 灯条匹配颜色
    # 装甲板匹配参数
    angle_diff_max: 8.0                        # 灯条角度差最大值
    length_ratio_min: 0.75                     # 灯条长度比最大值

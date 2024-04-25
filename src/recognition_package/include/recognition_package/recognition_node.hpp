@@ -40,7 +40,8 @@
 #include <image_transport/publisher.hpp>
 
 #include "autoaim_sys_interfaces/msg/armor.hpp"
-#include "autoaim_sys_interfaces/msg/armors.hpp"
+#include "autoaim_sys_interfaces/msg/unit.hpp"
+#include "autoaim_sys_interfaces/msg/units.hpp"
 #include "autoaim_sys_interfaces/msg/debug_expense.hpp"
 
 // OpenCV
@@ -144,6 +145,18 @@ class RecognitionNode : public rclcpp::Node
   using Armors = std::vector<Armor>; // 装甲板组
 
   using ContourModes = cv::ContourApproximationModes;
+
+  const std::unordered_map<std::string, int> label_2_index =
+    {
+      {"One",     0},
+      {"Two",     1},
+      {"Three",   2},
+      {"Four",    3},
+      {"Five",    4},
+      {"Outpost", 5},
+      {"Sentry",  6},
+      {"Base",    7},
+    };
 public:
   explicit RecognitionNode(const rclcpp::NodeOptions & options);
 
@@ -228,7 +241,7 @@ private:
   // 定义话题名
   std::string sub_image_topic_name_                  = "/camera/front/capture";
   std::string sub_camera_info_topic_name_            = "/camera/front/camera_info";
-  std::string pub_armors_topic_name_                 = "/autoaim/armors";
+  std::string pub_armors_topic_name_                 = "/autoaim/units";
   std::string pub_debug_src_topic_name_              = "/debug/src_image";
   std::string pub_debug_rec_topic_name_              = "/debug/rec_image";
   std::string pub_debug_classifier_input_topic_name_ = "/debug/classifier_input_image";
@@ -253,7 +266,7 @@ private:
   rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr                sub_image_;
   rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr           sub_camera_info_;
 
-  rclcpp::Publisher<autoaim_sys_interfaces::msg::Armors>::SharedPtr       pub_armors_;
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr       pub_units_;
 
   rclcpp::TimerBase::SharedPtr                                            time_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::DebugExpense>::SharedPtr pub_debug_expense_;
@@ -319,9 +332,17 @@ private:
      */
   LightColor
   judgeColor(
-    const ImageChannels & channel_imgs,
-    const cv::RotatedRect & lightbar);
+    const ImageChannels& channel_imgs,
+    const cv::RotatedRect& lightbar);
 
+  /**
+   * @brief 判断单位类型
+   * @param armor_label 装甲板标签
+   * @param armor_size 装甲板尺寸
+  */
+  std::string getUnitType
+  (const std::string& armor_label,
+   const ArmorSize& armor_size) const;
   /**
      * @brief 图像回调函数
      * @param image_msg 图像消息

@@ -33,15 +33,11 @@ SerialBridge::SerialBridge(const rclcpp::NodeOptions & options)
   // Open Serial
   using std::chrono::operator""ms;
   int error_num = 0;
-  while (!openSerial())
+  if (!openSerial())
   {
-    ++error_num;
-    rclcpp::sleep_for(100ms);
-    if (error_num > 10)
-    {
-      RCLCPP_ERROR(this->get_logger(), "Failed to open the port: %s", serial_->getPort().c_str());
-      return;
-    }
+    RCLCPP_ERROR(this->get_logger(), "Failed to open the port: %s", serial_->getPort().c_str());
+    rclcpp::shutdown();
+    return;
   }
 
   serial_->flush();
@@ -92,7 +88,7 @@ bool SerialBridge::openSerial()
   }
   catch (const serial::IOException &e)
   {
-    RCLCPP_ERROR(this->get_logger(), "Fail to open port %s", serial_->getPort().c_str());
+    RCLCPP_ERROR(this->get_logger(), "The Fail to open port %s", serial_->getPort().c_str());
     return false;
   }
   return true;
@@ -153,6 +149,7 @@ void SerialBridge::receiveData()
       catch (const serial::SerialException & e)
       {
         RCLCPP_ERROR(this->get_logger(), "Receive Serial data failed: %s", e.what());
+        rclcpp::shutdown();
         throw;
       }
     }

@@ -14,6 +14,7 @@
 
 namespace CV_Model
 {
+  using TimeUnitBase = std::chrono::microseconds;
 /**
  * @brief System state vector-type for a 3DOF robot
  *
@@ -78,7 +79,7 @@ class Control : public KalmanFilter::Vector<T, 0> {};
  *  (as covariance matrix (StandardCovarianceBase) or as lower-triangular
  *  covariance square root (SquareRootCovariance))
  */
-template<typename T, typename TimeUnitBase = std::chrono::microseconds, template<class> class CovarianceBase = KalmanFilter::Covariance>
+template<typename T, template<class> class CovarianceBase = KalmanFilter::Covariance>
 class SystemModel : public KalmanFilter::LinearSystemModel<State<T>, Control<T>, TimeUnitBase, CovarianceBase>
 {
 public:
@@ -319,11 +320,14 @@ public:
     return measurement;
   }
 protected:
-  void updateCovariance([[maybe_unused]] const M & m) override
+  void updateCovariance(const M & m) override
   {
-    const T c_x = m.camera_frame_position()[0];
-    const T c_y = m.camera_frame_position()[1];
-    const T c_z = m.camera_frame_position()[2];
+    Eigen::Vector3d odom_position{m.x(), m.y(), m.z()};
+    Eigen::Matrix3d c2o = m.rot_camera2odom();
+    const Eigen::Vector3d c_m = c2o.inverse() * odom_position;
+    const T c_x = c_m[0];
+    const T c_y = c_m[1];
+    const T c_z = c_m[2];
     const T camera_x_2 =  c_x * c_x;
     const T tan_theta  = -c_y / c_x;
     const T tan_phi    =  c_z / c_x;

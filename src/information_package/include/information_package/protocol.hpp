@@ -22,6 +22,9 @@ namespace rm
     float q_z{};
     uint8_t autoaim_status{};
     uint8_t my_team{};
+    // uint16_t enemy_hero_HP;
+    // uint16_t enemy_infantry3_HP;
+    // uint16_t enemy_infantry4_HP;
   } __attribute__((__packed__));
 
   struct UploadCMD_2
@@ -38,6 +41,7 @@ namespace rm
 
   struct DownloadCMD_1
   {
+    uint8_t target_status = 0;
     uint8_t allow_shoot = 0;
     uint8_t shoot_frequency{};
     float   yaw{};

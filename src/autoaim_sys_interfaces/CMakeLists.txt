@@ -15,12 +15,16 @@ ament_auto_find_build_dependencies()
 rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/TargetState.msg"
   "msg/Armor.msg"
-  "msg/Armors.msg"
   "msg/DebugExpense.msg"
   "msg/SerialData.msg"
-  "msg/TrackerDebug.msg"
   "msg/Unit.msg"
   "msg/Units.msg"
+  "msg/TrackedArmor.msg"
+  "msg/SpinningState.msg"
+  "msg/TrackedUnit.msg"
+  "msg/TrackedUnits.msg"
+  "msg/TrackedSpinningUnit.msg"
+  "msg/TrackedSpinningUnits.msg"
   DEPENDENCIES geometry_msgs # Add packages that above messages depend on, in this case geometry_msgs for Sphere.msg
 )
 

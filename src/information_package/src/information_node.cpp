@@ -37,9 +37,12 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
     t.header.stamp = rclcpp::Time(0);
     t.header.frame_id = "gimbal_frame";
     t.child_frame_id = "camera_frame";
-    t.transform.translation.x = 68.8 / 1.0e3;
-    t.transform.translation.y = 55.31 / 1.0e3;
-    t.transform.translation.z = 52.0 / 1.0e3;
+    // t.transform.translation.x = 68.8 / 1.0e3;
+    // t.transform.translation.y = 55.31 / 1.0e3;
+    // t.transform.translation.z = 52.0 / 1.0e3;
+    t.transform.translation.x = 61.49 / 1.0e3;
+    t.transform.translation.y = 0.0 / 1.0e3;
+    t.transform.translation.z = 86.51 / 1.0e3;
     // t.transform.rotation.x = MOTHER_FUCKER.x();
     // t.transform.rotation.y = MOTHER_FUCKER.y();
     // t.transform.rotation.z = MOTHER_FUCKER.z();
