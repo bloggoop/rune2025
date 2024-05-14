@@ -141,6 +141,9 @@ class RecognitionNode : public rclcpp::Node
     double                     label_confidence = 0.0;              /**< 装甲板类型置信度*/
     ArmorSize                  armor_size       = ArmorSize::SMALL; /**< 装甲板尺寸*/
     rclcpp::Time               time_stamp;                          /**< 时间戳 */
+    std::vector<cv::Mat> t_vecs;
+    std::vector<cv::Mat> r_vecs;
+    std::vector<double> reproj_errors;
   };
   using Armors = std::vector<Armor>; // 装甲板组
 

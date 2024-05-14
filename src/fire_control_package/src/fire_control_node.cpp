@@ -7,15 +7,23 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
 {
   RCLCPP_INFO(this->get_logger(), "Fire Control Node start...");
 
-  aim_tracked_unit_ = std::make_shared<autoaim_sys_interfaces::msg::TrackedUnit>();
+  autoaim_mode_ = this->declare_parameter<std::string>("autoaim_mode", "normal");
+  outpost_alive_ = this->declare_parameter<bool>("outpost_alive", true);
+  lock_mode_ = this->declare_parameter<int>("lock_mode", 0);
+  bullet_solve_ = std::make_shared<BulletSolve>();
 
-  sub_tracker_units_ = this->create_subscription<autoaim_sys_interfaces::msg::TrackedUnits>(
+  sub_tracker_units_ = this->create_subscription<rm_msg::TrackedUnits>(
     "/tracker/cv_model/odom_tracked_units", rclcpp::SensorDataQoS(),
-    std::bind(&FireControlNode::tracked_unitsCallback, this, std::placeholders::_1));
+    std::bind(&FireControlNode::tracked_linear_unitsCallback, this, std::placeholders::_1));
+  sub_tracker_spinning_units_ = this->create_subscription<rm_msg::TrackedSpinningUnits>(
+    "/tracker/normal_spinning_model/odom_tracked_units", rclcpp::SensorDataQoS(),
+    std::bind(&FireControlNode::tracked_spinning_unitsCallback, this, std::placeholders::_1));
 
   using namespace std::chrono_literals;
-  control_gimbal_timer_ = this->create_wall_timer(
-    1ms, std::bind(&FireControlNode::controlGimbalCallback, this));
+  control_gimbal_timer_ =
+    this->create_wall_timer(10ms, std::bind(&FireControlNode::controlGimbalCallback, this));
+  update_param_timer_ =
+    this->create_wall_timer(500ms, std::bind(&FireControlNode::updateParams, this));
 
   rclcpp::PublisherOptions send_options;
   send_options.callback_group = send_serial_group_;
@@ -23,9 +31,19 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
     "/driver/serial/send", 10, send_options);
 
   pub_debug_yaw_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/yaw", 10);
+    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/expectYaw", 10);
   pub_debug_pitch_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/pitch", 10);
+    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/expectPitch", 10);
+  pub_debug_spin_aimx_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimX", 10);
+  pub_debug_spin_aimy_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimY", 10);
+  pub_debug_spin_aimz_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimZ", 10);
+  pub_debug_spin_aimyaw_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimYaw", 10);
+  pub_debug_spin_shootid_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimShootId", 10);
 
   // TF2
   tf2_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
@@ -33,276 +51,572 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   tf2_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf2_buffer_);
   tf2_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
   tf2_static_broadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
+}
 
-  autoaim_mode = this->declare_parameter<std::string>("autoaim_mode", "normal");
-  this->declare_parameter<double>("bullet_speed", 27.8);
+void FireControlNode::updateParams()
+{
+  autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
+  outpost_alive_ = this->get_parameter("outpost_alive").as_bool();
+  lock_mode_ = this->get_parameter("lock_mode").as_int();
+}
 
-  // center_x = this->declare_parameter<double>("center_x");
-  // center_y = this->declare_parameter<double>("center_y");
-  // center_z = this->declare_parameter<double>("center_z");
-  // r1 = this->declare_parameter<double>("r1");
-  // r2 = this->declare_parameter<double>("r2");
-  // theta = this->declare_parameter<double>("theta");
-  // dtheta = this->declare_parameter<double>("dtheta");
+FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
+{
+  if (id_lock_ == -1) return LinearResultUnit();
+  if (linear_target_status_.tracked_units.empty()) return LinearResultUnit();
+  if (!linear_target_status_.tracked_units.at(id_lock_).is_tracked) return LinearResultUnit();
+
+  const auto trackS = linear_target_status_.tracked_units.at(id_lock_).tracked_armor.target_state;
+  const auto trackT = linear_target_status_.tracked_units.at(id_lock_).header.stamp;
+  const double dt = (this->now() - trackT).seconds();
+  auto nows = updateLinearStatus(trackS, dt);
+
+  // wait to be calculated
+  double bullet_fly_time{0};
+  double pitch;
+  autoaim_sys_interfaces::msg::TargetState ss;
+  for (int i = 0; i < 3; i++)
+  {
+    ss =
+      updateLinearStatus(nows, PARAM.shoot_delay_time + PARAM.serial_delay_time + bullet_fly_time);
+    pitch = bullet_solve_->bulletCompensation(
+      c(ss.x, ss.y), ss.z, 0, PARAM.bullet_speed, bullet_fly_time);
+  }
+  LinearResultUnit res;
+  res.ok = true;
+  res.status = ss;
+  res.nowStamp =
+    static_cast<rclcpp::Time>(trackT)
+    + rclcpp::Duration::from_seconds(dt)
+    + rclcpp::Duration::from_seconds(bullet_fly_time + PARAM.shoot_delay_time + PARAM.serial_delay_time);
+  res.pitch = pitch;
+  res.yaw = std::atan2(ss.y, ss.x);
+  res.flightTime = bullet_fly_time;
+  return res;
+}
+FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
+{
+  if (id_lock_ == -1) return SpinResultUnit();
+  if (spinning_target_status_.tracked_units.empty()) return SpinResultUnit();
+  if (!spinning_target_status_.tracked_units.at(id_lock_).is_tracked) return SpinResultUnit();
+
+  const auto trackType = spinning_target_status_.tracked_units.at(id_lock_).unit_type;
+  const auto trackS = spinning_target_status_.tracked_units.at(id_lock_).spinning_state;
+  const auto trackT = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
+  const double dt = (this->now() - trackT).seconds();
+  // 先存陀螺状态, 等后面选择装甲板后会修改为只包含该装甲板的状态
+  auto nows = updateSpinStatus(trackS, dt);
+
+  // wait to be calculated
+  double bullet_fly_time{0};
+
+  {  // 粗预测
+    const auto ss =
+      updateSpinStatus(nows, PARAM.shoot_delay_time + PARAM.serial_delay_time + bullet_fly_time);
+    bullet_solve_->bulletCompensation(
+      c(ss.center_x, ss.center_y), ss.center_z, 0, PARAM.bullet_speed, bullet_fly_time);
+  }
+  {  // 选择装甲板
+    Eigen::Vector4d armor[4];
+    int armor_cnt = 0;
+    int armor_aim_idx = -1;
+    const auto ss =
+      updateSpinStatus(nows, PARAM.shoot_delay_time + PARAM.serial_delay_time + bullet_fly_time);
+
+    auto tmp = [ss](double angle, double r, double orgAngle)
+    {
+      // if (r < 0.15) r = 0.15;
+      // if (r > 0.35) r = 0.35;
+      r = std::clamp(r, 0., 1.);
+      return Eigen::Vector4d(
+        ss.center_x - r * std::cos(angle), ss.center_y - r * std::sin(angle), r, orgAngle);
+    };
+    if (
+      trackType == "Hero" || trackType == "Engineer" || trackType == "Sentry" ||
+      trackType == "ODWInfantry")
+    {
+      armor_cnt = 4;
+      armor[0] = tmp(ss.theta, ss.r1, nows.theta);
+      armor[1] = tmp(ss.theta + M_PI / 2, ss.r2, nows.theta + M_PI / 2);
+      armor[2] = tmp(ss.theta + M_PI, ss.r1, nows.theta + M_PI);
+      armor[3] = tmp(ss.theta - M_PI / 2, ss.r2, nows.theta - M_PI / 2);
+    }
+    if (trackType == "BalanceInfantry")
+    {
+      armor_cnt = 2;
+      armor[0] = tmp(ss.theta, ss.r1, nows.theta);
+      armor[1] = tmp(ss.theta + M_PI, ss.r1, nows.theta + M_PI);
+    }
+    if (trackType == "Outpost")
+    {
+      armor_cnt = 3;
+      armor[0] = tmp(ss.theta, ss.r1, nows.theta);
+      armor[1] = tmp(ss.theta + M_PI * 2 / 3, ss.r1, nows.theta + M_PI * 2 / 3);
+      armor[2] = tmp(ss.theta - M_PI * 2 / 3, ss.r1, nows.theta - M_PI * 2 / 3);
+    }
+    if (ss.dtheta > M_PI)  // 如果转速很高, 考虑使用转向本车的装甲板
+    {
+      for (int i = 0; i < armor_cnt; ++i)
+      {
+        Eigen::Vector2d tarVec(ss.center_x, ss.center_y);
+        Eigen::Vector2d armorVec(armor[i][0], armor[i][1]);
+        armorVec = tarVec - armorVec;
+        tarVec.normalize(), armorVec.normalize();
+        const double tmpx = tarVec.dot(armorVec);
+        const double tmpy = tarVec.x() * armorVec.y() - tarVec.y() * armorVec.x();
+        if (tmpx < 0) continue;
+        if (ss.dtheta > 0)
+        {
+          if (-1 <= tmpy && tmpy <= 0.71)
+          {
+            armor_aim_idx = i;
+            break;
+          }
+        }
+        else
+        {
+          if (-0.71 <= tmpy && tmpy <= 1)
+          {
+            armor_aim_idx = i;
+            break;
+          }
+        }
+      }
+    }
+    if (ss.dtheta < M_PI || armor_aim_idx == -1)
+    {  // 转速很慢或者匹配不到转过来的装甲板
+      double mind = std::numeric_limits<double>::infinity();
+      int minid = -1;
+      for (int i = 0; i < armor_cnt; ++i)
+      {
+        const double dist = csq(armor[i][0], armor[i][1]);
+        if (dist < mind)
+        {
+          mind = dist;
+          minid = i;
+        }
+      }
+      armor_aim_idx = minid;
+    }
+    // 懒得加其他变量了, 直接赋值给nows
+    nows.r1 = armor[armor_aim_idx][2];
+    nows.theta = armor[armor_aim_idx][3];
+
+    std_msgs::msg::Float64 aim_id_msg;
+    aim_id_msg.data = armor_aim_idx;
+    pub_debug_spin_shootid_->publish(aim_id_msg);
+  }
+  autoaim_sys_interfaces::msg::SpinningState ss;
+  double tmpx, tmpy, tmpz;
+  double pitch;
+  for (int i = 0; i < 2; i++)
+  {
+    ss = updateSpinStatus(nows, bullet_fly_time + PARAM.shoot_delay_time + PARAM.serial_delay_time);
+    tmpx = ss.center_x - ss.r1 * cos(ss.theta);
+    tmpy = ss.center_y - ss.r1 * sin(ss.theta);
+    tmpz = ss.center_z;
+    pitch = bullet_solve_->bulletCompensation(
+      c(tmpx, tmpy), tmpz, 0, PARAM.bullet_speed, bullet_fly_time);
+  }
+  // debug
+  std_msgs::msg::Float64 aim_x_msg;
+  std_msgs::msg::Float64 aim_y_msg;
+  std_msgs::msg::Float64 aim_z_msg;
+  std_msgs::msg::Float64 aim_yaw_msg;
+  aim_x_msg.data = tmpx;
+  aim_y_msg.data = tmpy;
+  aim_z_msg.data = tmpz;
+  aim_yaw_msg.data = ss.theta;
+  pub_debug_spin_aimx_->publish(aim_x_msg);
+  pub_debug_spin_aimy_->publish(aim_y_msg);
+  pub_debug_spin_aimz_->publish(aim_z_msg);
+  pub_debug_spin_aimyaw_->publish(aim_yaw_msg);
+
+  // 计算该装甲板朝向与射击路线的角度
+  Eigen::Vector2d tarVec(ss.center_x, ss.center_y);
+  Eigen::Vector2d armorVec(tmpx, tmpy);
+  armorVec = tarVec - armorVec;
+  tarVec.normalize(), armorVec.normalize();
+  const double rltA = acos(tarVec.dot(armorVec));
+
+  SpinResultUnit res;
+  res.ok = true;
+  res.status = ss;
+  res.nowStamp =
+    static_cast<rclcpp::Time>(trackT)
+    + rclcpp::Duration::from_seconds(dt)
+    + rclcpp::Duration::from_seconds(bullet_fly_time + PARAM.shoot_delay_time + PARAM.serial_delay_time);
+  res.relativeAngle = rltA;
+  res.yaw = std::atan2(tmpy, tmpx);
+  res.pitch = pitch;
+  res.flightTime = bullet_fly_time;
+  return res;
 }
 
 void FireControlNode::controlGimbalCallback()
 {
-  DownloadCMD_1 packet;
-  const double dt = (this->now() - aim_tracked_unit_->header.stamp).seconds();
+  updateLockId();
+  // 预测要击打的目标点
+  Eigen::Vector3d aimObj;
+  // 击打目标点需要的参数
+  double pitch, flightTime, yaw;
+  // 是否开火, 1 开火, -1 完全不能, 0 待确认;
+  int doFire = 0;
+  // 装甲板大小 "Small" "Big"
+  std::string armorSize;
+  // -1 nothing, 0 use linear, 1 use spin
+  int useWhich = -1;
+  auto sTar = computeSpinningAim();
+  auto lTar = computeLinearAim();
+  // 获取当前云台的角度
+  const auto currentGimbal = getGimbalEulerAngle();
+  DownloadCMD_1 send_packet;
+  drivers_interfaces::msg::SerialData serial_data;
 
-  if (dt > 1)
-  {
-    packet.target_status = 0;
-    packet.health_check = 1;
-    std::vector<uint8_t> send_buf(sizeof(packet));
-    drivers_interfaces::msg::SerialData data;
-    data.cmd = 1;
-    data.data.resize(sizeof(packet));
+  // RCLCPP_INFO(this->get_logger(), "star %d  ltar %d", sTar.ok, lTar.ok);
+  if (sTar.ok == false && lTar.ok == false)
+  {  // 两个滤波器都没有对应编号的装甲板数据
+    id_lock_ = -1;
+    send_packet.target_status = 0;
+    send_packet.health_check = 1;
+    serial_data.cmd = 1;
+    serial_data.data.resize(sizeof(send_packet));
     std::copy(
-      reinterpret_cast<uint8_t *>(&packet), reinterpret_cast<uint8_t *>(&packet) + sizeof(packet),
-      data.data.begin());
-    send_serial_data_->publish(data);
-    return; 
+      reinterpret_cast<uint8_t *>(&send_packet),
+      reinterpret_cast<uint8_t *>(&send_packet) + sizeof(send_packet), serial_data.data.begin());
+    send_serial_data_->publish(serial_data);
+    return;
   }
-  
-  
-  auto s = aim_tracked_unit_->tracked_armor.target_state;
-  s.x += s.dx * dt;
-  s.y += s.dy * dt;
-  s.z += s.dz * dt;
+  if (sTar.ok == true && lTar.ok == false) useWhich = 1;
+  if (sTar.ok == false && lTar.ok == true) useWhich = 0;
+  if (sTar.ok == true && lTar.ok == true)
+  {
+    const double spinSpeed = sTar.status.dtheta;
+    const double deltaTheta = spinSpeed * lTar.flightTime;
+    const int recentLinearChangeCnt = linear_chi_change_time_[id_lock_].size();
+    if(recentLinearChangeCnt >= 2 || deltaTheta > deg2rad(40))
+    {
+      useWhich = 1;
+    }
+    else 
+    {
+      useWhich = 0;
+    }
+  }
 
-  // const double serial_cost = 0.8 * 1e-3;
-  const double shoot_cost = 0;
+  if (useWhich == 1)
+  {
+    double objectyaw, center_yaw;
+    pitch = sTar.pitch, objectyaw = sTar.yaw, flightTime = sTar.flightTime;
+    const auto s = spinning_target_status_.tracked_units.at(id_lock_).spinning_state;
+    aimObj.x() = s.center_x + s.center_dx * flightTime;
+    aimObj.y() = s.center_y + s.center_dy * flightTime;
+    aimObj.z() = s.center_z + s.center_dz * flightTime;
+    armorSize = spinning_target_status_.tracked_units.at(id_lock_).unit_type;
+    center_yaw = std::atan2(s.center_y, s.center_x);
+    yaw = PARAM.gimbal_follow_target ? objectyaw : center_yaw;
+    const auto disE = distanceEvaluate(
+      c(aimObj.x(), aimObj.y()), {0.0, pitch, objectyaw}, currentGimbal,
+      armorSize == "Small" ? ArmorSize::SMALL : ArmorSize::BIG);
+    const bool validE =
+      (this->now() - spinning_target_status_.tracked_units.at(id_lock_).header.stamp).seconds() <
+      PARAM.target_valid_for_fire_time;
+    const auto angleE = sTar.relativeAngle < deg2rad(55);
+    const bool bulletFlyE = flightTime < PARAM.max_bullet_flight_time;
+    if (disE && angleE && bulletFlyE && validE)
+      doFire = 1;
+    else
+      doFire = -1;
+  }
+  if (useWhich == 0)
+  {
+    pitch = lTar.pitch, yaw = lTar.yaw, flightTime = lTar.flightTime;
+    const auto s = linear_target_status_.tracked_units.at(id_lock_).tracked_armor.target_state;
+    aimObj.x() = s.x + s.dx * flightTime;
+    aimObj.y() = s.y + s.dy * flightTime;
+    aimObj.z() = s.z + s.dz * flightTime;
+    armorSize = linear_target_status_.tracked_units.at(id_lock_).unit_type;
+    const auto disE = distanceEvaluate(
+      c(aimObj.x(), aimObj.y()), {0.0, pitch, yaw}, currentGimbal,
+      armorSize == "Small" ? ArmorSize::SMALL : ArmorSize::BIG);
+    const bool bulletFlyE = flightTime < PARAM.max_bullet_flight_time;
+    const bool validE =
+      (this->now() - linear_target_status_.tracked_units.at(id_lock_).header.stamp).seconds() <
+      PARAM.target_valid_for_fire_time;
+    if (disE && bulletFlyE && validE)
+      doFire = 1;
+    else
+      doFire = -1;
+  }
 
-  // s.x += s.dx * (serial_cost+shoot_cost);
-  // s.y += s.dy * (serial_cost+shoot_cost);
-  // s.z += s.dz * (serial_cost+shoot_cost);
+  {  // debug
+    std_msgs::msg::Float64 yaw_msg;
+    std_msgs::msg::Float64 pitch_msg;
+    yaw_msg.data = rad2deg(yaw);
+    pitch_msg.data = rad2deg(pitch);
+    pub_debug_yaw_->publish(yaw_msg);
+    pub_debug_pitch_->publish(pitch_msg);
+  }
 
-  double bullet_fly_time{}; 
-  double bullet_speed = this->get_parameter("bullet_speed").as_double();
-  double pitch = bullet_solve_->bulletCompensation(std::sqrt(s.x*s.x + s.y*s.y), s.z, 0, bullet_speed, bullet_fly_time);
-
-  // 二次预测
-  const auto pre_x = s.x + s.dx * bullet_fly_time;
-  const auto pre_y = s.y + s.dy * bullet_fly_time;
-  const auto pre_z = s.z + s.dz * bullet_fly_time;
-  pitch = bullet_solve_->bulletCompensation(std::sqrt(pre_x*pre_x + pre_y*pre_y), pre_z, 0, bullet_speed, bullet_fly_time);
- 
-  pitch += deg2rad(0.2);
-  // RCLCPP_INFO(this->get_logger(), "Pitch: %lf", pitch);
-  // s.x += s.dx * bullet_fly_time;
-  // s.y += s.dy * bullet_fly_time;
-  // s.z += s.dz * bullet_fly_time;
-  // RCLCPP_INFO(this->get_logger(), "Bullet fly time: %lf", bullet_fly_time);
-  double yaw = std::atan2(s.y, s.x);
-  yaw += deg2rad(-0.2);
-  // double pitch = std::atan2(s.z, std::sqrt(s.x*s.x+s.y+s.y));
-
-  // Protect the gimbal
-  if (M_PI < yaw)  yaw -= 2*M_PI;
-  if (-M_PI > yaw) yaw += 2*M_PI;
-
-  if (M_PI < pitch)  pitch -= 2*M_PI;
-  if (-M_PI > pitch) pitch += 2*M_PI;
-
+  pitch += deg2rad(PARAM.pitch_offset);
+  yaw += deg2rad(PARAM.yaw_offset);
   if (!std::isnormal(yaw) || !std::isnormal(pitch))
   {
-    RCLCPP_ERROR(this->get_logger(), "yaw: %lf, pitch: %lf", yaw, pitch);
+    RCLCPP_ERROR(this->get_logger(), "FC Error. yaw: %lf, pitch: %lf", yaw, pitch);
     return;
   }
+  {  // 给移动一个限幅
+    Eigen::Vector2d tgYaw(cos(yaw), sin(yaw)), tgPitch(cos(pitch), sin(pitch));
+    Eigen::Vector2d nwYaw(cos(currentGimbal.yaw), sin(currentGimbal.yaw));
+    Eigen::Vector2d nwPitch(cos(currentGimbal.pitch), sin(currentGimbal.pitch));
+    double yawdif = acos(tgYaw.dot(nwYaw));
+    double pitchdif = acos(tgPitch.dot(nwPitch));
+    if (nwYaw.x() * tgYaw.y() - nwYaw.y() * tgYaw.x() < 0) yawdif = -yawdif;
+    if (nwPitch.x() * tgPitch.y() - nwPitch.y() * tgPitch.x() < 0) pitchdif = -pitchdif;
 
-  // RCLCPP_INFO(this->get_logger(), "Yaw: %lf, Pitch: %lf", yaw / M_PI * 180.0, pitch / M_PI * 180.0);
+    if (abs(yawdif) > deg2rad(60) || abs(pitchdif) > deg2rad(30))
+    {
+      yaw = currentGimbal.yaw;
+      pitch = currentGimbal.pitch;
+    }
+    else
+    {
+      yawdif = std::clamp(yawdif, deg2rad(-16.), deg2rad(16.));
+      pitchdif = std::clamp(pitchdif, deg2rad(-11.), deg2rad(11.));
+      yaw = currentGimbal.yaw + yawdif;
+      pitch = currentGimbal.pitch + pitchdif;
+      if (M_PI < yaw) yaw -= 2 * M_PI;
+      if (-M_PI > yaw) yaw += 2 * M_PI;
+      if (M_PI < pitch) pitch -= 2 * M_PI;
+      if (-M_PI > pitch) pitch += 2 * M_PI;
+    }
+  }
 
-  std_msgs::msg::Float64 yaw_msg;
-  yaw_msg.data = rad2deg(yaw);
-  std_msgs::msg::Float64 pitch_msg;
-  pitch_msg.data = rad2deg(pitch);
+  send_packet.allow_shoot = doFire == 1 ? 1 : 0;
+  if (flightTime < PARAM.safe_bullet_flight_time)
+    send_packet.shoot_frequency = ShootFrequency::MAX_SHOOT_FREQ;
+  else if (flightTime < PARAM.far_bullet_flight_time)
+    send_packet.shoot_frequency = ShootFrequency::MEDIUM_SHOOT_FREQ;
+  else
+    send_packet.shoot_frequency = ShootFrequency::LOW_SHOOT_FREQ;
 
-  pub_debug_yaw_->publish(yaw_msg);
-  pub_debug_pitch_->publish(pitch_msg);
+  // send_packet.shoot_frequency = 7; // debug
+  send_packet.yaw = static_cast<float>(yaw);
+  send_packet.pitch = static_cast<float>(pitch);
+  send_packet.health_check = 1;
+  send_packet.target_status = 1;
 
-  const int shoot_freq_gain = shootEvaluate(
-    // std::abs(getGimbalForwardDist(*aim_tracked_unit_)),
-    std::abs(s.x),
-    bullet_fly_time,
-    {0.0, pitch, yaw},
-    aim_tracked_unit_->tracked_armor.size == "Small" ? ArmorSize::SMALL : ArmorSize::BIG);
-  packet.allow_shoot = shoot_freq_gain > 0 ? 1 : 0;
-  packet.shoot_frequency = ShootFrequency::BASE_SHOOT_FREQ + shoot_freq_gain;
-  // RCLCPP_INFO(this->get_logger(), "Allow shoot %d", packet.shoot_frequency);
-  packet.yaw = static_cast<float>(yaw);
-  packet.pitch = static_cast<float>(pitch);
-  packet.health_check = 1;
-  packet.target_status = 1;
-   
-  std::vector<uint8_t> send_buf(sizeof(packet));
-  drivers_interfaces::msg::SerialData data;
-  data.cmd = 1;
-  data.data.resize(sizeof(packet));
+  serial_data.cmd = 1;
+  serial_data.data.resize(sizeof(send_packet));
   std::copy(
-    reinterpret_cast<uint8_t *>(&packet), reinterpret_cast<uint8_t *>(&packet) + sizeof(packet),
-    data.data.begin());
-  send_serial_data_->publish(data);
+    reinterpret_cast<uint8_t *>(&send_packet),
+    reinterpret_cast<uint8_t *>(&send_packet) + sizeof(send_packet), serial_data.data.begin());
+  send_serial_data_->publish(serial_data);
 }
 
-void FireControlNode::tracked_unitsCallback(
-  const autoaim_sys_interfaces::msg::TrackedUnits::ConstSharedPtr & tracked_units)
+void FireControlNode::updateLockId()
 {
-  // RCLCPP_ERROR(this->get_logger(), "FFFFuck.");
-  if (tracked_units->tracked_units.empty()) return;
-  // autoaim_sys_interfaces::msg::TrackedUnit aim_tracked_unit;
-  
-  // RCLCPP_INFO(this->get_logger(), "Id: %d", id_lock);
-  if (tracked_units->tracked_units.at(0).is_tracked)
+  const auto nowTime = this->now();
+  for(int i=0;i<8;i++)
   {
-    *aim_tracked_unit_ = tracked_units->tracked_units.at(0);
-    id_lock = 0;
-    id_lock_stamp = this->now();
+    while(!linear_chi_change_time_[i].empty())
+    {
+      if((nowTime - linear_chi_change_time_[i].front()).seconds() > 1)
+        linear_chi_change_time_[i].pop_front();
+      else 
+        break;
+    }
+  }
+  auto & ls = linear_target_status_;
+  auto & ss = spinning_target_status_;
+  if (ls.tracked_units.empty() && ss.tracked_units.empty()) return;
+  for (int i = 0; i < 8; i++)
+  {
+    using namespace std::chrono_literals;
+    auto & lsUnit = ls.tracked_units.at(i);
+    auto & ssUnit = ss.tracked_units.at(i);
+    if (lsUnit.is_tracked && (nowTime - lsUnit.header.stamp).seconds() > PARAM.keep_look_time)
+    {
+      lsUnit.is_tracked = false;
+    }
+    if (ssUnit.is_tracked && (nowTime - ssUnit.header.stamp).seconds() > PARAM.keep_look_time)
+    {
+      ssUnit.is_tracked = false;
+    }
+
+    // 考虑了一下, 选择相信tracker
+    // if (ssUnit.is_tracked)
+    // { // 删除不合理的tracker
+    //   std::string trackType = ssUnit.unit_type;
+    //   if (
+    //     trackType == "Hero" || trackType == "Engineer" || trackType == "Sentry" ||
+    //     trackType == "ODWInfantry")
+    //   {
+    //     if (
+    //       ssUnit.spinning_state.r1 < -0.8 || ssUnit.spinning_state.r1 > 0.7 ||
+    //       ssUnit.spinning_state.r2 < -0.8 || ssUnit.spinning_state.r2 > 0.7)
+    //       ssUnit.is_tracked = false;
+    //   }
+    //   if (trackType == "BalanceInfantry" || trackType == "Outpost")
+    //   {
+    //     if (ssUnit.spinning_state.r1 < -0.7 || ssUnit.spinning_state.r1 > 0.7)
+    //       ssUnit.is_tracked = false;
+    //   }
+    // }
+  }
+
+  if ((nowTime - id_lock_stamp_).seconds() > PARAM.keep_look_time)
+  {
+    id_lock_ = -1;
+  }
+
+  if (ls.tracked_units.at(0).is_tracked || ss.tracked_units.at(0).is_tracked)
+  {
+    id_lock_ = 0;
+    if (
+      ls.tracked_units.at(id_lock_).is_tracked &&
+      id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
+      id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
+    if (
+      ss.tracked_units.at(id_lock_).is_tracked &&
+      id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
+      id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
     return;
   }
-  if ((this->now() - id_lock_stamp).seconds() > 1.5)
+  if (id_lock_ != -1)
   {
-    // RCLCPP_ERROR(this->get_logger(), "FFFFuck2.");
-    id_lock = -1;
-  }
-  if (id_lock != -1)
-  {
-    if (0 > id_lock || id_lock > 7)
+    if (0 > id_lock_ || id_lock_ > 7)
     {
       RCLCPP_ERROR(this->get_logger(), "ID Lock Out of Range.");
-      id_lock = -1;
+      id_lock_ = -1;
       return;
     }
-    *aim_tracked_unit_ = tracked_units->tracked_units.at(id_lock);
-    id_lock_stamp = this->now();
-    return;
+    if (
+      ls.tracked_units.at(id_lock_).is_tracked &&
+      id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
+      id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
+    if (
+      ss.tracked_units.at(id_lock_).is_tracked &&
+      id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
+      id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
   }
-  if (id_lock == -1)
+  if (id_lock_ == -1)
   {
-    autoaim_sys_interfaces::msg::TrackedUnit min_dist_unit;
     double min_dist = INFINITY;
     int min_index = -1;
-    for (int i = 0; i < 7; ++i)
+    for (int i = 0; i < 8; i++)
     {
-      const auto& unit = tracked_units->tracked_units.at(i);
-      if (!unit.is_tracked) continue;  
-
-      const double forward_dist = unit.tracked_armor.target_state.x;
-      if (forward_dist < min_dist)
+      const auto & lsUnit = ls.tracked_units.at(i);
+      const auto & ssUnit = ss.tracked_units.at(i);
+      if (lsUnit.is_tracked)
       {
-        min_dist = forward_dist;
-        min_dist_unit = unit;
-        min_index = i;
+        const double forward_dist = lsUnit.tracked_armor.target_state.x;
+        if (forward_dist < min_dist)
+        {
+          min_dist = forward_dist;
+          min_index = i;
+        }
+      }
+      if (ssUnit.is_tracked)
+      {
+        const double forward_dist = ssUnit.spinning_state.center_x;
+        if (forward_dist < min_dist)
+        {
+          min_dist = forward_dist;
+          min_index = i;
+        }
       }
     }
-
-    if (min_dist > 10) return;
-
-    *aim_tracked_unit_ = min_dist_unit;
-    id_lock = min_index;
-    id_lock_stamp = this->now();
+    if (min_index == -1) return;
+    id_lock_ = min_index;
+    if (
+      ls.tracked_units.at(id_lock_).is_tracked &&
+      id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
+      id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
+    if (
+      ss.tracked_units.at(id_lock_).is_tracked &&
+      id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
+      id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
   }
-
-  // RCLCPP_INFO(this->get_logger(), "Armor: %s", aim_tracked_unit_->tracked_armor.label.c_str());
-
-  // if (!aim_unit.is_track)
-  // {
-  //   RCLCPP_INFO(this->get_logger(), "Lock unit isn't track");
-  //   return;
-  // }
-
 }
 
-
-FireControlNode::EulerAngle FireControlNode::Quaterniond2EulerAngle(const Eigen::Quaterniond& q)
+int FireControlNode::distanceEvaluate(
+  double armor_distance, const EulerAngle & shoot_euler_angle,
+  const EulerAngle & gimbal_eular_angle, ArmorSize armor_size)
 {
-  const double roll = std::atan2(2.0*(q.w()*q.x() + q.y()*q.z()), 1.0 - 2.0*(q.x()*q.x() + q.y()*q.y()));
-  const double pitch = std::asin(2.0*(q.w()*q.y() - q.x()*q.z()));
-  const double yaw = -std::atan2(2.0*(q.w()*q.z() + q.x()*q.y()), 1.0 - 2.0*(q.y()*q.y() + q.z()*q.z()));
-  return {roll, pitch, yaw};
+  const auto & g = gimbal_eular_angle;
+  const double half_height = (125.0 / 2.0) / 1e3;
+  const double half_width = (armor_size == ArmorSize::SMALL ? 135.0 / 2.0 : 229.0 / 2.0) / 1e3;
+  const double yaw_diff = std::abs(shoot_euler_angle.yaw - g.yaw);
+  const double pitch_diff = std::abs(shoot_euler_angle.pitch - g.pitch);
+  // RCLCPP_INFO(this->get_logger(), "yaw %.3f pitch %.3f", rad2deg(shoot_euler_angle.yaw), rad2deg(shoot_euler_angle.pitch));
+  // RCLCPP_INFO(this->get_logger(), "gyaw %.3f gpitch %.3f", rad2deg(g.yaw), rad2deg(g.pitch));
+  // RCLCPP_INFO(this->get_logger(), "yawdif %.3f pitchdif %.3f", rad2deg(yaw_diff), rad2deg(pitch_diff));
+  const double pitch_range = std::atan2(half_height, armor_distance);
+  const double yaw_range = std::atan2(half_width, armor_distance);
+  if (
+    yaw_diff > yaw_range * PARAM.yaw_allow_dif || pitch_diff > pitch_range * PARAM.pitch_allow_dif)
+  {
+    return 0;
+  }
+  return 1;
+}
+
+void FireControlNode::tracked_spinning_unitsCallback(
+  const rm_msg::TrackedSpinningUnits::ConstSharedPtr & tracked_units)
+{
+  spinning_target_status_ = *tracked_units;
+}
+void FireControlNode::tracked_linear_unitsCallback(
+  const rm_msg::TrackedUnits::ConstSharedPtr & tracked_units)
+{
+  for(int i=0;i<8;i++)
+  {
+    const auto &lasts = linear_target_status_.tracked_units.at(i);
+    const auto &nows = (*tracked_units).tracked_units.at(i);
+    if(lasts.chi_square_count != nows.chi_square_count)
+    {
+      linear_chi_change_time_[i].push_back(nows.header.stamp);
+    }
+  }
+  linear_target_status_ = *tracked_units;
+}
+
+FireControlNode::EulerAngle FireControlNode::Quaterniond2EulerAngle(const Eigen::Quaterniond & q)
+{
+  // Get armor yaw
+  tf2::Quaternion tf_q(q.x(), q.y(), q.z(), q.w());
+  double roll, pitch, yaw;
+  tf2::Matrix3x3(tf_q).getRPY(roll, pitch, yaw);
+  return {roll, pitch, -yaw};
 }
 
 FireControlNode::EulerAngle FireControlNode::getGimbalEulerAngle()
 {
-  try
+  try  // 构造相机坐标系到惯性坐标系的旋转矩阵
   {
-    // 构造相机坐标系到惯性坐标系的旋转矩阵
     using std::chrono::operator""ms;
     const geometry_msgs::msg::TransformStamped odom2gimbal_transform =
-    tf2_buffer_->lookupTransform("gimbal_frame", "odom_frame", tf2::TimePointZero);
+      tf2_buffer_->lookupTransform("gimbal_frame", "odom_frame", tf2::TimePointZero);
     const Eigen::Quaterniond gimbal_quaternion(
       odom2gimbal_transform.transform.rotation.w, odom2gimbal_transform.transform.rotation.x,
       odom2gimbal_transform.transform.rotation.y, odom2gimbal_transform.transform.rotation.z);
     return Quaterniond2EulerAngle(gimbal_quaternion);
   }
-  catch (const tf2::TransformException &ex)
+  catch (const tf2::TransformException & ex)
   {
     RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
-    return {0.0, 0.0, 0.0};
+    return {0.0, -INFINITY, INFINITY};  // for safety
   }
   catch (...)
   {
     RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
-    return {0.0, 0.0, 0.0};
+    return {0.0, -INFINITY, INFINITY};  // for safety
   }
-  
+  return {0.0, -INFINITY, INFINITY};  // for safety
 }
 
-int FireControlNode::shootEvaluate(double armor_distance, double bullet_fly_time, const EulerAngle& shoot_euler_angle, ArmorSize armor_size)
-{
-  // 弹丸飞行时间过长不进行设计
-  // RCLCPP_INFO(this->get_logger(), "Fly time: %lf", bullet_fly_time);
-  if (bullet_fly_time > shoot_evaluation_params_.max_bullet_flight_time)
-  {
-    // RCLCPP_INFO(this->get_logger(), "Fuck1.");
-    return 0;
-  }
-  // RCLCPP_INFO(this->get_logger(), "check:%lf, %lf ,%lf, %lf", armor_distance, shoot_euler_angle.roll, shoot_euler_angle.pitch, shoot_euler_angle.yaw);
-  auto [gimbal_roll, gimbal_pitch, gimbal_yaw] = getGimbalEulerAngle();
-
-  const double yaw_diff = std::abs(shoot_euler_angle.yaw - gimbal_yaw);
-  const double pitch_diff = std::abs(shoot_euler_angle.pitch - gimbal_pitch);
-
-  const double pitch_length = (125.0/2.0) / 1e3;
-  const double yaw_length = (armor_size == ArmorSize::SMALL ? 135.0/2.0 : 229.0/2.0) / 1e3;
-  const double pitch_range = std::atan2(pitch_length, armor_distance);
-  const double yaw_range = std::atan2(yaw_length, armor_distance);
-  // RCLCPP_INFO(this->get_logger(), "check1:%lf, %lf", yaw_diff, pitch_diff);
-  // RCLCPP_INFO(this->get_logger(), "check2:%lf, %lf", yaw_range, pitch_range);
-
-  // 若 yaw 轴指向误差和 pitch 轴指向误差任一大于装甲板尺寸 1.2 倍，则不进行射击
-  // if (yaw_diff > yaw_range*1.2 || pitch_diff > pitch_range*1.2)
-  // {
-  //   // RCLCPP_INFO(this->get_logger(), "Fuck2.");
-  //   return 0;
-  // }
-
-  if (yaw_diff > yaw_range*4 || pitch_diff > pitch_range*4)
-  {
-    // RCLCPP_INFO(this->get_logger(), "Fuck2.");
-    return 0;
-  }
-
-  // 若预测时间足够小，则认为命中率很高，若 yaw 轴指向误差小于装甲板尺寸，直接采用最高射频射击
-  if (bullet_fly_time < shoot_evaluation_params_.safe_bullet_flight_time)
-  {
-    if (yaw_diff < yaw_range)
-    {
-      return ShootFrequency::MAX_SHOOT_FREQ;
-    }
-  }
-
-  // 对于不远不近且 yaw 轴指向误差不大的一般目标，射频由预测时间计算得到
-  // const int auto_shoot_freq_gain = MEDIUM_SHOOT_FREQ;
-  // RCLCPP_INFO(
-  //   this->get_logger(), "shoot yaw: %lf, gimbal yaw: %lf, diff yaw: %lf \nshoot pitch: %lf, gimbal pitch: %lf, diff pitch: %lf",
-  //   rad2deg(shoot_euler_angle.yaw), rad2deg(gimbal_yaw), rad2deg(std::abs(shoot_euler_angle.yaw - gimbal_yaw)),
-  //   rad2deg(shoot_euler_angle.pitch), rad2deg(gimbal_pitch), rad2deg(std::abs(shoot_euler_angle.pitch - gimbal_pitch)));
-  return MEDIUM_SHOOT_FREQ;
-}
-
-double FireControlNode::getGimbalDist(const autoaim_sys_interfaces::msg::TrackedUnit& tracked_unit)
+double FireControlNode::getGimbalDist(const rm_msg::TrackedUnit & tracked_unit)
 {
   geometry_msgs::msg::PoseStamped odom_frame_pose;
   geometry_msgs::msg::PoseStamped gimbal_frame_pose;
@@ -311,15 +625,15 @@ double FireControlNode::getGimbalDist(const autoaim_sys_interfaces::msg::Tracked
   odom_frame_pose.pose.position.x = tracked_unit.tracked_armor.target_state.x;
   odom_frame_pose.pose.position.y = tracked_unit.tracked_armor.target_state.y;
   odom_frame_pose.pose.position.z = tracked_unit.tracked_armor.target_state.z;
+  odom_frame_pose.pose.orientation.w = 1;
   odom_frame_pose.header.stamp = tracked_unit.header.stamp;
   odom_frame_pose.header.frame_id = "odom_frame";
-
   Eigen::Matrix3d camera2odom_rotation;
   try
   {
     tf2_buffer_->transform(odom_frame_pose, gimbal_frame_pose, "gimbal_frame");
   }
-  catch (const tf2::TransformException &ex)
+  catch (const tf2::TransformException & ex)
   {
     RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
   }
@@ -327,14 +641,11 @@ double FireControlNode::getGimbalDist(const autoaim_sys_interfaces::msg::Tracked
   {
     RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
   }
-
-  const auto& p = gimbal_frame_pose.pose.position;
-  const double dist = std::sqrt(p.y*p.y + p.z*p.z);
-  RCLCPP_INFO(this->get_logger(), "Armor: %s, Dist: %lf", tracked_unit.tracked_armor.label.c_str(), dist);
+  const auto & p = gimbal_frame_pose.pose.position;
+  const double dist = std::sqrt(p.y * p.y + p.z * p.z);
   return dist;
 }
-
-double FireControlNode::getGimbalForwardDist(const autoaim_sys_interfaces::msg::TrackedUnit& tracked_unit)
+double FireControlNode::getGimbalForwardDist(const rm_msg::TrackedUnit & tracked_unit)
 {
   geometry_msgs::msg::PoseStamped odom_frame_pose;
   geometry_msgs::msg::PoseStamped gimbal_frame_pose;
@@ -343,15 +654,15 @@ double FireControlNode::getGimbalForwardDist(const autoaim_sys_interfaces::msg::
   odom_frame_pose.pose.position.x = tracked_unit.tracked_armor.target_state.x;
   odom_frame_pose.pose.position.y = tracked_unit.tracked_armor.target_state.y;
   odom_frame_pose.pose.position.z = tracked_unit.tracked_armor.target_state.z;
+  odom_frame_pose.pose.orientation.w = 1;
   odom_frame_pose.header.stamp = tracked_unit.header.stamp;
   odom_frame_pose.header.frame_id = "odom_frame";
-
   Eigen::Matrix3d camera2odom_rotation;
   try
   {
     tf2_buffer_->transform(odom_frame_pose, gimbal_frame_pose, "gimbal_frame");
   }
-  catch (const tf2::TransformException &ex)
+  catch (const tf2::TransformException & ex)
   {
     RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
   }
@@ -359,7 +670,6 @@ double FireControlNode::getGimbalForwardDist(const autoaim_sys_interfaces::msg::
   {
     RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
   }
-
   return gimbal_frame_pose.pose.position.x;
 }
 

@@ -1,0 +1,13 @@
+/CV_Model:
+  ros__parameters:
+    # 订阅-发布话题名
+    sub_units_topic_name:              "/autoaim/odom/units"
+    pub_odom_units_topic_name:         "/tracker/cv_model/odom_units"
+    pub_odom_tracked_units_topic_name: "/tracker/cv_model/odom_tracked_units"
+
+/NormalSpinning_Model:
+  ros__parameters:
+    # 订阅-发布话题名
+    sub_units_topic_name:              "/autoaim/odom/units"
+    pub_odom_units_topic_name:         "/tracker/normal_spinning_model/odom_units"
+    pub_odom_tracked_units_topic_name: "/tracker/normal_spinning_model/odom_tracked_units"

@@ -1,0 +1,3 @@
+string label
+string size
+TargetState target_state

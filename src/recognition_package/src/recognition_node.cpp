@@ -68,7 +68,6 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
   {
     RCLCPP_WARN(this->get_logger(), "Release Mode.");
     RCLCPP_INFO(this->get_logger(), "Clean Debug mode subscription and publisher...");
-    time_->reset();
     pub_debug_expense_.reset();
     debug_src_image_pub_.shutdown();
     debug_rec_image_pub_.shutdown();
@@ -186,6 +185,16 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
          0,-1,0);
     const cv::Mat t_vec_REP103 = OpenCV_2_REP103 * armor.t_vec;
     const cv::Mat r_vec_REP103 = OpenCV_2_REP103 * armor.r_vec;
+    std::vector<cv::Mat> t_vec_REP103s;
+    std::vector<cv::Mat> r_vec_REP103s;
+    for (const auto& t_vec : armor.t_vecs)
+    {
+      t_vec_REP103s.emplace_back(OpenCV_2_REP103 * t_vec);
+    }
+    for (const auto& r_vec : armor.r_vecs)
+    {
+      r_vec_REP103s.emplace_back(OpenCV_2_REP103 * r_vec);
+    }
 
     auto& match_unit = units.units.at(label_2_index.at(armor.armor_label));
     const auto unit_type = getUnitType(armor.armor_label, armor.armor_size);
@@ -207,6 +216,26 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     armor_msg.pose.position.x  = t_vec_REP103.at<double>(0) / 1.0e3;
     armor_msg.pose.position.y  = t_vec_REP103.at<double>(1) / 1.0e3;
     armor_msg.pose.position.z  = t_vec_REP103.at<double>(2) / 1.0e3;
+    for (size_t i = 0; i < t_vec_REP103s.size(); ++i)
+    {
+      geometry_msgs::msg::Pose ippe_pose;
+      ippe_pose.position.x = t_vec_REP103s.at(i).at<double>(0) / 1.0e3;
+      ippe_pose.position.y = t_vec_REP103s.at(i).at<double>(1) / 1.0e3;
+      ippe_pose.position.z = t_vec_REP103s.at(i).at<double>(2) / 1.0e3;
+      cv::Mat r_mat;
+      cv::Rodrigues(r_vec_REP103s.at(i), r_mat);
+      tf2::Matrix3x3 tf2_rot_mat(
+        r_mat.at<double>(0, 0), r_mat.at<double>(0, 1), r_mat.at<double>(0, 2),
+        r_mat.at<double>(1, 0), r_mat.at<double>(1, 1), r_mat.at<double>(1, 2),
+        r_mat.at<double>(2, 0), r_mat.at<double>(2, 1), r_mat.at<double>(2, 2));
+
+      tf2::Quaternion tf2_quaternion;
+      tf2_rot_mat.getRotation(tf2_quaternion);
+      ippe_pose.orientation = tf2::toMsg(tf2_quaternion);
+
+      armor_msg.ippe_poses.emplace_back(ippe_pose);
+    }
+    
 
     cv::Mat r_mat;
     cv::Rodrigues(r_vec_REP103, r_mat);
@@ -218,10 +247,10 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     tf2::Quaternion tf2_quaternion;
     tf2_rot_mat.getRotation(tf2_quaternion);
     armor_msg.pose.orientation = tf2::toMsg(tf2_quaternion);
-    
+    armor_msg.ippe_reproj_errors = armor.reproj_errors;
     match_unit.armors.emplace_back(armor_msg);
   }
-  pub_units_->publish(units);
+  if (!units.units.empty()) pub_units_->publish(units);
 
   const auto total_end_stamp = this->now();
   debug_expense_.total = (total_end_stamp - total_start_stamp).to_chrono<std::chrono::microseconds>();
@@ -257,20 +286,43 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
 
 std::string RecognitionNode::getUnitType(const std::string& armor_label, const ArmorSize& armor_size) const
 {
+  /*
+    Unit Type Judgement
+
+    | Armor Size | Armor Label | Unit Type      |
+    |------------|-------------|----------------|
+    | BIG        | One         | Hero           |
+    | BIG        | Two         | Impossible     |
+    | BIG        | Three       | BalanceInfantry|
+    | BIG        | Four        | BalanceInfantry|
+    | BIG        | Five        | BalanceInfantry|
+    | BIG        | Outpost     | Impossible     |
+    | BIG        | Sentry      | Impossible     |
+    | BIG        | Base        | BaseUnder      |
+    | SMALL      | One         | Impossible     |
+    | SMALL      | Two         | Engineer       |
+    | SMALL      | Three       | ODWInfantry    |
+    | SMALL      | Four        | ODWInfantry    |
+    | SMALL      | Five        | ODWInfantry    |
+    | SMALL      | Outpost     | Outpost        |
+    | SMALL      | Sentry      | Sentry         |
+    | SMALL      | Base        | BaseTop        |
+
+  */
+
   if (ArmorSize::BIG == armor_size)
   {
-    if (armor_label == "Two" || armor_label == "Outpost" || armor_label == "Sentry") return "Impossible";
     if (armor_label == "One") return "Hero";
-    if (armor_label == "Base") return "Base";
     if (armor_label == "Three" || armor_label == "Four" || armor_label == "Five") return "BalanceInfantry";
+    if (armor_label == "Base") return "BaseUnder";
   }
   else
   {
-    if (armor_label == "One" || armor_label == "Base") return "Impossible";
     if (armor_label == "Two") return "Engineer";
     if (armor_label == "Outpost") return "Outpost";
     if (armor_label == "Sentry") return "Sentry";
     if (armor_label == "Three" || armor_label == "Four" || armor_label == "Five") return "ODWInfantry";
+    if (armor_label == "Base") return "BaseTop";
   }
   return "Impossible";
 }

@@ -38,15 +38,15 @@ def generate_launch_description():
                 name='fire_control_package',
                 extra_arguments=[{'use_intra_process_comms': True}]),
             ComposableNode(
-            package='transform',
-            plugin='rm::transform::Coordinate',
-            name='coordinate',
-            extra_arguments=[{'use_intra_process_comms': True}]),
+                package='transform',
+                plugin='rm::transform::Coordinate',
+                name='coordinate',
+                extra_arguments=[{'use_intra_process_comms': True}]),
             ComposableNode(
-              package='information_package',
-              plugin='rm::InformationNode',
-              name='information_package',
-              extra_arguments=[{'use_intra_process_comms': True}]),
+                package='information_package',
+                plugin='rm::InformationNode',
+                name='information_package',
+                extra_arguments=[{'use_intra_process_comms': True}]),
             ComposableNode(
                 package='drivers',
                 plugin='drivers::SerialBridge',
@@ -68,37 +68,18 @@ def generate_launch_description():
                 name='recognition_package',
                 parameters=[recognition_config, reco_sub_pub_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]),
-
-            # ComposableNode(
-            #     package='apriltag_package',
-            #     plugin='rm::AprilTagNode',
-            #     name='apriltag_package',
-            #     extra_arguments=[{'use_intra_process_comms': True}]),
-            # ComposableNode(
-            #     package='test_package',
-            #     plugin='TestNode',
-            #     name='test_node',
-            #     extra_arguments=[{'use_intra_process_comms': True}],
-            #     ),
-
-            # ComposableNode(
-            #     package='tracker_package',
-            #     plugin='rm::TrackerNode',
-            #     name='tracker_package',
-            #     parameters=[filter_config],
-            #     extra_arguments=[{'use_intra_process_comms': True}]),
             ComposableNode(
                package='tracker',
                plugin='rm::tracker::CV_Model',
                name='CV_Model',
                parameters=[filter_config, tracker_topic_name],
                extra_arguments=[{'use_intra_process_comms': True}]),
-            # ComposableNode(
-            #    package='tracker',
-            #    plugin='rm::tracker::Spinning_Model',
-            #    name='Spinning_Model',
-            #    parameters=[filter_config, tracker_topic_name],
-            #    extra_arguments=[{'use_intra_process_comms': True}]),
+            ComposableNode(
+               package='tracker',
+               plugin='rm::tracker::NormalSpinning_Model',
+               name='NormalSpinning_Model',
+               parameters=[filter_config, tracker_topic_name],
+               extra_arguments=[{'use_intra_process_comms': True}]),
         ],
         output='both',
         on_exit=launch.actions.Shutdown(),

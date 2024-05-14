@@ -54,4 +54,38 @@ SolvePose::solvePnP(
   }
   // clang-format on
 }
+
+void
+SolvePose::solvePnP(
+    const std::array<cv::Point3f, 4> & object_points,
+    const std::array<cv::Point2f, 4> & image_points,
+    std::vector<cv::Mat> & rotation_vectors,
+    std::vector<cv::Mat> & translation_vectors,
+    std::vector<double>& reproj_errors)
+    {
+      // 检查输入
+    if (UNLIKELY(object_points.empty() || image_points.empty()))
+    {
+      throw std::runtime_error("object_points or image_points is empty.");
+    }
+
+    // 解算目标位姿
+    // clang-format off
+    if (UNLIKELY(false == cv::solvePnPGeneric(
+          object_points,
+          image_points,
+          camera_matrix_,
+          dist_coeffs_,
+          rotation_vectors,
+          translation_vectors,
+          false,
+          cv::SOLVEPNP_IPPE,
+          cv::Vec3d(0, 0, 0),
+          cv::Vec3d(0, 0, 0),
+          reproj_errors)))
+    {
+      throw std::runtime_error("cv::solvePnP error.");
+    }
+  // clang-format on
+    }
 }  // namespace rm

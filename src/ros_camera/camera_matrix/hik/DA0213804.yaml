@@ -1,17 +1,17 @@
 image_width: 1440
 image_height: 1080
-camera_name: narrow_stereo
+camera_name: DA0213804
 camera_matrix:
   rows: 3
   cols: 3
-  data: [2362.89945,    0.     ,  729.74511,
-            0.     , 2359.52181,  559.82152,
+  data: [2347.69975,    0.     ,  734.66795,
+            0.     , 2344.55003,  570.03803,
             0.     ,    0.     ,    1.     ]
 distortion_model: plumb_bob
 distortion_coefficients:
   rows: 1
   cols: 5
-  data: [-0.099495, 0.081173, -0.000639, -0.000214, 0.000000]
+  data: [-0.106751, 0.160284, -0.000403, -0.000304, 0.000000]
 rectification_matrix:
   rows: 3
   cols: 3
@@ -21,6 +21,9 @@ rectification_matrix:
 projection_matrix:
   rows: 3
   cols: 4
-  data: [2342.44075,    0.     ,  729.76627,    0.     ,
-            0.     , 2347.69216,  559.77832,    0.     ,
+  data: [2327.18754,    0.     ,  734.68565,    0.     ,
+            0.     , 2332.21316,  570.18123,    0.     ,
             0.     ,    0.     ,    1.     ,    0.     ]
+
+
+#2024.4.4 11:17

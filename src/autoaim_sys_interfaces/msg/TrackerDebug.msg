@@ -1,4 +1,0 @@
-std_msgs/Header header
-geometry_msgs/Pose odom_pose
-geometry_msgs/Pose odom_filter_pose
-float64 sampling_time

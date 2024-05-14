@@ -59,6 +59,7 @@ RecognitionNode::getArmor(
       ArmorSize::SMALL == armor.armor_size ? params_.small_armor_object : params_.big_armor_object;
 
     solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vec, armor.t_vec);
+    solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vecs, armor.t_vecs, armor.reproj_errors);
 
     // 计算装甲板角点在图像上的位置
     armor.armor_angle_points = {

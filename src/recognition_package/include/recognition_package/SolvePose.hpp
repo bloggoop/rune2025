@@ -39,6 +39,13 @@ public:
     const std::array<cv::Point2f, 4> & image_points,
     cv::Mat & rotation_vector,
     cv::Mat & translation_vector);
+
+  void solvePnP(
+    const std::array<cv::Point3f, 4> & object_points,
+    const std::array<cv::Point2f, 4> & image_points,
+    std::vector<cv::Mat> & rotation_vectors,
+    std::vector<cv::Mat> & translation_vectors,
+    std::vector<double>& reproj_errors);
 };
 }  // namespace rm
 #endif  // RECOGNITION_PACKAGE__SOLVE_POSE_HPP_

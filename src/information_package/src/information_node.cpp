@@ -37,20 +37,13 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
     t.header.stamp = rclcpp::Time(0);
     t.header.frame_id = "gimbal_frame";
     t.child_frame_id = "camera_frame";
-    // t.transform.translation.x = 68.8 / 1.0e3;
-    // t.transform.translation.y = 55.31 / 1.0e3;
-    // t.transform.translation.z = 52.0 / 1.0e3;
-    t.transform.translation.x = 61.49 / 1.0e3;
+    t.transform.translation.x = 2.88 / 1.0e3;
     t.transform.translation.y = 0.0 / 1.0e3;
-    t.transform.translation.z = 86.51 / 1.0e3;
-    // t.transform.rotation.x = MOTHER_FUCKER.x();
-    // t.transform.rotation.y = MOTHER_FUCKER.y();
-    // t.transform.rotation.z = MOTHER_FUCKER.z();
-    // t.transform.rotation.w = -MOTHER_FUCKER.w();
-    // t.transform.rotation.x = 0;
-    // t.transform.rotation.y = 0;
-    // t.transform.rotation.z = 0;
-    // t.transform.rotation.w = 1;
+    t.transform.translation.z = 33.98 / 1.0e3;
+    t.transform.rotation.x = 0;
+    t.transform.rotation.y = 0;
+    t.transform.rotation.z = 0;
+    t.transform.rotation.w = 1;
     tf2_static_broadcaster_->sendTransform(t);
 
     detector_param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "recognition_package");
@@ -131,8 +124,8 @@ void InformationNode::receiveCallback(
     {
       // TF2 Publish
       geometry_msgs::msg::TransformStamped t;
-      t.header.stamp = (rclcpp::Time)serial_data->header.stamp;
-      //  -                 rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1.0e-3);
+      t.header.stamp = (rclcpp::Time)serial_data->header.stamp
+      - rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1.0e-3);
       t.header.frame_id = "odom_frame";
       t.child_frame_id = "gimbal_frame";
       tf2::Quaternion q(
@@ -140,13 +133,6 @@ void InformationNode::receiveCallback(
       q.normalize();
       t.transform.rotation = tf2::toMsg(q);
       tf2_broadcaster_->sendTransform(t);
-
-      // if (!initial_set_param_ || receive_packet.my_team != previous_my_team_color_)
-      // {
-      //   const auto lightbar_color = receive_packet.my_team == RED_TEAM ? "Red" : "Blue";
-      //   setParamAsync(rclcpp::Parameter("lightbar_color", lightbar_color));
-      //   previous_my_team_color_ = receive_packet.my_team;
-      // }
 
       std_msgs::msg::Float64 dt;
       dt.data = receive_packet.INSTimeCost;

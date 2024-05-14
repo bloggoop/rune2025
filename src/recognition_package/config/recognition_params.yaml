@@ -1,8 +1,8 @@
 /recognition_package:
   ros__parameters:
-   debug: false                                # 调试模式
+   debug: true                                # 调试模式
    debug_src: false                           # 显示原图
-   debug_rec: false                            # 显示识别图
+   debug_rec: true                            # 显示识别图
    debug_classifier_input: true               # 显示数字识别输入
    debug_lightbar_area: false                 # 显示面积筛除
    debug_lightbar_fit_degree: false           # 显示拟合度筛除
@@ -20,7 +20,7 @@
    find_contour_method: "CHAIN_APPROX_NONE"   # 轮廓拟合模式
    contour_h_w_ratio_min: 2.5                 # 灯条长宽比最小值
    contour_h_w_ratio_max: 13.0                # 灯条长宽比最大值
-   contour_area_min: 15.0                     # 灯条面积最小值
+   contour_area_min: 10.0                     # 灯条面积最小值
    contour_area_max: 15000.0                  # 灯条面积最大值
    contour_fit_degree_min: 0.37               # 灯条拟合度最小值
    lightbar_length_min: 20.0                  # 灯条长度最小值
