@@ -85,11 +85,11 @@ void NormalSpinning_Model::unitsCallback
   for (int unit_id = 0; unit_id < 8; ++unit_id)
   {
     // Normal Spinning Model Tracker only track units whitch have four armors
-    // if (unit_id == label_2_index_.at("Outpost") ||
-    //     unit_id == label_2_index_.at("Base"))
-    // {
-    //   continue;
-    // }
+    if (unit_id == label_2_index_.at("Outpost") ||
+        unit_id == label_2_index_.at("Base"))
+    {
+      continue;
+    }
     // Match
     const auto& camera_unit = camera_units->units.at(unit_id);
     const auto& odom_unit = odom_units->units.at(unit_id);

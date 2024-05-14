@@ -23,19 +23,27 @@ find_package(Ceres REQUIRED)
 
 ament_auto_find_build_dependencies()
 
+# CV Model
 ament_auto_add_library(CV_Model SHARED
         DIRECTORY src/CV_Model)
 target_link_libraries(CV_Model Ceres::ceres)
 rclcpp_components_register_node(CV_Model
         PLUGIN rm::tracker::CV_Model
         EXECUTABLE CV_Model_module)
-
+# Normal Spinning Model
 ament_auto_add_library(NormalSpinning_Model SHARED
         DIRECTORY src/NormalSpinning_Model)
 target_link_libraries(NormalSpinning_Model Ceres::ceres)
 rclcpp_components_register_node(NormalSpinning_Model
         PLUGIN rm::tracker::NormalSpinning_Model
         EXECUTABLE NormalSpinning_Model_module)
+# Balance Spinning Model
+ament_auto_add_library(BalanceSpinning_Model SHARED
+        DIRECTORY src/BalanceSpinning_Model)
+target_link_libraries(BalanceSpinning_Model Ceres::ceres)
+rclcpp_components_register_node(BalanceSpinning_Model
+        PLUGIN rm::tracker::BalanceSpinning_Model
+        EXECUTABLE BalanceSpinning_Model_module)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)

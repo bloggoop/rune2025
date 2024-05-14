@@ -80,6 +80,12 @@ def generate_launch_description():
                name='NormalSpinning_Model',
                parameters=[filter_config, tracker_topic_name],
                extra_arguments=[{'use_intra_process_comms': True}]),
+            ComposableNode(
+               package='tracker',
+               plugin='rm::tracker::BalanceSpinning_Model',
+               name='BalanceSpinning_Model',
+               parameters=[filter_config, tracker_topic_name],
+               extra_arguments=[{'use_intra_process_comms': True}]),
         ],
         output='both',
         on_exit=launch.actions.Shutdown(),
