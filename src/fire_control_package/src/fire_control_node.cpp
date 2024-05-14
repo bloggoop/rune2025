@@ -585,10 +585,10 @@ void FireControlNode::tracked_linear_unitsCallback(
 FireControlNode::EulerAngle FireControlNode::Quaterniond2EulerAngle(const Eigen::Quaterniond & q)
 {
   // Get armor yaw
-  tf2::Quaternion tf_q(q.x(), q.y(), q.z(), q.w());
-  double roll, pitch, yaw;
-  tf2::Matrix3x3(tf_q).getRPY(roll, pitch, yaw);
-  return {roll, pitch, -yaw};
+  const Eigen::Vector3d face = Eigen::Matrix3d(q).block<3, 1>(0, 0);
+  const double yaw = atan2(face.y(), face.x());
+  const double pitch = atan2(face.z(), c(face.x(), face.y()));
+  return {0, pitch, yaw};
 }
 
 FireControlNode::EulerAngle FireControlNode::getGimbalEulerAngle()
@@ -597,7 +597,7 @@ FireControlNode::EulerAngle FireControlNode::getGimbalEulerAngle()
   {
     using std::chrono::operator""ms;
     const geometry_msgs::msg::TransformStamped odom2gimbal_transform =
-      tf2_buffer_->lookupTransform("gimbal_frame", "odom_frame", tf2::TimePointZero);
+      tf2_buffer_->lookupTransform("odom_frame", "gimbal_frame", tf2::TimePointZero);
     const Eigen::Quaterniond gimbal_quaternion(
       odom2gimbal_transform.transform.rotation.w, odom2gimbal_transform.transform.rotation.x,
       odom2gimbal_transform.transform.rotation.y, odom2gimbal_transform.transform.rotation.z);
