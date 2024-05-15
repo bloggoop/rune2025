@@ -169,24 +169,25 @@ private:
   rclcpp::TimerBase::SharedPtr control_gimbal_timer_;
   rclcpp::TimerBase::SharedPtr update_param_timer_;
 
+  // TF2
   std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf2_listener_{nullptr};
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf2_broadcaster_;
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
 
   rm_msg::TrackedUnits linear_target_status_;
-  std::deque<rclcpp::Time> linear_chi_change_time_[8];
+  std::array<std::deque<rclcpp::Time>, 8> linear_chi_change_time_;
   rm_msg::TrackedSpinningUnits spinning_target_status_;
   std::shared_ptr<BulletSolve> bullet_solve_;
 
-  void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr & units);
-  void tracked_spinning_unitsCallback(
-    const rm_msg::TrackedSpinningUnits::ConstSharedPtr & spinning_units);
+  void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
+  void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
   void updateLockId();
   void updateParams();
   LinearResultUnit computeLinearAim();
   SpinResultUnit computeSpinningAim();
   void controlGimbalCallback();
+
   // 根据云台角度, 计算和目标的偏差, 得出是否可以开火
   int distanceEvaluate(
     double armor_distance, const EulerAngle & shoot_euler_angle,
@@ -196,9 +197,9 @@ private:
   EulerAngle Quaterniond2EulerAngle(const Eigen::Quaterniond & q);
 
   // unused
-  double getGimbalDist(const rm_msg::TrackedUnit & tracked_unit);
+  [[maybe_unused]]double getGimbalDist(const rm_msg::TrackedUnit & tracked_unit);
   // unused
-  double getGimbalForwardDist(const rm_msg::TrackedUnit & tracked_unit);
+  [[maybe_unused]]double getGimbalForwardDist(const rm_msg::TrackedUnit & tracked_unit);
 
   // debug
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
@@ -217,8 +218,8 @@ private:
     if (result <= 0.0) return result + M_PI;
     return result - M_PI;
   }
-  static inline double c(const double a, const double b) { return std::sqrt(a * a + b * b); }
-  static inline double csq(const double a, const double b) { return a * a + b * b; }
+  // constexpr inline double c(const double a, const double b) { return std::sqrt(a * a + b * b); }
+  // constexpr inline double csq(const double a, const double b) { return a * a + b * b; }
   static inline rm_msg::TargetState updateLinearStatus(
     const rm_msg::TargetState & status, const double dt)
   {

@@ -79,8 +79,10 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
   {
     ss =
       updateLinearStatus(nows, PARAM.shoot_delay_time + PARAM.serial_delay_time + bullet_fly_time);
+
+    const double h_dist = std::sqrt(ss.x*ss.x + ss.y*ss.y);
     pitch = bullet_solve_->bulletCompensation(
-      c(ss.x, ss.y), ss.z, 0, PARAM.bullet_speed, bullet_fly_time);
+      h_dist, ss.z, 0, PARAM.bullet_speed, bullet_fly_time);
   }
   LinearResultUnit res;
   res.ok = true;
@@ -113,8 +115,10 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
   {  // 粗预测
     const auto ss =
       updateSpinStatus(nows, PARAM.shoot_delay_time + PARAM.serial_delay_time + bullet_fly_time);
+
+    const double center_h_dist = std::sqrt(ss.center_x*ss.center_x + ss.center_y*ss.center_y);
     bullet_solve_->bulletCompensation(
-      c(ss.center_x, ss.center_y), ss.center_z, 0, PARAM.bullet_speed, bullet_fly_time);
+      center_h_dist, ss.center_z, 0, PARAM.bullet_speed, bullet_fly_time);
   }
   {  // 选择装甲板
     Eigen::Vector4d armor[4];
@@ -187,13 +191,15 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     {  // 转速很慢或者匹配不到转过来的装甲板
       double mind = std::numeric_limits<double>::infinity();
       int minid = -1;
-      for (int i = 0; i < armor_cnt; ++i)
+      for (int armor_id = 0; armor_id < armor_cnt; ++armor_id)
       {
-        const double dist = csq(armor[i][0], armor[i][1]);
-        if (dist < mind)
+        const double armor_x = armor[armor_id][0];
+        const double armor_y = armor[armor_id][1];
+        const double sq_dist = armor_x*armor_x + armor_y*armor_y;
+        if (sq_dist < mind)
         {
-          mind = dist;
-          minid = i;
+          mind = sq_dist;
+          minid = armor_id;
         }
       }
       armor_aim_idx = minid;
@@ -215,8 +221,10 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     tmpx = ss.center_x - ss.r1 * cos(ss.theta);
     tmpy = ss.center_y - ss.r1 * sin(ss.theta);
     tmpz = ss.center_z;
+
+    const double h_dist = std::sqrt(tmpx*tmpx + tmpy*tmpy);
     pitch = bullet_solve_->bulletCompensation(
-      c(tmpx, tmpy), tmpz, 0, PARAM.bullet_speed, bullet_fly_time);
+      h_dist, tmpz, 0, PARAM.bullet_speed, bullet_fly_time);
   }
   // debug
   std_msgs::msg::Float64 aim_x_msg;
@@ -293,7 +301,7 @@ void FireControlNode::controlGimbalCallback()
   {
     const double spinSpeed = sTar.status.dtheta;
     const double deltaTheta = spinSpeed * lTar.flightTime;
-    const int recentLinearChangeCnt = linear_chi_change_time_[id_lock_].size();
+    const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
     if(recentLinearChangeCnt >= 2 || deltaTheta > deg2rad(40))
     {
       useWhich = 1;
@@ -315,8 +323,10 @@ void FireControlNode::controlGimbalCallback()
     armorSize = spinning_target_status_.tracked_units.at(id_lock_).unit_type;
     center_yaw = std::atan2(s.center_y, s.center_x);
     yaw = PARAM.gimbal_follow_target ? objectyaw : center_yaw;
+
+    const double aimObj_h_dist = std::sqrt(aimObj.x()*aimObj.x() + aimObj.y()*aimObj.y());
     const auto disE = distanceEvaluate(
-      c(aimObj.x(), aimObj.y()), {0.0, pitch, objectyaw}, currentGimbal,
+      aimObj_h_dist, {0.0, pitch, objectyaw}, currentGimbal,
       armorSize == "Small" ? ArmorSize::SMALL : ArmorSize::BIG);
     const bool validE =
       (this->now() - spinning_target_status_.tracked_units.at(id_lock_).header.stamp).seconds() <
@@ -336,8 +346,10 @@ void FireControlNode::controlGimbalCallback()
     aimObj.y() = s.y + s.dy * flightTime;
     aimObj.z() = s.z + s.dz * flightTime;
     armorSize = linear_target_status_.tracked_units.at(id_lock_).unit_type;
+
+    const double aimObj_h_dist = std::sqrt(aimObj.x()*aimObj.x() + aimObj.y()*aimObj.y());
     const auto disE = distanceEvaluate(
-      c(aimObj.x(), aimObj.y()), {0.0, pitch, yaw}, currentGimbal,
+      aimObj_h_dist, {0.0, pitch, yaw}, currentGimbal,
       armorSize == "Small" ? ArmorSize::SMALL : ArmorSize::BIG);
     const bool bulletFlyE = flightTime < PARAM.max_bullet_flight_time;
     const bool validE =
@@ -416,30 +428,37 @@ void FireControlNode::controlGimbalCallback()
 
 void FireControlNode::updateLockId()
 {
-  const auto nowTime = this->now();
-  for(int i=0;i<8;i++)
+  const auto now_stamp = this->now();
+  for(int unit_id = 0; unit_id < 8; ++unit_id)
   {
-    while(!linear_chi_change_time_[i].empty())
+    while(!linear_chi_change_time_.at(unit_id).empty())
     {
-      if((nowTime - linear_chi_change_time_[i].front()).seconds() > 1)
-        linear_chi_change_time_[i].pop_front();
-      else 
+      if((now_stamp - linear_chi_change_time_.at(unit_id).front()).seconds() > 1)
+      {
+        linear_chi_change_time_.at(unit_id).pop_front();
+      }
+      else
+      {
         break;
+      }
     }
   }
-  auto & ls = linear_target_status_;
-  auto & ss = spinning_target_status_;
+  auto& ls = linear_target_status_;
+  auto& ss = spinning_target_status_;
+
+  // Prevent empty
   if (ls.tracked_units.empty() && ss.tracked_units.empty()) return;
-  for (int i = 0; i < 8; i++)
+
+  for (int unit_id = 0; unit_id < 8; ++unit_id)
   {
     using namespace std::chrono_literals;
-    auto & lsUnit = ls.tracked_units.at(i);
-    auto & ssUnit = ss.tracked_units.at(i);
-    if (lsUnit.is_tracked && (nowTime - lsUnit.header.stamp).seconds() > PARAM.keep_look_time)
+    auto& lsUnit = ls.tracked_units.at(unit_id);
+    auto& ssUnit = ss.tracked_units.at(unit_id);
+    if (lsUnit.is_tracked && (now_stamp - lsUnit.header.stamp).seconds() > PARAM.keep_look_time)
     {
       lsUnit.is_tracked = false;
     }
-    if (ssUnit.is_tracked && (nowTime - ssUnit.header.stamp).seconds() > PARAM.keep_look_time)
+    if (ssUnit.is_tracked && (now_stamp - ssUnit.header.stamp).seconds() > PARAM.keep_look_time)
     {
       ssUnit.is_tracked = false;
     }
@@ -465,7 +484,7 @@ void FireControlNode::updateLockId()
     // }
   }
 
-  if ((nowTime - id_lock_stamp_).seconds() > PARAM.keep_look_time)
+  if ((now_stamp - id_lock_stamp_).seconds() > PARAM.keep_look_time)
   {
     id_lock_ = -1;
   }
@@ -476,13 +495,19 @@ void FireControlNode::updateLockId()
     if (
       ls.tracked_units.at(id_lock_).is_tracked &&
       id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
+    {
       id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
+    }
+
     if (
       ss.tracked_units.at(id_lock_).is_tracked &&
       id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
+    {
       id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
+    }
     return;
   }
+
   if (id_lock_ != -1)
   {
     if (0 > id_lock_ || id_lock_ > 7)
@@ -494,27 +519,32 @@ void FireControlNode::updateLockId()
     if (
       ls.tracked_units.at(id_lock_).is_tracked &&
       id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
+    {
       id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
+    }
     if (
       ss.tracked_units.at(id_lock_).is_tracked &&
       id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
+    {
       id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
+    }
   }
+  
   if (id_lock_ == -1)
   {
-    double min_dist = INFINITY;
+    double min_dist = std::numeric_limits<double>::infinity();
     int min_index = -1;
-    for (int i = 0; i < 8; i++)
+    for (int unit_id = 0; unit_id < 8; unit_id++)
     {
-      const auto & lsUnit = ls.tracked_units.at(i);
-      const auto & ssUnit = ss.tracked_units.at(i);
+      const auto & lsUnit = ls.tracked_units.at(unit_id);
+      const auto & ssUnit = ss.tracked_units.at(unit_id);
       if (lsUnit.is_tracked)
       {
         const double forward_dist = lsUnit.tracked_armor.target_state.x;
         if (forward_dist < min_dist)
         {
           min_dist = forward_dist;
-          min_index = i;
+          min_index = unit_id;
         }
       }
       if (ssUnit.is_tracked)
@@ -523,7 +553,7 @@ void FireControlNode::updateLockId()
         if (forward_dist < min_dist)
         {
           min_dist = forward_dist;
-          min_index = i;
+          min_index = unit_id;
         }
       }
     }
@@ -532,11 +562,15 @@ void FireControlNode::updateLockId()
     if (
       ls.tracked_units.at(id_lock_).is_tracked &&
       id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
+    {
       id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
+    }
     if (
       ss.tracked_units.at(id_lock_).is_tracked &&
       id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
+    {
       id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
+    }
   }
 }
 
@@ -570,13 +604,13 @@ void FireControlNode::tracked_spinning_unitsCallback(
 void FireControlNode::tracked_linear_unitsCallback(
   const rm_msg::TrackedUnits::ConstSharedPtr & tracked_units)
 {
-  for(int i=0;i<8;i++)
+  for(int unit_id = 0; unit_id < 8; ++unit_id)
   {
-    const auto &lasts = linear_target_status_.tracked_units.at(i);
-    const auto &nows = (*tracked_units).tracked_units.at(i);
+    const auto &lasts = linear_target_status_.tracked_units.at(unit_id);
+    const auto &nows = (*tracked_units).tracked_units.at(unit_id);
     if(lasts.chi_square_count != nows.chi_square_count)
     {
-      linear_chi_change_time_[i].push_back(nows.header.stamp);
+      linear_chi_change_time_.at(unit_id).push_back(nows.header.stamp);
     }
   }
   linear_target_status_ = *tracked_units;
@@ -587,7 +621,9 @@ FireControlNode::EulerAngle FireControlNode::Quaterniond2EulerAngle(const Eigen:
   // Get armor yaw
   const Eigen::Vector3d face = Eigen::Matrix3d(q).block<3, 1>(0, 0);
   const double yaw = atan2(face.y(), face.x());
-  const double pitch = atan2(face.z(), c(face.x(), face.y()));
+
+  const double h_dist = std::sqrt(face.x() * face.x() + face.y() * face.y());
+  const double pitch = atan2(face.z(), h_dist);
   return {0, pitch, yaw};
 }
 
