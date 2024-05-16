@@ -75,7 +75,8 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
   double bullet_fly_time{0};
   double pitch;
   autoaim_sys_interfaces::msg::TargetState ss;
-  for (int i = 0; i < 3; i++)
+  constexpr int steps_num = 3;
+  for (int step = 0; step < steps_num; ++step)
   {
     ss =
       updateLinearStatus(nows, PARAM.shoot_delay_time + PARAM.serial_delay_time + bullet_fly_time);
@@ -215,7 +216,8 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
   autoaim_sys_interfaces::msg::SpinningState ss;
   double tmpx, tmpy, tmpz;
   double pitch;
-  for (int i = 0; i < 2; i++)
+  constexpr int steps_num = 2;
+  for (int step = 0; step < steps_num; ++step)
   {
     ss = updateSpinStatus(nows, bullet_fly_time + PARAM.shoot_delay_time + PARAM.serial_delay_time);
     tmpx = ss.center_x - ss.r1 * cos(ss.theta);
