@@ -20,11 +20,10 @@ namespace rm
     float q_x{};
     float q_y{};
     float q_z{};
-    uint8_t autoaim_status{};
-    uint8_t my_team{};
-    uint16_t enemy_hero_HP;
-    uint16_t enemy_infantry3_HP;
-    uint16_t enemy_infantry4_HP;
+    uint8_t autoaim_status{}; // 自瞄模式
+    uint8_t my_team{}; // 我方颜色
+    uint8_t AllowToAttackOutpost{}; // 允许攻击前哨站
+    uint8_t IsEnemySentryInvincible{}; // 对面哨兵无敌
   } __attribute__((__packed__));
 
   struct UploadCMD_2

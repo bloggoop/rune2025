@@ -86,10 +86,15 @@ void InformationNode::receiveCallback(
     t.transform.rotation = tf2::toMsg(q);
     tf2_broadcaster_->sendTransform(t);
 
-    std::string autoaim_mode = receive_packet.autoaim_status == 0 ? "normal" : "autoaim";
+    // Chnage Fire Control Params
+    const std::string autoaim_mode = receive_packet.autoaim_status == 0 ? "normal" : "autoaim";
+    const bool enemy_sentry_invincible = receive_packet.IsEnemySentryInvincible == 1U ? true : false;
+    const bool allow_attack_outpost = receive_packet.AllowToAttackOutpost == 1U ? true : false;
     if (autoaim_mode != autoaim_status_last)
     {
       setFCParamAsync(rclcpp::Parameter("autoaim_mode", autoaim_mode));
+      setFCParamAsync(rclcpp::Parameter("enemy_sentry_invincible", enemy_sentry_invincible));
+      setFCParamAsync(rclcpp::Parameter("allow_attack_outpost", allow_attack_outpost));
       autoaim_status_last = autoaim_mode;
     }
 

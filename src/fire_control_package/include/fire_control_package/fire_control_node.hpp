@@ -90,8 +90,14 @@ class FireControlNode : public rclcpp::Node
     AUTO_AIM_MODE = 0x01
   };
   const std::unordered_map<std::string, int> label_2_index = {
-    {"One", 0},  {"Two", 1},     {"Three", 2},  {"Four", 3},
-    {"Five", 4}, {"Outpost", 5}, {"Sentry", 6}, {"Base", 7},
+    {"One",     0},
+    {"Two",     1},
+    {"Three",   2},
+    {"Four",    3},
+    {"Five",    4},
+    {"Outpost", 5},
+    {"Sentry",  6},
+    {"Base",    7},
   };
   enum ShootFrequency : int8_t
   {
@@ -157,8 +163,10 @@ private:
   int lock_mode_ = 0;
   // now aim mode
   std::string autoaim_mode_ = "normal";
-  // outpost alive
-  bool outpost_alive_ = true;
+  // Enemy Sentry Invincible
+  bool enemy_sentry_invincible_ = true;
+  // Allow to Attack Outpost
+  bool allow_attack_outpost_ = true;
 
   rclcpp::CallbackGroup::SharedPtr send_serial_group_ =
     create_callback_group(rclcpp::CallbackGroupType::Reentrant);

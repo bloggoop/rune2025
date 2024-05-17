@@ -8,7 +8,8 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   RCLCPP_INFO(this->get_logger(), "Fire Control Node start...");
 
   autoaim_mode_ = this->declare_parameter<std::string>("autoaim_mode", "normal");
-  outpost_alive_ = this->declare_parameter<bool>("outpost_alive", true);
+  enemy_sentry_invincible_ = this->declare_parameter<bool>("enemy_sentry_invincible", true);
+  allow_attack_outpost_ = this->declare_parameter<bool>("allow_attack_outpost", true);
   lock_mode_ = this->declare_parameter<int>("lock_mode", 0);
   bullet_solve_ = std::make_shared<BulletSolve>();
 
@@ -56,7 +57,8 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
 void FireControlNode::updateParams()
 {
   autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
-  outpost_alive_ = this->get_parameter("outpost_alive").as_bool();
+  enemy_sentry_invincible_ = this->get_parameter("enemy_sentry_invincible").as_bool();
+  allow_attack_outpost_ = this->get_parameter("allow_attack_outpost").as_bool();
   lock_mode_ = this->get_parameter("lock_mode").as_int();
 }
 
@@ -284,8 +286,8 @@ void FireControlNode::controlGimbalCallback()
   drivers_interfaces::msg::SerialData serial_data;
 
   // RCLCPP_INFO(this->get_logger(), "star %d  ltar %d", sTar.ok, lTar.ok);
-  if (sTar.ok == false && lTar.ok == false)
-  {  // 两个滤波器都没有对应编号的装甲板数据
+  if (sTar.ok == false && lTar.ok == false) // 两个滤波器都没有对应编号的装甲板数据
+  {
     id_lock_ = -1;
     send_packet.target_status = 0;
     send_packet.health_check = 1;
@@ -299,7 +301,7 @@ void FireControlNode::controlGimbalCallback()
   }
   if (sTar.ok == true && lTar.ok == false) useWhich = 1;
   if (sTar.ok == false && lTar.ok == true) useWhich = 0;
-  if (sTar.ok == true && lTar.ok == true)
+  if (sTar.ok == true && lTar.ok == true) // 两个滤波器都有对应编号的装甲板数据
   {
     const double spinSpeed = sTar.status.dtheta;
     const double deltaTheta = spinSpeed * lTar.flightTime;
@@ -431,6 +433,8 @@ void FireControlNode::controlGimbalCallback()
 void FireControlNode::updateLockId()
 {
   const auto now_stamp = this->now();
+
+  // 更新卡方检验切换频率
   for(int unit_id = 0; unit_id < 8; ++unit_id)
   {
     while(!linear_chi_change_time_.at(unit_id).empty())
@@ -486,14 +490,17 @@ void FireControlNode::updateLockId()
     // }
   }
 
+  // 如果锁定过时，取消锁定
   if ((now_stamp - id_lock_stamp_).seconds() > PARAM.keep_look_time)
   {
     id_lock_ = -1;
   }
 
-  if (ls.tracked_units.at(0).is_tracked || ss.tracked_units.at(0).is_tracked)
+  // 如果英雄已经被追踪了，优先锁定英雄
+  if (ls.tracked_units.at(label_2_index.at("One")).is_tracked ||
+      ss.tracked_units.at(label_2_index.at("One")).is_tracked)
   {
-    id_lock_ = 0;
+    id_lock_ = label_2_index.at("One");
     if (
       ls.tracked_units.at(id_lock_).is_tracked &&
       id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
@@ -510,8 +517,9 @@ void FireControlNode::updateLockId()
     return;
   }
 
+  // 如果已经锁定了敌方
   if (id_lock_ != -1)
-  {
+  { // 则更新锁定的time stamp
     if (0 > id_lock_ || id_lock_ > 7)
     {
       RCLCPP_ERROR(this->get_logger(), "ID Lock Out of Range.");
@@ -531,13 +539,23 @@ void FireControlNode::updateLockId()
       id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
     }
   }
-  
-  if (id_lock_ == -1)
-  {
+  else // 如果没有锁定敌方
+  { // 寻找可以锁定的敌方
     double min_dist = std::numeric_limits<double>::infinity();
     int min_index = -1;
     for (int unit_id = 0; unit_id < 8; unit_id++)
     {
+      // 不允许打前哨站
+      if (unit_id == label_2_index.at("Outpost"))
+      {
+        if (!allow_attack_outpost_) continue;
+      } 
+      // 不允许打无敌哨兵
+      if (unit_id == label_2_index.at("Sentry"))
+      {
+        if (enemy_sentry_invincible_) continue;
+      }
+      
       const auto & lsUnit = ls.tracked_units.at(unit_id);
       const auto & ssUnit = ss.tracked_units.at(unit_id);
       if (lsUnit.is_tracked)
