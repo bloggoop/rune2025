@@ -135,7 +135,8 @@ private:
   // Debug
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
-  rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr pub_debug_armor_yaw_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_chi_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_armor_yaw_;
 
   // // TF2
   // std::shared_ptr<tf2_ros::Buffer>                                            tf2_buffer_{nullptr};

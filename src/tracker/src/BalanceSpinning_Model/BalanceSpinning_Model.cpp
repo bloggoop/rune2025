@@ -37,10 +37,12 @@ BalanceSpinning_Model::BalanceSpinning_Model(const rclcpp::NodeOptions& options)
       10);
 
   pub_debug_armor_yaw_ =
-    this->create_publisher<std_msgs::msg::Float64MultiArray>("/autoaim/odom/armor/yaw", 10);
+    this->create_publisher<std_msgs::msg::Float64>("/autoaim/odom/balance_armor/yaw", 10);
+
+  pub_debug_chi_ = this->create_publisher<std_msgs::msg::Float64>("/tracker/armor/chi", 10);
 
   // Init Tracker
-  const double chi_square_threshold = this->get_parameter("normal_spinning_model_chi_square_threshold").as_double();
+  const double chi_square_threshold = this->get_parameter("balance_spinning_model_chi_square_threshold").as_double();
   for (auto& unit_tracker : unit_trackers_)
   {
     unit_tracker.ekf = std::make_shared<EKF>(chi_square_threshold);
@@ -65,7 +67,7 @@ void BalanceSpinning_Model::unitsCallback
   }
   
   // Update Params
-  const double chi_square_threshold = this->get_parameter("normal_spinning_model_chi_square_threshold").as_double();
+  const double chi_square_threshold = this->get_parameter("balance_spinning_model_chi_square_threshold").as_double();
 
   // Remove overdue filter
   for (auto& unit_tracker : unit_trackers_ | std::ranges::views::filter([](const auto& unit_tracker){ return unit_tracker.target_status == TargetStatus::TRACK; }))
@@ -169,11 +171,17 @@ void BalanceSpinning_Model::unitsCallback
       // Judge Switch
       const double alpha = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
       const double chisquare = (alpha - unit_tracker.last_yaw) * (alpha - unit_tracker.last_yaw);
-      if (chisquare > 1.2)
+      std_msgs::msg::Float64 chi_debug;
+      chi_debug.data = chisquare;
+      pub_debug_chi_->publish(chi_debug);
+      if (chisquare > 2.27)
       {
         unit_tracker.switch_count++;
       }
       unit_tracker.last_yaw = alpha;
+      std_msgs::msg::Float64 armor_yaw;
+      armor_yaw.data = alpha;
+      pub_debug_armor_yaw_->publish(armor_yaw);
 
       // Measure
       {
@@ -193,6 +201,10 @@ void BalanceSpinning_Model::unitsCallback
           op.x,
           op.y,
           Quaterniond2EulerAngle(oo).yaw;
+        //   std_rad(Z[Measure::ALPHA]),
+        // Xe_[Predict::ALPHA])
+        // const double a = unit_tracker.ekf->matchAlpha(std_rad(Z[EKF::Measure::ALPHA]), unit_tracker.ekf->Xe()[EKF::Measure::ALPHA]);
+        
         unit_tracker.ekf->update(EKF::Measure(), Z);
         // RCLCPP_INFO(this->get_logger(), "count: %d", unit_tracker.lkf->ChiSquare_err_count());
       }
