@@ -304,7 +304,7 @@ void FireControlNode::controlGimbalCallback()
   if (sTar.ok == true && lTar.ok == true) // 两个滤波器都有对应编号的装甲板数据
   {
     const double spinSpeed = sTar.status.dtheta;
-    const double deltaTheta = spinSpeed * lTar.flightTime;
+    const double deltaTheta = std::abs(spinSpeed * lTar.flightTime);
     const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
     if(recentLinearChangeCnt >= 2 || deltaTheta > deg2rad(40))
     {
