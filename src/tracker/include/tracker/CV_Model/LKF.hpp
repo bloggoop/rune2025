@@ -125,8 +125,8 @@ private:
   MatrixXZ K_     = MatrixXZ::Zero();     // 卡尔曼增益
   VectorZ  Zp_    = VectorZ::Zero();      // 预测观测量
 public:
-  LKF(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero())
-  : ChiSquare_threshold_(ChiSquare_threshold), Xe_(X_init)
+  LKF(const VectorX &X_init = VectorX::Zero())
+  : Xe_(X_init)
   {
     Pinit_ <<
       1e-3, 0,    0,    0,    0,    0,
@@ -290,7 +290,7 @@ public:
   }
 
   template<class TransformFunc>
-  VectorX update(TransformFunc &&func, const VectorZ &Z)
+  VectorX update(TransformFunc &&func, const VectorZ &Z, double chi_square_threshold)
   {
     ceres::Jet<double, N_X> Xp_auto_jet[N_X];
     for (int i = 0; i < N_X; i++)
@@ -308,7 +308,7 @@ public:
     K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
 
     const auto& errZ = Z - Zp_;
-    if (ChiSquareTest(errZ) > ChiSquare_threshold_)
+    if (ChiSquareTest(errZ) > chi_square_threshold)
     {
       ++ChiSquare_err_count_;
       P_ = Pinit_;
@@ -322,7 +322,7 @@ public:
   }
   
   template<class TransformFunc>
-  VectorX update(TransformFunc &&func, const std::vector<VectorZ> &Zs)
+  VectorX update(TransformFunc &&func, const std::vector<VectorZ> &Zs, double chi_square_threshold)
   {
     ceres::Jet<double, N_X> Xp_auto_jet[N_X];
     for (int i = 0; i < N_X; i++)
@@ -355,7 +355,7 @@ public:
     const auto& errZ = Z - Zp_;
     K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R).inverse();
     ChiSquare_ = ChiSquareTest(errZ);
-    if (ChiSquare_ > ChiSquare_threshold_)
+    if (ChiSquare_ > chi_square_threshold)
     {
       ++ChiSquare_err_count_;
       P_ = Pinit_;

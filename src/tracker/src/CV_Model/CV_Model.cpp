@@ -42,10 +42,10 @@ CV_Model::CV_Model(const rclcpp::NodeOptions& options)
   pub_cv_model_debug_ =
     this->create_publisher<autoaim_sys_interfaces::msg::CvModelDebug>("/tracker/debug/cv_model", 10);
   // Init Tracker
-  const double chi_square_threshold = this->get_parameter("cv_model_chi_square_threshold").as_double();
+  // const double chi_square_threshold = this->get_parameter("cv_model_chi_square_threshold").as_double();
   for (auto& unit_tracker : unit_trackers_)
   {
-    unit_tracker.lkf = std::make_shared<LKF>(chi_square_threshold);
+    unit_tracker.lkf = std::make_shared<LKF>();
   }
 }
 
@@ -67,7 +67,7 @@ void CV_Model::unitsCallback
   }
   
   // Update Params
-  const double chi_square_threshold = this->get_parameter("cv_model_chi_square_threshold").as_double();
+  // const double chi_square_threshold = this->get_parameter("cv_model_chi_square_threshold").as_double();
   // Debug Data
   autoaim_sys_interfaces::msg::CvModelDebug cv_model_debug;
 
@@ -81,17 +81,17 @@ void CV_Model::unitsCallback
         (static_cast<rclcpp::Time>(camera_units->header.stamp) - unit_tracker.stamp).seconds());
       unit_tracker.target_status = TargetStatus::LOST;
       unit_tracker.last_yaw = 0;
-      unit_tracker.lkf.reset(new LKF(chi_square_threshold));
+      unit_tracker.lkf.reset(new LKF());
     }
   }
 
   // Tracker
-  for (int i = 0; i < 8; ++i)
+  for (int unit_id = 0; unit_id < 8; ++unit_id)
   {
     // Match
-    const auto& camera_unit = camera_units->units.at(i);
-    const auto& odom_unit = odom_units->units.at(i);
-    auto& unit_tracker = unit_trackers_.at(i);
+    const auto& camera_unit = camera_units->units.at(unit_id);
+    const auto& odom_unit = odom_units->units.at(unit_id);
+    auto& unit_tracker = unit_trackers_.at(unit_id);
 
     // Protect
     if (camera_unit.armors.empty() || odom_unit.armors.empty())
@@ -134,11 +134,11 @@ void CV_Model::unitsCallback
       if (!unit_tracker.lkf)
       {
         RCLCPP_WARN(this->get_logger(), "Lkf SharePtr is nullptr");
-        unit_tracker.lkf = std::make_shared<LKF>(chi_square_threshold, x0);
+        unit_tracker.lkf = std::make_shared<LKF>(x0);
       }
       else
       {
-        unit_tracker.lkf.reset(new LKF(chi_square_threshold, x0));
+        unit_tracker.lkf.reset(new LKF(x0));
       }
 
       unit_tracker.stamp = odom_units->header.stamp;
@@ -185,7 +185,8 @@ void CV_Model::unitsCallback
             const auto& p = armor.pose.position;
             Zs.emplace_back(p.x, p.y, p.z);
           });
-        unit_tracker.lkf->update(LKF::Measure(), Zs);
+        const double chi_square_threshold = chi_square_map_.at(odom_unit.unit_type)();
+        unit_tracker.lkf->update(LKF::Measure(), Zs, chi_square_threshold);
         // RCLCPP_INFO(this->get_logger(), "count: %d", unit_tracker.lkf->ChiSquare_err_count());
       }
     }
@@ -199,11 +200,11 @@ void CV_Model::unitsCallback
         if (!unit_tracker.lkf)
         {
           RCLCPP_WARN(this->get_logger(), "Lkf SharePtr is nullptr");
-          unit_tracker.lkf = std::make_shared<LKF>(chi_square_threshold, LKF::VectorX::Zero());
+          unit_tracker.lkf = std::make_shared<LKF>(LKF::VectorX::Zero());
         }
         else
         {
-          unit_tracker.lkf.reset(new LKF(chi_square_threshold, LKF::VectorX::Zero()));
+          unit_tracker.lkf.reset(new LKF(LKF::VectorX::Zero()));
         }
       }
     }

@@ -23,6 +23,10 @@ void CV_Model::declareParams()
     this->declare_parameter<double>("cv_model_measurement_sigma_x", 0.0);
     this->declare_parameter<double>("cv_model_measurement_sigma_phi", 0.0);
     this->declare_parameter<double>("cv_model_measurement_sigma_theta", 0.0);
+    this->declare_parameter<double>("cv_model_one_armor_chi_square_threshold", 0.0);
+    this->declare_parameter<double>("cv_model_two_armor_chi_square_threshold", 0.0);
+    this->declare_parameter<double>("cv_model_three_armor_chi_square_threshold", 0.0);
+    this->declare_parameter<double>("cv_model_four_armor_chi_square_threshold", 0.0);
 
 
     // SubUnits_topicname_ = this->declare_parameter<std::string>("sub_units_topic_name", "");
@@ -51,6 +55,10 @@ void CV_Model::checkParams()
     std::vector<rclcpp::Parameter> show_params = this->get_parameters(
       {"debug",
        "cv_model_chi_square_threshold",
+       "cv_model_one_armor_chi_square_threshold",
+       "cv_model_two_armor_chi_square_threshold",
+       "cv_model_three_armor_chi_square_threshold",
+       "cv_model_four_armor_chi_square_threshold",
        "cv_model_process_sigma_x",
        "cv_model_process_sigma_y",
        "cv_model_process_sigma_z",
