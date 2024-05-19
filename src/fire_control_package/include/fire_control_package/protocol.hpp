@@ -24,6 +24,7 @@ namespace rm
     uint8_t my_team{};
     uint8_t AllowToAttackOutpost{};
     uint8_t IsEnemySentryInvincible{};
+    uint8_t AllowToAttackEngineer{};
   } __attribute__((__packed__));
 
   struct UploadCMD_2

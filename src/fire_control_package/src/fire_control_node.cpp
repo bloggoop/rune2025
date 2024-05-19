@@ -10,6 +10,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   autoaim_mode_ = this->declare_parameter<std::string>("autoaim_mode", "normal");
   enemy_sentry_invincible_ = this->declare_parameter<bool>("enemy_sentry_invincible", true);
   allow_attack_outpost_ = this->declare_parameter<bool>("allow_attack_outpost", true);
+  allow_attack_engineer_ = this->declare_parameter<bool>("allow_attack_engineer", false);
   lock_mode_ = this->declare_parameter<int>("lock_mode", 0);
   bullet_solve_ = std::make_shared<BulletSolve>();
 
@@ -86,6 +87,7 @@ void FireControlNode::updateParams()
   autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
   enemy_sentry_invincible_ = this->get_parameter("enemy_sentry_invincible").as_bool();
   allow_attack_outpost_ = this->get_parameter("allow_attack_outpost").as_bool();
+  allow_attack_engineer_ = this->get_parameter("allow_attack_engineer").as_bool();
   lock_mode_ = this->get_parameter("lock_mode").as_int();
 }
 
@@ -581,6 +583,11 @@ void FireControlNode::updateLockId()
       if (unit_id == label_2_index.at("Sentry"))
       {
         if (enemy_sentry_invincible_) continue;
+      }
+      // 不允许打工程
+      if (unit_id == label_2_index.at("Two"))
+      {
+        if (!allow_attack_engineer_) continue;
       }
       
       const auto & lsUnit = ls.tracked_units.at(unit_id);

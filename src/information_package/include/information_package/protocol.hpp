@@ -24,6 +24,7 @@ namespace rm
     uint8_t my_team{}; // 我方颜色
     uint8_t AllowToAttackOutpost{}; // 允许攻击前哨站
     uint8_t IsEnemySentryInvincible{}; // 对面哨兵无敌
+    uint8_t AllowToAttackEngineer{};
   } __attribute__((__packed__));
 
   struct UploadCMD_2

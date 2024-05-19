@@ -167,6 +167,8 @@ private:
   bool enemy_sentry_invincible_ = true;
   // Allow to Attack Outpost
   bool allow_attack_outpost_ = true;
+  // Allow to Attack Engineer
+  bool allow_attack_engineer_ = false;
 
   rclcpp::CallbackGroup::SharedPtr send_serial_group_ =
     create_callback_group(rclcpp::CallbackGroupType::Reentrant);
