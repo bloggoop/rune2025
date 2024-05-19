@@ -13,12 +13,39 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   lock_mode_ = this->declare_parameter<int>("lock_mode", 0);
   bullet_solve_ = std::make_shared<BulletSolve>();
 
-  sub_tracker_units_ = this->create_subscription<rm_msg::TrackedUnits>(
-    "/tracker/cv_model/odom_tracked_units", rclcpp::SensorDataQoS(),
-    std::bind(&FireControlNode::tracked_linear_unitsCallback, this, std::placeholders::_1));
-  sub_tracker_spinning_units_ = this->create_subscription<rm_msg::TrackedSpinningUnits>(
-    "/tracker/normal_spinning_model/odom_tracked_units", rclcpp::SensorDataQoS(),
-    std::bind(&FireControlNode::tracked_spinning_unitsCallback, this, std::placeholders::_1));
+  sub_tracker_units_ =
+    this->create_subscription<rm_msg::TrackedUnits>(
+      "/tracker/cv_model/odom_tracked_units",
+      rclcpp::SensorDataQoS(),
+      std::bind(
+        &FireControlNode::tracked_linear_unitsCallback,
+        this,
+        std::placeholders::_1));
+  sub_tracker_spinning_units_ =
+    this->create_subscription<rm_msg::TrackedSpinningUnits>(
+      "/tracker/normal_spinning_model/odom_tracked_units",
+      rclcpp::SensorDataQoS(),
+      std::bind(&FireControlNode::tracked_spinning_unitsCallback,
+        this,
+        std::placeholders::_1));
+  sub_tracker_balance_spinning_units_ =
+    this->create_subscription<rm_msg::TrackedSpinningUnits>(
+      "/tracker/balance_spinning_model/odom_tracked_units",
+      rclcpp::SensorDataQoS(),
+      std::bind(
+        &FireControlNode::tracked_balance_spinning_unitsCallback,
+        this,
+        std::placeholders::_1));
+  
+  sub_tracker_outpost_spinning_units_ =
+    this->create_subscription<rm_msg::TrackedSpinningUnits>(
+      "/tracker/outpost_spinning_model/odom_tracked_units",
+      rclcpp::SensorDataQoS(),
+      std::bind(&FireControlNode::tracked_spinning_unitsCallback,
+      this,
+      std::placeholders::_1));
+
+
 
   using namespace std::chrono_literals;
   control_gimbal_timer_ =
@@ -619,7 +646,29 @@ int FireControlNode::distanceEvaluate(
 void FireControlNode::tracked_spinning_unitsCallback(
   const rm_msg::TrackedSpinningUnits::ConstSharedPtr & tracked_units)
 {
-  spinning_target_status_ = *tracked_units;
+  for (int unit_id = 0; unit_id < 8; ++unit_id)
+  {
+    if (tracked_units->tracked_units.at(unit_id).is_tracked)
+    {
+      spinning_target_status_.tracked_units.at(unit_id) = tracked_units->tracked_units.at(unit_id);
+    }
+  }
+}
+void FireControlNode::tracked_balance_spinning_unitsCallback(
+  const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units)
+{
+  // only infantry 3 to 5
+  for (int unit_id = 2; unit_id < 4; ++unit_id)
+  {
+    if (balance_spinning_units->tracked_units.at(unit_id).is_tracked)
+    {
+      spinning_target_status_.tracked_units.at(unit_id) = balance_spinning_units->tracked_units.at(unit_id);
+    }
+  }
+}
+void FireControlNode::tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units)
+{
+  spinning_target_status_.tracked_units.at(label_2_index.at("Outpost")) = outpost_spinning_units->tracked_units.at(label_2_index.at("Outpost"));
 }
 void FireControlNode::tracked_linear_unitsCallback(
   const rm_msg::TrackedUnits::ConstSharedPtr & tracked_units)

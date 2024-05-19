@@ -8,6 +8,10 @@
     cv_model_measurement_sigma_x: 0.00707107
     cv_model_measurement_sigma_theta: 2.0e-4
     cv_model_measurement_sigma_phi: 2.0e-4
+    cv_model_one_armor_chi_square_threshold: 0.06
+    cv_model_two_armor_chi_square_threshold: 0.06
+    cv_model_three_armor_chi_square_threshold: 0.2
+    cv_model_four_armor_chi_square_threshold: 0.06
 
 /NormalSpinning_Model:
   ros__parameters:
@@ -38,3 +42,14 @@
     balance_spinning_model_measurement_sigma_theta: 0.00005
     balance_spinning_model_measurement_sigma_phi: 0.00005
     balance_spinning_model_measurement_sigma_alpha: 0.001
+
+/OutpostSpinning_Model:
+  ros__parameters:
+    debug: false
+    outpost_model_process_sigma_x: 0.00001
+    outpost_model_process_sigma_y: 0.00001
+    outpost_model_process_sigma_theta: 0.0000001
+    outpost_model_measure_sigma_x: 0.003
+    outpost_model_measure_sigma_alpha: 0.003
+    outpost_model_measure_sigma_beta: 0.0
+    outpost_model_measure_sigma_theta: 0.003

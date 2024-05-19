@@ -44,6 +44,13 @@ target_link_libraries(BalanceSpinning_Model Ceres::ceres)
 rclcpp_components_register_node(BalanceSpinning_Model
         PLUGIN rm::tracker::BalanceSpinning_Model
         EXECUTABLE BalanceSpinning_Model_module)
+# Outpost Spinning Model
+ament_auto_add_library(OutpostSpinning_Model SHARED
+        DIRECTORY src/OutpostSpinning_Model)
+target_link_libraries(OutpostSpinning_Model Ceres::ceres)
+rclcpp_components_register_node(OutpostSpinning_Model
+        PLUGIN rm::tracker::OutpostSpinning_Model
+        EXECUTABLE OutpostSpinning_Model_module)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
