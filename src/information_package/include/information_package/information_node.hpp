@@ -62,6 +62,8 @@ private:
   void receiveCallback(const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data);
   void setRecoParamAsync(const rclcpp::Parameter & param);
   void setFCParamAsync(const rclcpp::Parameter & param);
+  void setFCOutpostParamAsync(const rclcpp::Parameter & param);
+  void setFCSentryParamAsync(const rclcpp::Parameter & param);
 
   // TF2
   std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
@@ -78,6 +80,14 @@ private:
   rclcpp::AsyncParametersClient::SharedPtr fc_param_client_;
   ResultFuturePtr set_fc_param_future_;
   std::string autoaim_status_last{};
+
+  rclcpp::AsyncParametersClient::SharedPtr fc_param_client_outpost_;
+  ResultFuturePtr set_fc_param_future_outpost_;
+  bool allow_attack_outpost_last = false;
+
+  rclcpp::AsyncParametersClient::SharedPtr fc_param_client_sentry_;
+  ResultFuturePtr set_fc_param_future_sentry_;
+  bool sentry_invincible_last = true;
 
   // Debug
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_dt_;
