@@ -10,8 +10,8 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   autoaim_mode_ = this->declare_parameter<std::string>("autoaim_mode", "normal");
   enemy_sentry_invincible_ = this->declare_parameter<bool>("enemy_sentry_invincible", true);
   allow_attack_outpost_ = this->declare_parameter<bool>("allow_attack_outpost", true);
-  allow_attack_engineer_ = this->declare_parameter<bool>("allow_attack_engineer", false);
   lock_mode_ = this->declare_parameter<int>("lock_mode", 0);
+  this->declare_parameter<double>("min_switch_time", 5.0e-3);
   bullet_solve_ = std::make_shared<BulletSolve>();
 
   sub_tracker_units_ =
@@ -87,7 +87,6 @@ void FireControlNode::updateParams()
   autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
   enemy_sentry_invincible_ = this->get_parameter("enemy_sentry_invincible").as_bool();
   allow_attack_outpost_ = this->get_parameter("allow_attack_outpost").as_bool();
-  allow_attack_engineer_ = this->get_parameter("allow_attack_engineer").as_bool();
   lock_mode_ = this->get_parameter("lock_mode").as_int();
 }
 
@@ -335,7 +334,7 @@ void FireControlNode::controlGimbalCallback()
     const double spinSpeed = sTar.status.dtheta;
     const double deltaTheta = std::abs(spinSpeed * lTar.flightTime);
     const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
-    if(recentLinearChangeCnt >= 2 || deltaTheta > deg2rad(40))
+    if(recentLinearChangeCnt >= 16 || deltaTheta > deg2rad(40) || (deltaTheta > deg2rad(20) && id_lock_ == 6))
     {
       useWhich = 1;
     }
@@ -344,6 +343,9 @@ void FireControlNode::controlGimbalCallback()
       useWhich = 0;
     }
   }
+  // RCLCPP_INFO(this->get_logger(), "useWhich: %d", useWhich);
+  // useWhich = 0;
+
 
   if (useWhich == 1)
   {
@@ -356,6 +358,15 @@ void FireControlNode::controlGimbalCallback()
     armorSize = spinning_target_status_.tracked_units.at(id_lock_).unit_type;
     center_yaw = std::atan2(s.center_y, s.center_x);
     yaw = PARAM.gimbal_follow_target ? objectyaw : center_yaw;
+    // TODO: Sentry Gimbal
+    if (id_lock_ == 0 || id_lock_ == 5 || id_lock_ == 1)
+    {
+      yaw = objectyaw;
+    }
+    else
+    {
+      yaw = center_yaw;
+    }
 
     const double aimObj_h_dist = std::sqrt(aimObj.x()*aimObj.x() + aimObj.y()*aimObj.y());
     const auto disE = distanceEvaluate(
@@ -370,6 +381,21 @@ void FireControlNode::controlGimbalCallback()
       doFire = 1;
     else
       doFire = -1;
+
+    const auto& dist_s = sTar.status;
+    const double dist = std::sqrt(
+      dist_s.center_x*dist_s.center_x+
+      dist_s.center_y*dist_s.center_y+
+      dist_s.center_z*dist_s.center_z
+    );
+    if (dist < PARAM.hight_shoot_dist)
+    {
+      send_packet.shoot_frequency = ShootFrequency::MAX_SHOOT_FREQ;
+    }
+    else
+    {
+      send_packet.shoot_frequency = ShootFrequency::MEDIUM_SHOOT_FREQ;
+    }
   }
   if (useWhich == 0)
   {
@@ -381,17 +407,35 @@ void FireControlNode::controlGimbalCallback()
     armorSize = linear_target_status_.tracked_units.at(id_lock_).unit_type;
 
     const double aimObj_h_dist = std::sqrt(aimObj.x()*aimObj.x() + aimObj.y()*aimObj.y());
-    const auto disE = distanceEvaluate(
+    const int disE = distanceEvaluate(
       aimObj_h_dist, {0.0, pitch, yaw}, currentGimbal,
       armorSize == "Small" ? ArmorSize::SMALL : ArmorSize::BIG);
     const bool bulletFlyE = flightTime < PARAM.max_bullet_flight_time;
     const bool validE =
       (this->now() - linear_target_status_.tracked_units.at(id_lock_).header.stamp).seconds() <
       PARAM.target_valid_for_fire_time;
-    if (disE && bulletFlyE && validE)
+    if (disE == 1)
+    {
       doFire = 1;
+    }
     else
       doFire = -1;
+    // RCLCPP_INFO(this->get_logger(), "Shoot ev: %d, %d, %d, %d", disE, bulletFlyE)s
+
+    const auto& dist_s = lTar.status;
+    const double dist = std::sqrt(
+      dist_s.x*dist_s.x+
+      dist_s.y*dist_s.y+
+      dist_s.z*dist_s.z
+    );
+    if (dist < PARAM.hight_shoot_dist)
+    {
+      send_packet.shoot_frequency = ShootFrequency::MAX_SHOOT_FREQ;
+    }
+    else
+    {
+      send_packet.shoot_frequency = ShootFrequency::MEDIUM_SHOOT_FREQ;
+    }
   }
 
   {  // debug
@@ -437,14 +481,10 @@ void FireControlNode::controlGimbalCallback()
     }
   }
 
-  send_packet.allow_shoot = doFire == 1 ? 1 : 0;
-  if (flightTime < PARAM.safe_bullet_flight_time)
-    send_packet.shoot_frequency = ShootFrequency::MAX_SHOOT_FREQ;
-  else if (flightTime < PARAM.far_bullet_flight_time)
-    send_packet.shoot_frequency = ShootFrequency::MEDIUM_SHOOT_FREQ;
-  else
-    send_packet.shoot_frequency = ShootFrequency::LOW_SHOOT_FREQ;
-
+  send_packet.allow_shoot = (doFire == 1) ? 1U : 0U;
+  // RCLCPP_INFO(this->get_logger(), "allow shoot: %d", send_packet.allow_shoot);
+  
+  // RCLCPP_INFO(this->get_logger(), "shoot: %d, freq: %d", send_packet.allow_shoot, send_packet.shoot_frequency);
   // send_packet.shoot_frequency = 7; // debug
   send_packet.yaw = static_cast<float>(yaw);
   send_packet.pitch = static_cast<float>(pitch);
@@ -468,7 +508,7 @@ void FireControlNode::updateLockId()
   {
     while(!linear_chi_change_time_.at(unit_id).empty())
     {
-      if((now_stamp - linear_chi_change_time_.at(unit_id).front()).seconds() > 1)
+      if((now_stamp - linear_chi_change_time_.at(unit_id).front()).seconds() > 2)
       {
         linear_chi_change_time_.at(unit_id).pop_front();
       }
@@ -580,33 +620,44 @@ void FireControlNode::updateLockId()
         if (!allow_attack_outpost_) continue;
       } 
       // 不允许打无敌哨兵
+      // 读裁判系统有问题，强制不打
       if (unit_id == label_2_index.at("Sentry"))
       {
-        if (enemy_sentry_invincible_) continue;
-      }
-      // 不允许打工程
-      if (unit_id == label_2_index.at("Two"))
-      {
-        if (!allow_attack_engineer_) continue;
+        continue;
       }
       
       const auto & lsUnit = ls.tracked_units.at(unit_id);
       const auto & ssUnit = ss.tracked_units.at(unit_id);
+
+      // 信任线性模型收敛的距离
+      const auto& target_state = lsUnit.tracked_armor.target_state;
+      const auto& target_dist = std::sqrt(
+        target_state.x*target_state.x+
+        target_state.y*target_state.y+
+        target_state.z*target_state.z);
+      // 距离过远弹道差
+      if (target_dist > PARAM.max_tracker_dist)
+      {
+        continue;
+      }
+
       if (lsUnit.is_tracked)
       {
-        const double forward_dist = lsUnit.tracked_armor.target_state.x;
-        if (forward_dist < min_dist)
+        const auto& s = lsUnit.tracked_armor.target_state;
+        const double dist = std::sqrt(s.x*s.x + s.y*s.y + s.z*s.z);
+        if (dist < min_dist)
         {
-          min_dist = forward_dist;
+          min_dist = dist;
           min_index = unit_id;
         }
       }
       if (ssUnit.is_tracked)
       {
-        const double forward_dist = ssUnit.spinning_state.center_x;
-        if (forward_dist < min_dist)
+        const auto& s = ssUnit.spinning_state;
+        const double dist = std::sqrt(s.center_x*s.center_x + s.center_y*s.center_y + s.center_z*s.center_z);
+        if (dist < min_dist)
         {
-          min_dist = forward_dist;
+          min_dist = dist;
           min_index = unit_id;
         }
       }
@@ -642,8 +693,9 @@ int FireControlNode::distanceEvaluate(
   // RCLCPP_INFO(this->get_logger(), "yawdif %.3f pitchdif %.3f", rad2deg(yaw_diff), rad2deg(pitch_diff));
   const double pitch_range = std::atan2(half_height, armor_distance);
   const double yaw_range = std::atan2(half_width, armor_distance);
-  if (
-    yaw_diff > yaw_range * PARAM.yaw_allow_dif || pitch_diff > pitch_range * PARAM.pitch_allow_dif)
+  // RCLCPP_INFO(this->get_logger(), "yaw range %.3f", rad2deg(yaw_range*PARAM.yaw_allow_dif));
+  // RCLCPP_INFO(this->get_logger(), "FFFFF: %lf, %lf", yaw_diff, yaw_range * PARAM.yaw_allow_dif);
+  if (yaw_diff > yaw_range * PARAM.yaw_allow_dif || pitch_diff > pitch_range * PARAM.pitch_allow_dif)
   {
     return 0;
   }
@@ -686,8 +738,21 @@ void FireControlNode::tracked_linear_unitsCallback(
     const auto &nows = (*tracked_units).tracked_units.at(unit_id);
     if(lasts.chi_square_count != nows.chi_square_count)
     {
+      // Read last
+      // RCLCPP_INFO(this->get_logger(), "Size1: %ld", linear_chi_change_time_.at(unit_id).size());
+      // if (!linear_chi_change_time_.at(unit_id).empty())
+      // {
+      //   const auto& last_stamp = *linear_chi_change_time_.at(unit_id).end();
+      //   // 剔除异常值
+      //   const double min_switch_time = this->get_parameter("min_switch_time").as_double();
+      //   if ((nows.header.stamp.nanosec - last_stamp.nanoseconds())*1e-9 < min_switch_time)
+      //   {
+      //     continue;
+      //   }
+      // }
       linear_chi_change_time_.at(unit_id).push_back(nows.header.stamp);
     }
+    RCLCPP_INFO(this->get_logger(), "Size: %ld", linear_chi_change_time_.at(unit_id).size());
   }
   linear_target_status_ = *tracked_units;
 }

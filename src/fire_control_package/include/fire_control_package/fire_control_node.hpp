@@ -102,7 +102,7 @@ class FireControlNode : public rclcpp::Node
   enum ShootFrequency : int8_t
   {
     LOW_SHOOT_FREQ = 16,
-    MEDIUM_SHOOT_FREQ = 22,
+    MEDIUM_SHOOT_FREQ = 20,
     MAX_SHOOT_FREQ = 28
   };
 
@@ -135,21 +135,24 @@ class FireControlNode : public rclcpp::Node
     // 通讯延迟, 单位s
     const double serial_delay_time = 0.001;
     // 云台跟随目标, 还是瞄中间, 只用于反陀螺
-    const bool gimbal_follow_target = false;
+    const bool gimbal_follow_target = true;
     // 当滤波器丢失锁定的目标后, 持续跟踪多久目标
-    const double keep_look_time = 2;
+    const double keep_look_time = 0.5;
     // 火控, 可接受的yaw偏差百分比
     const double yaw_allow_dif = 1.2;
     // 火控, 可接受的pitch偏差百分比
-    const double pitch_allow_dif = 0.9;
-    const double bullet_speed = 27.8;
+    const double pitch_allow_dif = 3.0;
+    const double bullet_speed = 28.0;
     // 调整弹道
-    const double yaw_offset = -0.2;
+    const double yaw_offset = -0.3;
     // 调整弹道
-    const double pitch_offset = 0.3;
+    const double pitch_offset = -0.3;
 
     // 丢识别后允许一段时间内提供开火选择
-    const double target_valid_for_fire_time = 0.3;
+    const double target_valid_for_fire_time = 2;
+
+    const double max_tracker_dist = 7.0;
+    const double hight_shoot_dist = 5.0;
   } PARAM;
 
 public:
@@ -167,8 +170,6 @@ private:
   bool enemy_sentry_invincible_ = true;
   // Allow to Attack Outpost
   bool allow_attack_outpost_ = true;
-  // Allow to Attack Engineer
-  bool allow_attack_engineer_ = false;
 
   rclcpp::CallbackGroup::SharedPtr send_serial_group_ =
     create_callback_group(rclcpp::CallbackGroupType::Reentrant);

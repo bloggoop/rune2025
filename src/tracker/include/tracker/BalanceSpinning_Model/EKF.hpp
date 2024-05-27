@@ -33,11 +33,16 @@ public:
 
   static inline double matchAlpha(double source, double target)
   {
-    if (std::abs(std_rad(source - target)) < M_PI/2.0)
+    if (std::abs(std_rad(source - target)) > M_PI/2.0)
     {
       return source;
     }
-    return std_rad(source + M_PI);
+    return source + M_PI;
+    // if (switch_count % 2 == 0)
+    // {
+    //   return source;
+    // }
+    // return source + M_PI;
   }
 
   struct Predict
@@ -327,7 +332,7 @@ public:
     {
       const double after_process_alpha = matchAlpha(
         std_rad(Z[Measure::ALPHA]),
-        Xp_[Predict::ALPHA]);
+        Xe_[Predict::ALPHA]);
 
       after_process_z <<
         Z[Measure::X],

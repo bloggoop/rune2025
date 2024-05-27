@@ -124,7 +124,7 @@ void OutpostSpinning_Model::unitsCallback(
       const auto sampling_time = (static_cast<rclcpp::Time>(odom_units->header.stamp) - outpost_tracker_.stamp).to_chrono<std::chrono::microseconds>();
       outpost_tracker_.stamp = odom_units->header.stamp;
       const std::chrono::microseconds dt = sampling_time; // Unit: microsecond
-      outpost_tracker_.ekf->predict(dt);
+      const auto& pre_x = outpost_tracker_.ekf->predict(dt);
     }
     
     {
@@ -137,6 +137,7 @@ void OutpostSpinning_Model::unitsCallback(
         msg.data=theta_measure;
         pub_debug_yaw_->publish(msg);
       }
+      double chisquare = (theta_measure - outpost_tracker_.last_yaw) * (theta_measure - outpost_tracker_.last_yaw);
 
       outpost_tracker_.last_yaw = theta_measure;
 
@@ -175,10 +176,10 @@ void OutpostSpinning_Model::unitsCallback(
       }
     }
   }
-  else
-  {
-    RCLCPP_WARN(this->get_logger(),"Outpost Armors Status ODD");
-  }
+  // else
+  // {
+  //   RCLCPP_WARN(this->get_logger(),"Outpost Armors Status ODD");
+  // }
   //publish
   autoaim_sys_interfaces::msg::TrackedSpinningUnits tracked_units_msg;
   tracked_units_msg.header = odom_units->header;

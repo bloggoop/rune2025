@@ -92,6 +92,7 @@ void InformationNode::receiveCallback(
     const std::string autoaim_mode = receive_packet.autoaim_status == 0 ? "normal" : "autoaim";
     const bool enemy_sentry_invincible = receive_packet.IsEnemySentryInvincible == 1U ? true : false;
     const bool allow_attack_outpost = receive_packet.AllowToAttackOutpost == 1U ? true : false;
+    // RCLCPP_INFO(this->get_logger(), "IsEnemySentryInvincible: %d", enemy_sentry_invincible);
     if (autoaim_mode != autoaim_status_last)
     {
       setFCParamAsync(rclcpp::Parameter("autoaim_mode", autoaim_mode));
@@ -220,14 +221,13 @@ void InformationNode::setFCParamAsync(const rclcpp::Parameter & param)
     RCLCPP_WARN(get_logger(), "Service not ready, skipping parameter set");
     return;
   }
-
   if (
     !set_fc_param_future_.valid() ||
     set_fc_param_future_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
     {
     RCLCPP_INFO(get_logger(), "Setting autoaim_mode to %s...", param.as_string().c_str());
     set_fc_param_future_ = fc_param_client_->set_parameters(
-      {param}, 
+      {param},
       [this, param](const ResultFuturePtr & results)
         {
           for (const auto& result : results.get())

@@ -363,7 +363,7 @@ public:
     {
       const double after_process_alpha = matchAlpha(
         std_rad(Z[Measure::ALPHA]),
-        Xp_[Predict::ALPHA]);
+        Xe_[Predict::ALPHA]);
       
       after_process_z <<
         Z[Measure::X],

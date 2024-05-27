@@ -72,7 +72,7 @@ void BalanceSpinning_Model::unitsCallback
   // Remove overdue filter
   for (auto& unit_tracker : unit_trackers_ | std::ranges::views::filter([](const auto& unit_tracker){ return unit_tracker.target_status == TargetStatus::TRACK; }))
   {
-    if ((static_cast<rclcpp::Time>(camera_units->header.stamp) - unit_tracker.stamp).seconds() > 3)
+    if ((static_cast<rclcpp::Time>(camera_units->header.stamp) - unit_tracker.stamp).seconds() > 1.5)
     {
       RCLCPP_INFO(this->get_logger(),
         "Remove a lost AT: %lf",
@@ -130,7 +130,7 @@ void BalanceSpinning_Model::unitsCallback
       const auto& o = odom_armor.pose.orientation;
       const double armor_alpha = Quaterniond2EulerAngle(o).yaw;
       EKF::VectorX x0;
-      x0 << p.x, 0, p.y, 0, armor_alpha, 0, 0.25;
+      x0 << p.x, 0, p.y, 0, armor_alpha, 0, 0.2;
       unit_tracker.last_yaw = armor_alpha;
       
       if (!unit_tracker.ekf)
@@ -165,8 +165,8 @@ void BalanceSpinning_Model::unitsCallback
         unit_tracker.ekf->predict(EKF::Predict(dt));
       }
       // Get Tracked Armor
-      autoaim_sys_interfaces::msg::Armor tracked_odom_armor = camera_unit.armors.at(0);
-      autoaim_sys_interfaces::msg::Armor tracked_camera_armor = odom_unit.armors.at(0);
+      autoaim_sys_interfaces::msg::Armor tracked_camera_armor = camera_unit.armors.at(0);
+      autoaim_sys_interfaces::msg::Armor tracked_odom_armor = odom_unit.armors.at(0);
 
       // Judge Switch
       const double alpha = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
