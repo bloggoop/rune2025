@@ -1,0 +1,462 @@
+#ifndef TRACKER_BALANCE_SPINNING_MODEL_LKF_HPP_
+#define TRACKER_BALANCE_SPINNING_MODEL_LKF_HPP_
+
+#include <ceres/jet.h>
+#include <Eigen/Dense>
+
+namespace rm
+{
+namespace tracker
+{
+class EKF
+{
+public:
+  static constexpr int N_X = 7; // State Vector
+  static constexpr int N_Z = 3; // Measurement Vector
+  static constexpr int N_CHISQURE = 2; // ChiSqureTest Vector
+  using MatrixXX = Eigen::Matrix<double, N_X, N_X>;
+  using MatrixZX = Eigen::Matrix<double, N_Z, N_X>;
+  using MatrixXZ = Eigen::Matrix<double, N_X, N_Z>;
+  using MatrixZZ = Eigen::Matrix<double, N_Z, N_Z>;
+  using VectorX = Eigen::Matrix<double, N_X, 1>;
+  using VectorZ = Eigen::Matrix<double, N_Z, 1>;
+  using ChiSqureVectorZ = Eigen::Matrix<double, N_CHISQURE, 1>;
+  using ChiSqureJacobi = Eigen::Matrix<double, N_CHISQURE, N_X>;
+
+  // 转换为[-PI,PI] 　单位:弧度制
+  static inline double std_rad(double angle)
+  {
+    const double result = std::fmod(angle + M_PI, 2.0 * M_PI);
+    if (result <= 0.0) return result + M_PI;
+    return result - M_PI;
+  }
+
+  static inline double matchAlpha(double source, double target)
+  {
+    if (std::abs(std_rad(source - target)) > M_PI/2.0)
+    {
+      return source;
+    }
+    return source + M_PI;
+    // if (switch_count % 2 == 0)
+    // {
+    //   return source;
+    // }
+    // return source + M_PI;
+  }
+
+  struct Predict
+  {
+    //! X-position
+    static constexpr size_t X  = 0;
+    //! X-Velocity
+    static constexpr size_t dX = 1;
+    //! Y-position
+    static constexpr size_t Y  = 2;
+    //! Y-Velocity
+    static constexpr size_t dY = 3;
+    //! ALPHA-position(Armor Yaw)
+    static constexpr size_t ALPHA  = 4;
+    //! ALPHA-Velocity(Armor Yaw)
+    static constexpr size_t dALPHA = 5;
+    //! R1
+    static constexpr size_t R = 6;
+
+    //! State Transform Func
+    template <typename T>
+    void operator() (const T x0[N_X], T x1[N_X])
+    {
+      const double dt = sampling_time_;
+      x1[Predict::X]  = x0[Predict::X] + x0[Predict::dX] * dt;
+      x1[Predict::dX] = x0[Predict::dX];
+      x1[Predict::Y]  = x0[Predict::Y] + x0[Predict::dY] * dt;
+      x1[Predict::dY] = x0[Predict::dY];
+      x1[Predict::ALPHA]  = x0[Predict::ALPHA] + x0[Predict::dALPHA] * dt;
+      x1[Predict::dALPHA] = x0[Predict::dALPHA];
+      x1[Predict::R] = x0[Predict::R];
+    }
+
+    double sampling_time_; // Unit: Second
+
+    explicit Predict(double sampling_time)
+    : sampling_time_(sampling_time) {}
+  };
+
+  struct Measure
+  {
+    //! X-position
+    static constexpr size_t X = 0;
+    //! Y-Position
+    static constexpr size_t Y = 1;
+    //! ALPHA-Position
+    static constexpr size_t ALPHA = 2;
+
+    //! Measure Transform Func
+    template <typename T>
+    void operator() (const T x0[N_X], T z0[N_Z])
+    {
+      z0[Measure::X] = x0[Predict::X] - ceres::cos(x0[Predict::ALPHA]) * x0[Predict::R];
+      z0[Measure::Y] = x0[Predict::Y] - ceres::sin(x0[Predict::ALPHA]) * x0[Predict::R];
+      z0[Measure::ALPHA] = x0[Predict::ALPHA];
+    }
+  };
+
+  // struct ChiSqureTestMeasure
+  // {
+  //   //! Theta
+  //   static constexpr size_t Theta = 0;
+  //   //! Phi
+  //   static constexpr size_t Phi = 1;
+
+  //   //! ChiSqureTest Transform Func
+  //   template <typename T>
+  //   void operator() (const T x0[N_X], T z0[N_CHISQURE])
+  //   {
+  //     z0[ChiSqureTestMeasure::Theta] = ceres::atan2(x0[Predict::Y], x0[Predict::X]);
+  //     z0[ChiSqureTestMeasure::Phi] = ceres::atan2(x0[Predict::Z], ceres::sqrt(x0[Predict::X]*x0[Predict::X] + x0[Predict::Y]*x0[Predict::Y]));
+  //   }
+  // };
+  
+  struct StateNoise
+  {
+    double sigmaSq_x;
+    double sigmaSq_y;
+    double sigmaSq_alpha;
+    double sigmaSq_r;
+  };
+
+  struct MeasureNoise
+  {
+    double sigmaSq_x;
+    double sigmaSq_theta;
+    double sigmaSq_phi;
+    double sigmaSq_alpha;
+  };
+
+private:
+  double ChiSquare_threshold_{};
+  size_t ChiSquare_err_count_{};
+  size_t not_normal_count_{};
+  StateNoise state_noise_{};
+  MeasureNoise measure_noise_{};
+  VectorX  Xe_    = VectorX::Zero();      // 估计状态变量
+  VectorX  Xp_    = VectorX::Zero();      // 预测状态变量
+  MatrixXX F_     = MatrixXX::Identity(); // 预测雅克比
+  MatrixZX H_     = MatrixZX::Zero();     // 观测雅克比
+  MatrixXX P_     = MatrixXX::Identity(); // 状态协方差
+  MatrixXX Pinit_ = MatrixXX::Identity(); // 初始状态协方差
+  MatrixXX Q_     = MatrixXX::Identity(); // 预测过程协方差
+  MatrixZZ R_     = MatrixZZ::Identity(); // 观测过程协方差
+  std::vector<MatrixZZ> Rs_;              // 观测过程协方差组
+  MatrixXZ K_     = MatrixXZ::Zero();     // 卡尔曼增益
+  VectorZ  Zp_    = VectorZ::Zero();      // 预测观测量
+public:
+  EKF(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero())
+  : ChiSquare_threshold_(ChiSquare_threshold), Xe_(X_init)
+  {
+    Pinit_ <<
+      0.001, 0,     0,     0,     0,    0,    0,     
+      0,     0.001, 0,     0,     0,    0,    0,     
+      0,     0,     0.001, 0,     0,    0,    0,     
+      0,     0,     0,     0.001, 0,    0,    0,     
+      0,     0,     0,     0,     0.01, 0,    0,     
+      0,     0,     0,     0,     0,    0.01, 0,     
+      0,     0,     0,     0,     0,    0,    0.0003;
+    P_ = Pinit_;
+    std::ranges::for_each(Rs_, [this](auto &R) { R = R_; });
+  }
+  ~EKF() = default;
+
+  size_t ChiSquare_err_count() const { return ChiSquare_err_count_; }
+  size_t not_normal_count() const { return not_normal_count_; }
+  VectorX Xe() const { return Xe_; }
+  VectorX Xp() const { return Xp_; }
+
+  bool isnormal()
+  {
+    if (!Xe_.array().isFinite().any()) return false;
+    if (!Xp_.array().isFinite().any()) return false;
+    if (!Zp_.array().isFinite().any()) return false;
+    if (!F_.array().isFinite().any())  return false;
+    if (!H_.array().isFinite().any())  return false;
+    if (!P_.array().isFinite().any())  return false;
+    if (!Q_.array().isFinite().any())  return false;
+    if (!R_.array().isFinite().any())  return false;
+    if (!K_.array().isFinite().any())  return false;
+    return true;
+  }
+
+  void reset()
+  {
+    Xe_.setZero();
+    Xp_.setZero();
+    F_ = MatrixXX::Identity();
+    H_.setZero();
+    P_ = Pinit_;
+    Q_ = MatrixXX::Identity();
+    R_ = MatrixZZ::Identity();
+    K_.setZero();
+    Zp_.setZero();
+  }
+
+  MatrixXX updateQ(double sampling_time, StateNoise state_noise)
+  {
+    const auto& dt = sampling_time;
+    const double t2 = dt * dt;
+    const double t3 = dt * dt * dt;
+
+    const auto& [sx_2, sy_2, salpha_2, sr_2] = state_noise;
+    Q_ <<
+      t3*sx_2/3,  t2*sx_2/2,  0,          0,          0,             0,              0,     
+      t2*sx_2/2,  dt*sx_2,    0,          0,          0,             0,              0,     
+      0,          0,          t3*sy_2/3,  t2*sy_2/2,  0,             0,              0,     
+      0,          0,          t2*sy_2/2,  dt*sy_2,    0,             0,              0,     
+      0,          0,          0,          0,          t3*salpha_2/3, t2*salpha_2/2,  0,     
+      0,          0,          0,          0,          t2*salpha_2/2, dt*salpha_2,    0,     
+      0,          0,          0,          0,          0,             0,              sr_2*dt;
+
+    return Q_;
+  }
+
+  template<typename TransformFunc>
+  VectorX predict(TransformFunc &&func)
+  {
+    ceres::Jet<double, N_X> Xe_auto_jet[N_X];
+    for (int i = 0; i < N_X; i++)
+    {
+      Xe_auto_jet[i].a = Xe_[i];
+      Xe_auto_jet[i].v[i] = 1;
+    }
+    ceres::Jet<double, N_X> Xp_auto_jet[N_X];
+    func(Xe_auto_jet, Xp_auto_jet);
+    for (int i = 0; i < N_X; i++)
+    {
+      Xp_[i] = Xp_auto_jet[i].a;
+      F_.block(i, 0, 1, N_X) = Xp_auto_jet[i].v.transpose();
+    }
+    P_ = F_ * P_ * F_.transpose() + Q_;
+    return Xp_;
+  }
+
+  MatrixZZ updateR(Eigen::Vector3d camera_point, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
+  {
+    const auto& [sigma_x_2, sigma_theta_2, sigma_phi_2, sigma_alpha_2] = measure_noise;
+    const double c_x = camera_point.x();
+    const double c_y = camera_point.y();
+    const double c_z = camera_point.z();
+    const double camera_x_2 = c_x * c_x;
+    const double tan_theta  = c_y / c_x;
+    const double tan_phi    = c_z / c_x;
+
+    const double tan_theta_2 = tan_theta * tan_theta;
+    const double tan_phi_2   = tan_phi   * tan_phi;
+
+    const double cos_theta = c_x / std::sqrt( c_y*c_y + c_x*c_x );
+    const double cos_phi   = c_x / std::sqrt( c_z*c_z + c_x*c_x );
+
+    const double cos_theta_4 = cos_theta * cos_theta * cos_theta * cos_theta;
+    const double cos_phi_4   = cos_phi * cos_phi * cos_phi * cos_phi;
+
+    const double sigma_1 = sigma_x_2 * tan_phi * tan_theta;
+    const double sigma_2 = sigma_x_2 * tan_theta;
+    const double sigma_3 = sigma_x_2 * tan_phi;
+    const double sigma_4 = sigma_x_2 * tan_theta_2 + sigma_theta_2 * camera_x_2 / cos_theta_4;
+    const double sigma_5 = sigma_x_2 * tan_phi_2   + sigma_phi_2   * camera_x_2 / cos_phi_4;
+
+    Eigen::Matrix3d camera_R;
+    camera_R <<
+      sigma_x_2, sigma_2,  sigma_3,
+      sigma_2,   sigma_4,  sigma_1,
+      sigma_3,   sigma_1,  sigma_5;
+
+    const auto& C_c2o = camera2odom_q.toRotationMatrix();
+    const auto& R_k = C_c2o * camera_R * C_c2o.transpose();
+    R_ <<
+      R_k(0,0),  R_k(0,1),  0,
+      R_k(1,0),  R_k(1,1),  0,
+      0,                  0,                   sigma_alpha_2;
+    return R_;
+  }
+
+  std::vector<MatrixZZ> updateRs(std::vector<Eigen::Vector3d> camera_points, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
+  {
+    const auto& [sigma_x_2, sigma_theta_2, sigma_phi_2, sigma_alpha_2] = measure_noise;
+    Rs_.clear();
+    for (const auto& camera_point : camera_points)
+    {
+      const double c_x = camera_point.x();
+      const double c_y = camera_point.y();
+      const double c_z = camera_point.z();
+      const double camera_x_2 = c_x * c_x;
+      const double tan_theta  = c_y / c_x;
+      const double tan_phi    = c_z / c_x;
+
+      const double tan_theta_2 = tan_theta * tan_theta;
+      const double tan_phi_2   = tan_phi   * tan_phi;
+
+      const double cos_theta = c_x / std::sqrt( c_y*c_y + c_x*c_x );
+      const double cos_phi   = c_x / std::sqrt( c_z*c_z + c_x*c_x );
+
+      const double cos_theta_4 = cos_theta * cos_theta * cos_theta * cos_theta;
+      const double cos_phi_4   = cos_phi * cos_phi * cos_phi * cos_phi;
+
+      const double sigma_1 = sigma_x_2 * tan_phi * tan_theta;
+      const double sigma_2 = sigma_x_2 * tan_theta;
+      const double sigma_3 = sigma_x_2 * tan_phi;
+      const double sigma_4 = sigma_x_2 * tan_theta_2 + sigma_theta_2 * camera_x_2 / cos_theta_4;
+      const double sigma_5 = sigma_x_2 * tan_phi_2   + sigma_phi_2   * camera_x_2 / cos_phi_4;
+
+      Eigen::Matrix3d camera_R;
+      camera_R <<
+        sigma_x_2, sigma_2,  sigma_3,
+        sigma_2,   sigma_4,  sigma_1,
+        sigma_3,   sigma_1,  sigma_5;
+
+      const auto& C_c2o = camera2odom_q.toRotationMatrix();
+      const auto& R_k = C_c2o * camera_R * C_c2o.transpose();
+      MatrixZZ R;
+      R <<
+        R_k(0,0),  R_k(0,1),  0,
+        R_k(1,0),  R_k(1,1),  0,
+        0,                  0,                   sigma_alpha_2;
+      Rs_.emplace_back(R);
+    }
+    return Rs_;
+  }
+
+  template<class TransformFunc>
+  VectorX update(TransformFunc &&func, const VectorZ &Z)
+  {
+    // Preprocess Measure
+    VectorZ after_process_z;
+    {
+      const double after_process_alpha = matchAlpha(
+        std_rad(Z[Measure::ALPHA]),
+        Xe_[Predict::ALPHA]);
+
+      after_process_z <<
+        Z[Measure::X],
+        Z[Measure::Y],
+        after_process_alpha;
+    }
+
+    // Adaptive Get Jacobian H and Zp
+    {
+      ceres::Jet<double, N_X> Xp_auto_jet[N_X];
+      for (int i = 0; i < N_X; i++)
+      {
+        Xp_auto_jet[i].a = Xp_[i];
+        Xp_auto_jet[i].v[i] = 1;
+      }
+      // Match predict alpha to measure
+      Xp_auto_jet[Predict::ALPHA].a = matchAlpha(
+        Xp_[Predict::ALPHA],
+        std_rad(Z[Measure::ALPHA]));
+      
+      ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
+      func(Xp_auto_jet, Zp_auto_jet);
+      for (int i = 0; i < N_Z; i++)
+      {
+        Zp_[i] = Zp_auto_jet[i].a;
+        H_.block(i, 0, 1, N_X) = Zp_auto_jet[i].v.transpose();
+      }
+      Zp_[Measure::ALPHA] = Xp_[Predict::ALPHA];
+    }
+
+    K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
+
+    EKF::VectorZ errZ = after_process_z - Zp_;
+    errZ[Measure::ALPHA] = std_rad(errZ[Measure::ALPHA]);
+    // if (ChiSquareTest(errZ) > ChiSquare_threshold_)
+    // {
+    //   ++ChiSquare_err_count_;
+    //   P_ = Pinit_;
+    //   Xe_ = H_.transpose() * Z;
+    //   return Xe_;
+    // }
+
+    Xe_ = Xp_ + K_ * (errZ);
+    P_ = (MatrixXX::Identity() - K_ * H_) * P_;
+
+    if (!isnormal())
+    {
+      reset();
+      ++not_normal_count_;
+    }
+    return Xe_;
+  }
+  
+  // template<class TransformFunc>
+  // VectorX update(TransformFunc &&func, const std::vector<VectorZ> &Zs)
+  // {
+  //   // Preprocess Measure
+  //   std::vector<VectorZ> after_process_zs;
+    
+
+  //   ceres::Jet<double, N_X> Xp_auto_jet[N_X];
+  //   for (int i = 0; i < N_X; i++)
+  //   {
+  //     Xp_auto_jet[i].a = Xp_[i];
+  //     Xp_auto_jet[i].v[i] = 1;
+  //   }
+  //   ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
+  //   func(Xp_auto_jet, Zp_auto_jet);
+  //   for (int i = 0; i < N_Z; i++)
+  //   {
+  //     Zp_[i] = Zp_auto_jet[i].a;
+  //     H_.block(i, 0, 1, N_X) = Zp_auto_jet[i].v.transpose();
+  //   }
+
+  //   size_t better_id = 0;
+  //   double min_chi_square = std::numeric_limits<double>::max();
+  //   for (size_t id = 0; id < Zs.size(); ++id)
+  //   {
+  //     const auto& errZ = Zs.at(id) - Zp_;
+  //     if (ChiSquareTest(errZ, Rs_.at(id)) < min_chi_square)
+  //     {
+  //       better_id = id;
+  //       min_chi_square = ChiSquareTest(Zs.at(id) - Zp_);
+  //     }
+  //   }
+  //   const auto& Z = Zs.at(better_id);
+    
+  //   const auto& R = Rs_.at(better_id);
+  //   const auto& errZ = Z - Zp_;
+  //   K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R).inverse();
+  //   if (ChiSquareTest(errZ) > ChiSquare_threshold_)
+  //   {
+  //     ++ChiSquare_err_count_;
+  //     P_ = Pinit_;
+  //     Xe_ = H_.transpose() * Z;
+  //     return Xe_;
+  //   }
+
+  //   Xe_ = Xp_ + K_ * (errZ);
+  //   P_ = (MatrixXX::Identity() - K_ * H_) * P_;
+
+  //   if (!isnormal())
+  //   {
+  //     reset();
+  //     ++not_normal_count_;
+  //   }
+  //   return Xe_;
+  // }
+
+  double ChiSquareTest(const VectorZ& errZ)
+  {
+    const auto D = H_ * P_ * H_.transpose() + R_;
+    return errZ.transpose() * D.inverse() * errZ;
+  }
+
+  double ChiSquareTest(const VectorZ& errZ, const MatrixZZ& R)
+  {
+    const auto D = H_ * P_ * H_.transpose() + R;
+    return errZ.transpose() * D.inverse() * errZ;
+  }
+};
+
+using EKFSharePtr = std::shared_ptr<EKF>;
+} // namespace tracker
+} // namespace rm
+
+#endif // TRACKER_BALANCE_SPINNING_MODEL_LKF_HPP_

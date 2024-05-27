@@ -1,0 +1,11 @@
+float64 center_x
+float64 center_y
+float64 center_z
+float64 center_dx
+float64 center_dy
+float64 center_dz
+float64 r1
+float64 r2
+float64 theta
+float64 dtheta
+float64 dz

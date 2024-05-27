@@ -1,10 +1,13 @@
 devel/
 logs/
 build/
+install/
+log/
 bin/
 lib/
 msg_gen/
 srv_gen/
+.vscode
 msg/*Action.msg
 msg/*ActionFeedback.msg
 msg/*ActionGoal.msg
@@ -47,5 +50,8 @@ qtcreator-*
 # Emacs
 .#*
 
-# Catkin custom files
-CATKIN_IGNORE
+#Self add
+install/
+log/
+
+.vscode/

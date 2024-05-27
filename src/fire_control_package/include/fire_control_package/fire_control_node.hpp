@@ -1,0 +1,261 @@
+/*
+ * @Author: Vergissmeinnicht zjz0@outlook.com
+ * @Date: 2024-00-19 22:36:05
+ * @LastEditors: Vergissmeinnicht zjz0@outlook.com
+ * @FilePath: src/fire_control_package/include/fire_control_package/fire_control_node.hpp
+ * @Description: Fire Control Node.
+ *
+ * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved.
+ */
+
+#ifndef FIRE_CONTROL_PACKAGE__FIRE_CONTROL_NODE_HPP_
+#define FIRE_CONTROL_PACKAGE__FIRE_CONTROL_NODE_HPP_
+
+// ROS2 .h
+
+// clang-format off
+// C++
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <string>
+#include <vector>
+#include <array>
+#include <unordered_map>
+#include <algorithm>
+#include <ranges>
+#include <cmath>
+// clang-format on
+
+// Eigen
+#include <tf2_eigen/tf2_eigen.hpp>
+
+// ROS2
+#include <geometry_msgs/msg/point_stamped.hpp>
+#include <geometry_msgs/msg/pose.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
+#include <geometry_msgs/msg/transform.hpp>
+#include <rclcpp/parameter.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <sensor_msgs/msg/imu.hpp>
+#include <std_msgs/msg/float64.hpp>
+
+#include "autoaim_sys_interfaces/msg/serial_data.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_armor.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_spinning_units.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_unit.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_units.hpp"
+#include "drivers_interfaces/msg/serial_data.hpp"
+#include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
+
+// TF2
+#include <tf2_ros/buffer.h>
+#include <tf2_ros/create_timer_ros.h>
+#include <tf2_ros/message_filter.h>
+#include <tf2_ros/static_transform_broadcaster.h>
+#include <tf2_ros/transform_broadcaster.h>
+
+#include "tf2_ros/transform_listener.h"
+
+// Protocol
+#include "fire_control_package/protocol.hpp"
+
+// Bullet Solve
+#include "fire_control_package/bullet_solve.hpp"
+
+namespace rm
+{
+namespace rm_msg
+{
+using namespace autoaim_sys_interfaces::msg;
+using namespace drivers_interfaces::msg;
+};  // namespace rm_msg
+
+class FireControlNode : public rclcpp::Node
+{
+  struct EulerAngle
+  {
+    double roll;
+    double pitch;
+    double yaw;
+  };
+  enum class ArmorSize
+  {
+    SMALL,
+    BIG
+  };
+  enum class AutoAimMode : uint8_t
+  {
+    NORMAL_MODE = 0x00,
+    AUTO_AIM_MODE = 0x01
+  };
+  const std::unordered_map<std::string, int> label_2_index = {
+    {"One",     0},
+    {"Two",     1},
+    {"Three",   2},
+    {"Four",    3},
+    {"Five",    4},
+    {"Outpost", 5},
+    {"Sentry",  6},
+    {"Base",    7},
+  };
+  enum ShootFrequency : int8_t
+  {
+    LOW_SHOOT_FREQ = 16,
+    MEDIUM_SHOOT_FREQ = 20,
+    MAX_SHOOT_FREQ = 28
+  };
+
+  struct LinearResultUnit
+  {
+    bool ok = false;
+    autoaim_sys_interfaces::msg::TargetState status;
+    rclcpp::Time nowStamp;
+    double yaw, pitch, flightTime;
+  };
+  struct SpinResultUnit
+  {
+    bool ok = false;
+    autoaim_sys_interfaces::msg::SpinningState status;
+    rclcpp::Time nowStamp;
+    double yaw, pitch, flightTime;
+    double relativeAngle;
+  };
+
+  struct ShootEvaluationParams
+  {
+    // 最大弹丸飞行时间, 超过此值则认为难以击中不进行射击
+    const double max_bullet_flight_time = 0.5;
+    // 安全弹丸飞行时间, 低于此值则认为有极高命中率
+    const double safe_bullet_flight_time = 0.12;
+    // 中远距离弹丸飞行时间
+    const double far_bullet_flight_time = 0.35;
+    // 发弹延迟时间, 单位s
+    const double shoot_delay_time = 0.075;
+    // 通讯延迟, 单位s
+    const double serial_delay_time = 0.001;
+    // 云台跟随目标, 还是瞄中间, 只用于反陀螺
+    const bool gimbal_follow_target = true;
+    // 当滤波器丢失锁定的目标后, 持续跟踪多久目标
+    const double keep_look_time = 0.5;
+    // 火控, 可接受的yaw偏差百分比
+    const double yaw_allow_dif = 1.2;
+    // 火控, 可接受的pitch偏差百分比
+    const double pitch_allow_dif = 3.0;
+    const double bullet_speed = 28.0;
+    // 调整弹道
+    const double yaw_offset = -0.3;
+    // 调整弹道
+    const double pitch_offset = -0.3;
+
+    // 丢识别后允许一段时间内提供开火选择
+    const double target_valid_for_fire_time = 2;
+
+    const double max_tracker_dist = 7.0;
+    const double hight_shoot_dist = 5.0;
+  } PARAM;
+
+public:
+  explicit FireControlNode(const rclcpp::NodeOptions & options);
+
+private:
+  // ID Lock
+  int id_lock_ = -1;
+  rclcpp::Time id_lock_stamp_ = this->now();
+  // lock mode
+  int lock_mode_ = 0;
+  // now aim mode
+  std::string autoaim_mode_ = "normal";
+  // Enemy Sentry Invincible
+  bool enemy_sentry_invincible_ = true;
+  // Allow to Attack Outpost
+  bool allow_attack_outpost_ = true;
+
+  rclcpp::CallbackGroup::SharedPtr send_serial_group_ =
+    create_callback_group(rclcpp::CallbackGroupType::Reentrant);
+
+  rclcpp::Subscription<rm_msg::TrackedUnits>::SharedPtr sub_tracker_units_;
+  rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_spinning_units_;
+  rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_balance_spinning_units_;
+  rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_outpost_spinning_units_;
+  rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr send_serial_data_;
+  rclcpp::TimerBase::SharedPtr control_gimbal_timer_;
+  rclcpp::TimerBase::SharedPtr update_param_timer_;
+
+  // TF2
+  std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
+  std::shared_ptr<tf2_ros::TransformListener> tf2_listener_{nullptr};
+  std::unique_ptr<tf2_ros::TransformBroadcaster> tf2_broadcaster_;
+  std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
+
+  rm_msg::TrackedUnits linear_target_status_;
+  std::array<std::deque<rclcpp::Time>, 8> linear_chi_change_time_;
+  rm_msg::TrackedSpinningUnits spinning_target_status_;
+  std::shared_ptr<BulletSolve> bullet_solve_;
+
+  void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
+  void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
+  void tracked_balance_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units);
+  void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
+  void updateLockId();
+  void updateParams();
+  LinearResultUnit computeLinearAim();
+  SpinResultUnit computeSpinningAim();
+  void controlGimbalCallback();
+
+  // 根据云台角度, 计算和目标的偏差, 得出是否可以开火
+  int distanceEvaluate(
+    double armor_distance, const EulerAngle & shoot_euler_angle,
+    const EulerAngle & gimbal_eular_angle, ArmorSize armor_size);
+
+  EulerAngle getGimbalEulerAngle();
+  EulerAngle Quaterniond2EulerAngle(const Eigen::Quaterniond & q);
+
+  // unused
+  [[maybe_unused]]double getGimbalDist(const rm_msg::TrackedUnit & tracked_unit);
+  // unused
+  [[maybe_unused]]double getGimbalForwardDist(const rm_msg::TrackedUnit & tracked_unit);
+
+  // debug
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimx_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimy_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimz_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimyaw_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_shootid_;
+
+  constexpr inline double rad2deg(double rad) { return rad / M_PI * 180.0; }
+  constexpr inline double deg2rad(double deg) { return deg / 180.0 * M_PI; }
+  static inline double std_rad(double angle)
+  {
+    const double result = std::fmod(angle + M_PI, 2.0 * M_PI);
+    if (result <= 0.0) return result + M_PI;
+    return result - M_PI;
+  }
+  // constexpr inline double c(const double a, const double b) { return std::sqrt(a * a + b * b); }
+  // constexpr inline double csq(const double a, const double b) { return a * a + b * b; }
+  static inline rm_msg::TargetState updateLinearStatus(
+    const rm_msg::TargetState & status, const double dt)
+  {
+    auto s = status;
+    s.x += s.dx * dt;
+    s.y += s.dy * dt;
+    s.z += s.dz * dt;
+    return s;
+  }
+  static inline rm_msg::SpinningState updateSpinStatus(
+    const rm_msg::SpinningState & status, const double dt)
+  {
+    auto s = status;
+    s.center_x += s.center_dx * dt;
+    s.center_y += s.center_dy * dt;
+    s.center_z += s.center_dz * dt;
+    s.theta += s.dtheta * dt;
+    s.theta = std_rad(s.theta);
+    return s;
+  }
+};
+}  // namespace rm
+
+#endif  //FIRE_CONTROL_PACKAGE__FIRE_CONTROL_NODE_HPP_

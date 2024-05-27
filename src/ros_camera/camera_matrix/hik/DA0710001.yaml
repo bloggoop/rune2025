@@ -1,0 +1,28 @@
+image_width: 1440
+image_height: 1080
+camera_name: DA0710001
+camera_matrix:
+  rows: 3
+  cols: 3
+  data: [2363.82072,    0.     ,  725.0141 ,
+            0.     , 2358.63844,  550.9759 ,
+            0.     ,    0.     ,    1.     ]
+distortion_model: plumb_bob
+distortion_coefficients:
+  rows: 1
+  cols: 5
+  data: [-0.113516, 0.183782, -0.001049, -0.000100, 0.000000]
+rectification_matrix:
+  rows: 3
+  cols: 3
+  data: [1., 0., 0.,
+         0., 1., 0.,
+         0., 0., 1.]
+projection_matrix:
+  rows: 3
+  cols: 4
+  data: [2342.39161,    0.     ,  725.03004,    0.     ,
+            0.     , 2345.74653,  550.69528,    0.     ,
+            0.     ,    0.     ,    1.     ,    0.     ]
+
+#2024.4.4 11:27

@@ -1,0 +1,5 @@
+std_msgs/Header header
+string unit_type
+TrackedArmor tracked_armor
+bool is_tracked
+uint64 chi_square_count

@@ -1,0 +1,10 @@
+/recognition_package:
+  ros__parameters:
+    # 订阅-发布话题名
+    sub_image_topic_name:                  "/camera/front/capture"          # 订阅图像话题名
+    sub_camera_info_topic_name:            "/camera/front/camera_info"      # 订阅相机信息话题名
+    pub_armors_topic_name:                 "/autoaim/camera/units"                # 发布装甲板信息话题名
+    pub_debug_src_topic_name:              "/debug/src_image"              # 发布原图话题名
+    pub_debug_rec_topic_name:              "/debug/rec_image"              # 发布识别图话题名
+    pub_debug_classifier_input_topic_name: "/debug/classifier_input_image" # 发布数字识别输入图像话题名
+    pub_debug_expense_topic_name:          "/debug/expense"                # 发布执行时间表话题名
