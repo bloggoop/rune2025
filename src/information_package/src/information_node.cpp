@@ -46,10 +46,8 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
     t.transform.rotation.w = 1;
     tf2_static_broadcaster_->sendTransform(t);
 
-    detector_param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "recognition_package");
+    reco_param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "recognition_package");
     fc_param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "fire_control_package");
-    fc_param_client_outpost_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "fire_control_package");
-    fc_param_client_sentry_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "fire_control_package");
   }
   
   debug_dt_ =
@@ -89,13 +87,19 @@ void InformationNode::receiveCallback(
     tf2_broadcaster_->sendTransform(t);
 
     // Chnage Fire Control Params
-    const std::string autoaim_mode = receive_packet.autoaim_status == 0 ? "normal" : "autoaim";
+    const std::string autoaim_mode = autoaim_mode_map_.at(receive_packet.autoaim_status);
     const bool enemy_sentry_invincible = receive_packet.IsEnemySentryInvincible == 1U ? true : false;
     const bool allow_attack_outpost = receive_packet.AllowToAttackOutpost == 1U ? true : false;
     // RCLCPP_INFO(this->get_logger(), "IsEnemySentryInvincible: %d", enemy_sentry_invincible);
     if (autoaim_mode != autoaim_status_last)
     {
       setFCParamAsync(rclcpp::Parameter("autoaim_mode", autoaim_mode));
+      const int reco_status = (autoaim_mode == "autoaim" || autoaim_mode == "normal") ? 1 : 0;
+      if (reco_status != reco_status_last)
+      {
+        setRecoStatusAsync(rclcpp::Parameter("NodeStatus", reco_status));
+        reco_status_last = reco_status;
+      }
       autoaim_status_last = autoaim_mode;
     }
 
@@ -114,7 +118,7 @@ void InformationNode::receiveCallback(
     if (!initial_set_param_ || receive_packet.my_team != previous_my_team_color_)
     {
       const auto lightbar_color = receive_packet.my_team == RED_TEAM ? "Blue" : "Red";
-      setRecoParamAsync(rclcpp::Parameter("lightbar_color", lightbar_color));
+      setRecoColorAsync(rclcpp::Parameter("lightbar_color", lightbar_color));
       previous_my_team_color_ = receive_packet.my_team;
     }
 
@@ -185,32 +189,63 @@ void InformationNode::receiveCallback(
 
 void InformationNode::setRecoParamAsync(const rclcpp::Parameter & param)
 {
-  if (!detector_param_client_->service_is_ready())
+  if (!reco_param_client_->service_is_ready())
   {
     RCLCPP_WARN(get_logger(), "Service not ready, skipping parameter set");
     return;
   }
 
   if (
-    !set_param_future_.valid() ||
-    set_param_future_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-    {
+    !set_reco_color_future_.valid() ||
+    set_reco_color_future_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+  {
     RCLCPP_INFO(get_logger(), "Setting detect_color to %s...", param.as_string().c_str());
-    set_param_future_ = detector_param_client_->set_parameters(
+    set_reco_color_future_ = reco_param_client_->set_parameters(
       {param}, 
       [this, param](const ResultFuturePtr & results)
+      {
+        for (const auto& result : results.get())
         {
-          for (const auto& result : results.get())
+          if (!result.successful)
           {
-            if (!result.successful)
-            {
-              RCLCPP_ERROR(get_logger(), "Failed to set parameter: %s", result.reason.c_str());
-              return;
-            }
+            RCLCPP_ERROR(get_logger(), "Failed to set parameter: %s", result.reason.c_str());
+            return;
           }
-          RCLCPP_INFO(get_logger(), "Successfully set detect_color to %s!", param.as_string().c_str());
-          initial_set_param_ = true;
-        });
+        }
+        RCLCPP_INFO(get_logger(), "Successfully set detect_color to %s!", param.as_string().c_str());
+        initial_set_param_ = true;
+      });
+  }
+}
+
+void InformationNode::setRecoStatusAsync(const rclcpp::Parameter& param)
+{
+  if (!reco_param_client_->service_is_ready())
+  {
+    RCLCPP_WARN(get_logger(), "Service not ready, skipping parameter set");
+    return;
+  }
+
+  if (
+    !set_reco_status_future_.valid() ||
+    set_reco_status_future_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
+  {
+    RCLCPP_INFO(get_logger(), "Setting recognition status to %ld...", param.as_int());
+    set_reco_status_future_ = reco_param_client_->set_parameters(
+      {param}, 
+      [this, param](const ResultFuturePtr & results)
+      {
+        for (const auto& result : results.get())
+        {
+          if (!result.successful)
+          {
+            RCLCPP_ERROR(get_logger(), "Failed to set parameter: %s", result.reason.c_str());
+            return;
+          }
+        }
+        RCLCPP_INFO(get_logger(), "Successfully set recognition status to %ld!", param.as_int());
+        initial_set_param_ = true;
+      });
   }
 }
 
@@ -245,7 +280,7 @@ void InformationNode::setFCParamAsync(const rclcpp::Parameter & param)
 
 void InformationNode::setFCOutpostParamAsync(const rclcpp::Parameter & param)
 {
-  if (!fc_param_client_outpost_->service_is_ready())
+  if (!fc_param_client_->service_is_ready())
   {
     RCLCPP_WARN(get_logger(), "Service not ready, skipping parameter set");
     return;
@@ -253,28 +288,28 @@ void InformationNode::setFCOutpostParamAsync(const rclcpp::Parameter & param)
   if (
     !set_fc_param_future_outpost_.valid() ||
     set_fc_param_future_outpost_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-    {
+  {
     RCLCPP_INFO(get_logger(), "Setting attack outpost status to %d...", param.as_bool());
-    set_fc_param_future_outpost_ = fc_param_client_outpost_->set_parameters(
+    set_fc_param_future_outpost_ = fc_param_client_->set_parameters(
       {param},
       [this, param](const ResultFuturePtr & results)
+      {
+        for (const auto& result : results.get())
         {
-          for (const auto& result : results.get())
+          if (!result.successful)
           {
-            if (!result.successful)
-            {
-              RCLCPP_ERROR(get_logger(), "Failed to set parameter: %s", result.reason.c_str());
-              return;
-            }
+            RCLCPP_ERROR(get_logger(), "Failed to set parameter: %s", result.reason.c_str());
+            return;
           }
-          RCLCPP_INFO(get_logger(), "Successfully set attack outpost status to %d!", param.as_bool());
-        });
+        }
+        RCLCPP_INFO(get_logger(), "Successfully set attack outpost status to %d!", param.as_bool());
+      });
   }
 }
 
 void InformationNode::setFCSentryParamAsync(const rclcpp::Parameter & param)
 {
-  if (!fc_param_client_sentry_->service_is_ready())
+  if (!fc_param_client_->service_is_ready())
   {
     RCLCPP_WARN(get_logger(), "Service not ready, skipping parameter set");
     return;
@@ -282,22 +317,22 @@ void InformationNode::setFCSentryParamAsync(const rclcpp::Parameter & param)
   if (
     !set_fc_param_future_sentry_.valid() ||
     set_fc_param_future_sentry_.wait_for(std::chrono::seconds(0)) == std::future_status::ready)
-    {
+  {
     RCLCPP_INFO(get_logger(), "Setting attack sentry status to %d...", param.as_bool());
-    set_fc_param_future_sentry_ = fc_param_client_sentry_->set_parameters(
+    set_fc_param_future_sentry_ = fc_param_client_->set_parameters(
       {param},
       [this, param](const ResultFuturePtr & results)
+      {
+        for (const auto& result : results.get())
         {
-          for (const auto& result : results.get())
+          if (!result.successful)
           {
-            if (!result.successful)
-            {
-              RCLCPP_ERROR(get_logger(), "Failed to set parameter: %s", result.reason.c_str());
-              return;
-            }
+            RCLCPP_ERROR(get_logger(), "Failed to set parameter: %s", result.reason.c_str());
+            return;
           }
-          RCLCPP_INFO(get_logger(), "Successfully set attack sentry status to %d!", param.as_bool());
-        });
+        }
+        RCLCPP_INFO(get_logger(), "Successfully set attack sentry status to %d!", param.as_bool());
+      });
   }
 }
 
