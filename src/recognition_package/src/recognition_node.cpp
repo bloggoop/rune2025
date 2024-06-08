@@ -48,6 +48,13 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
       10);
   RCLCPP_INFO(this->get_logger(), "Create subscription and publisher over.");
 
+  using std::chrono_literals::operator""ms;
+  status_time_ = this->create_wall_timer(
+    200ms,
+    std::bind(&RecognitionNode::statusUpdate, this));
+  const int node_status = this->declare_parameter<int>("NodeStatus", 1);
+  node_status_ = (node_status == 1) ? NodeStatus::ON_ACTIVATE : NodeStatus::ON_DEACTIVATE;
+
   if (debug_)
   {
     RCLCPP_WARN(this->get_logger(), "Debug Mode.");
@@ -76,6 +83,44 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
   }
   RCLCPP_INFO(this->get_logger(), "Constructor over.");
   RCLCPP_INFO(this->get_logger(), "Recognition node start.");
+}
+
+void RecognitionNode::statusUpdate()
+{
+  const int node_status = this->get_parameter("NodeStatus").as_int();
+  const NodeStatus next_node_status = (node_status == 1) ? NodeStatus::ON_ACTIVATE : NodeStatus::ON_DEACTIVATE;
+  if (node_status_ != next_node_status)
+  {
+    if (next_node_status == NodeStatus::ON_ACTIVATE)
+    {
+      sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(
+        sub_image_topic_name_,
+        rclcpp::SensorDataQoS(),
+        std::bind(&RecognitionNode::imageCallback, this, std::placeholders::_1));
+
+    // Subscription camera_info_ messages.
+      sub_camera_info_ = this->create_subscription<sensor_msgs::msg::CameraInfo>(
+        sub_camera_info_topic_name_,
+        rclcpp::SensorDataQoS(),
+        std::bind(&RecognitionNode::cameraInfoCallback, this, std::placeholders::_1));
+      RCLCPP_WARN(this->get_logger(), "Recognition node status is activated.");
+    }
+    else
+    {
+      sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(
+        "/wait1",
+        rclcpp::SensorDataQoS(),
+        std::bind(&RecognitionNode::imageCallback, this, std::placeholders::_1));
+
+    // Subscription camera_info_ messages.
+      sub_camera_info_ = this->create_subscription<sensor_msgs::msg::CameraInfo>(
+        "/wait2",
+        rclcpp::SensorDataQoS(),
+        std::bind(&RecognitionNode::cameraInfoCallback, this, std::placeholders::_1));
+      RCLCPP_WARN(this->get_logger(), "Recognition node status is deactivated.");
+    }
+    node_status_ = next_node_status;
+  }
 }
 
 void RecognitionNode::detect(

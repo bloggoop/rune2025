@@ -94,6 +94,15 @@ concept Rect = requires(T &t)
 class RecognitionNode : public rclcpp::Node
 {
   /**
+   * @brief 节点状态
+  */
+  enum class NodeStatus
+  {
+    ON_DEACTIVATE = 0, /**< 停用*/
+    ON_ACTIVATE   = 1  /**< 激活*/
+  };
+
+  /**
  * @brief 物体颜色
  */
   enum class LightColor
@@ -249,6 +258,7 @@ private:
   std::string pub_debug_rec_topic_name_              = "/debug/rec_image";
   std::string pub_debug_classifier_input_topic_name_ = "/debug/classifier_input_image";
   std::string pub_debug_expense_topic_name_          = "/debug/expense";
+  NodeStatus   node_status_  = NodeStatus::ON_ACTIVATE;      /**< 节点状态 */
   LightColor   enemy_color_ = LightColor::RED;              /**< 敌方颜色 */
   Params       params_        {};                           /**< 自瞄参数 */
   CameraInfo   camera_info_   {};                           /**< 相机参数 */
@@ -272,6 +282,7 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr       pub_units_;
 
   rclcpp::TimerBase::SharedPtr                                            time_;
+  rclcpp::TimerBase::SharedPtr                                            status_time_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::DebugExpense>::SharedPtr pub_debug_expense_;
   image_transport::Publisher                                              debug_src_image_pub_;
   image_transport::Publisher                                              debug_rec_image_pub_;
@@ -360,6 +371,8 @@ private:
   void
   cameraInfoCallback(const sensor_msgs::msg::CameraInfo::ConstSharedPtr & camera_info_msg);
 
+  void statusUpdate();
+  
   /**
      * @brief 从ROS2参数服务器定义参数
      */
