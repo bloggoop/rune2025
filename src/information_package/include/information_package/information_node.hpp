@@ -60,7 +60,8 @@ private:
   rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr pub_imu_;
 
   void receiveCallback(const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data);
-  void setRecoParamAsync(const rclcpp::Parameter & param);
+  void setRecoColorAsync(const rclcpp::Parameter & param);
+  void setRecoStatusAsync(const rclcpp::Parameter & param);
   void setFCParamAsync(const rclcpp::Parameter & param);
   void setFCOutpostParamAsync(const rclcpp::Parameter & param);
   void setFCSentryParamAsync(const rclcpp::Parameter & param);
@@ -71,21 +72,26 @@ private:
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
 
   // Params
+  std::unordered_map<uint8_t, std::string> autoaim_mode_map_ =
+    {{0x00, "normal"},
+     {0x01, "autoaim"},
+     {0x02, "rune"}};
   using ResultFuturePtr = std::shared_future<std::vector<rcl_interfaces::msg::SetParametersResult>>;
   bool initial_set_param_ = false;
   uint8_t previous_my_team_color_ = NONE_TEAM;
-  rclcpp::AsyncParametersClient::SharedPtr detector_param_client_;
-  ResultFuturePtr set_param_future_;
+  rclcpp::AsyncParametersClient::SharedPtr reco_param_client_;
+  ResultFuturePtr set_reco_color_future_;
+
+  int reco_status_last = 1;
+  ResultFuturePtr set_reco_status_future_;
 
   rclcpp::AsyncParametersClient::SharedPtr fc_param_client_;
   ResultFuturePtr set_fc_param_future_;
   std::string autoaim_status_last{};
 
-  rclcpp::AsyncParametersClient::SharedPtr fc_param_client_outpost_;
   ResultFuturePtr set_fc_param_future_outpost_;
   bool allow_attack_outpost_last = false;
 
-  rclcpp::AsyncParametersClient::SharedPtr fc_param_client_sentry_;
   ResultFuturePtr set_fc_param_future_sentry_;
   bool sentry_invincible_last = true;
 
