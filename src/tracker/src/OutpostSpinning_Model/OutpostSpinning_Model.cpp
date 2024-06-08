@@ -168,7 +168,7 @@ void OutpostSpinning_Model::unitsCallback(
       outpost_tracker_.target_status = TargetStatus::TRACK;
     }
     {
-      if (outpost_tracker_.ekf == nullptr)
+      if (!outpost_tracker_.ekf->isnormal())
       {
         RCLCPP_WARN(this->get_logger(), "op_ekf is not normal, reset.");
         outpost_tracker_.target_status = TargetStatus::LOST;
