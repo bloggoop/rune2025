@@ -136,6 +136,19 @@ namespace Outpost_Model
             sigma_m_theta=Noise(6);
         }
 
+        bool isnormal()
+        {
+            if (!S_e.array().isFinite().any()) return false;
+            if (!S_p.array().isFinite().any()) return false;
+            if (!M_p.array().isFinite().any()) return false;
+            if (!A.array().isFinite().any())  return false;
+            if (!H.array().isFinite().any())  return false;
+            if (!P.array().isFinite().any())  return false;
+            if (!Q.array().isFinite().any())  return false;
+            if (!R.array().isFinite().any())  return false;
+            if (!K.array().isFinite().any())  return false;
+            return true;
+        }
         State S_e;
         State S_p;
         Measure M_p;
