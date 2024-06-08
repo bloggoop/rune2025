@@ -187,7 +187,7 @@ void InformationNode::receiveCallback(
   }
 }
 
-void InformationNode::setRecoParamAsync(const rclcpp::Parameter & param)
+void InformationNode::setRecoColorAsync(const rclcpp::Parameter & param)
 {
   if (!reco_param_client_->service_is_ready())
   {
