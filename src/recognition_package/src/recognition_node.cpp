@@ -107,16 +107,10 @@ void RecognitionNode::statusUpdate()
     }
     else
     {
-      sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(
-        "/wait1",
-        rclcpp::SensorDataQoS(),
-        std::bind(&RecognitionNode::imageCallback, this, std::placeholders::_1));
-
-    // Subscription camera_info_ messages.
-      sub_camera_info_ = this->create_subscription<sensor_msgs::msg::CameraInfo>(
-        "/wait2",
-        rclcpp::SensorDataQoS(),
-        std::bind(&RecognitionNode::cameraInfoCallback, this, std::placeholders::_1));
+      sub_image_->clear_on_new_intra_process_message_callback();
+      sub_image_.reset();
+      sub_camera_info_->clear_on_new_intra_process_message_callback();
+      sub_camera_info_.reset();
       RCLCPP_WARN(this->get_logger(), "Recognition node status is deactivated.");
     }
     node_status_ = next_node_status;
