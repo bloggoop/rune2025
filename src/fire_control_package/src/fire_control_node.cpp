@@ -316,6 +316,7 @@ void FireControlNode::controlGimbalCallback()
   // RCLCPP_INFO(this->get_logger(), "star %d  ltar %d", sTar.ok, lTar.ok);
   if (sTar.ok == false && lTar.ok == false) // 两个滤波器都没有对应编号的装甲板数据
   {
+    //TODO: 修复自瞄与打符竞争串口问题
     id_lock_ = -1;
     send_packet.target_status = 0;
     send_packet.health_check = 1;
