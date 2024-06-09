@@ -1,0 +1,6 @@
+/rune/control_node:
+  ros__parameters:
+    yaw_compensation: 0.008 # yaw补偿
+    pitch_compensation: -0.003 # pitch补偿
+    buttle_speed: 28.0 # 弹速
+    shoot_frequency: 4 # 射频
