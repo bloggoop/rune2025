@@ -540,28 +540,59 @@ void FireControlNode::updateLockId()
     }
   }
 
+  static_assert(ROBOT_TYPE == 0 || ROBOT_TYPE == 1 || ROBOT_TYPE == 2, "Unknown ROBOT_TYPE");
+  if constexpr (ROBOT_TYPE == 0)
+  {
+    id_lock_ = getLockIdForSentry(id_lock_, now_stamp, ls, ss);
+  }
+  else if constexpr (ROBOT_TYPE == 1)
+  {
+    /* code */
+  }
+  else if constexpr (ROBOT_TYPE == 2)
+  {
+    /* code */
+  }
+  else
+  {
+    // TODO: Wait for compiler update fix.
+    // static_assert(false, "Unknown ROBOT_TYPE");
+  }
+}
+
+int FireControlNode::getLockIdForSentry
+(int last_lock_id, const rclcpp::Time& now_stamp, const rm_msg::TrackedUnits& ls, const rm_msg::TrackedSpinningUnits& ss)
+{
+  int now_lock_id = -1;
   // 如果锁定过时，取消锁定
   if ((now_stamp - id_lock_stamp_).seconds() > PARAM.keep_look_time)
   {
-    id_lock_ = -1;
+    now_lock_id = -1;
   }
 
   // Update id_lock stamp
   const auto updateIdLockStamp =
   [&, this]()
   {
-    if (
-      ls.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
+    // Protect id range
+    if (now_lock_id < 0 || now_lock_id > 7)
     {
-      id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
+      RCLCPP_ERROR(this->get_logger(), "updateIdLockStamp: ID Lock Out of Range.");
+      now_lock_id = -1;
+      return;
+    }
+    if (
+      ls.tracked_units.at(now_lock_id).is_tracked &&
+      id_lock_stamp_ < ls.tracked_units.at(now_lock_id).header.stamp)
+    {
+      id_lock_stamp_ = ls.tracked_units.at(now_lock_id).header.stamp;
     }
 
     if (
-      ss.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
+      ss.tracked_units.at(now_lock_id).is_tracked &&
+      id_lock_stamp_ < ss.tracked_units.at(now_lock_id).header.stamp)
     {
-      id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
+      id_lock_stamp_ = ss.tracked_units.at(now_lock_id).header.stamp;
     }
   };
 
@@ -569,19 +600,18 @@ void FireControlNode::updateLockId()
   if (ls.tracked_units.at(label_2_index.at("One")).is_tracked ||
       ss.tracked_units.at(label_2_index.at("One")).is_tracked)
   {
-    id_lock_ = label_2_index.at("One");
+    now_lock_id = label_2_index.at("One");
     updateIdLockStamp();
-    return;
+    return now_lock_id;
   }
 
   // 如果已经锁定了敌方
-  if (id_lock_ != -1)
+  if (last_lock_id != -1)
   { // 则更新锁定的time stamp
-    if (0 > id_lock_ || id_lock_ > 7)
+    if (0 > last_lock_id || last_lock_id > 7)
     {
-      RCLCPP_ERROR(this->get_logger(), "ID Lock Out of Range.");
-      id_lock_ = -1;
-      return;
+      RCLCPP_ERROR(this->get_logger(), "last_lock_id Out of Range.");
+      return -1;
     }
     updateIdLockStamp();
   }
@@ -639,10 +669,24 @@ void FireControlNode::updateLockId()
         }
       }
     }
-    if (min_index == -1) return;
-    id_lock_ = min_index;
+    if (min_index == -1) return -1;
+    now_lock_id = min_index;
     updateIdLockStamp();
   }
+
+  return now_lock_id;
+}
+
+int FireControlNode::getLockIdForHero
+(int last_lock_id, const rclcpp::Time& now_stamp, const rm_msg::TrackedUnits& ls, const rm_msg::TrackedSpinningUnits& ss)
+{
+  return getLockIdForSentry(last_lock_id, now_stamp, ls, ss);
+}
+
+int FireControlNode::getLockIdForInfantry
+(int last_lock_id, const rclcpp::Time& now_stamp, const rm_msg::TrackedUnits& ls, const rm_msg::TrackedSpinningUnits& ss)
+{
+  return getLockIdForSentry(last_lock_id, now_stamp, ls, ss);
 }
 
 int FireControlNode::distanceEvaluate(
