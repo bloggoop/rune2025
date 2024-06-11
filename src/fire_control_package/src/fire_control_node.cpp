@@ -538,26 +538,6 @@ void FireControlNode::updateLockId()
     {
       ssUnit.is_tracked = false;
     }
-
-    // 考虑了一下, 选择相信tracker
-    // if (ssUnit.is_tracked)
-    // { // 删除不合理的tracker
-    //   std::string trackType = ssUnit.unit_type;
-    //   if (
-    //     trackType == "Hero" || trackType == "Engineer" || trackType == "Sentry" ||
-    //     trackType == "ODWInfantry")
-    //   {
-    //     if (
-    //       ssUnit.spinning_state.r1 < -0.8 || ssUnit.spinning_state.r1 > 0.7 ||
-    //       ssUnit.spinning_state.r2 < -0.8 || ssUnit.spinning_state.r2 > 0.7)
-    //       ssUnit.is_tracked = false;
-    //   }
-    //   if (trackType == "BalanceInfantry" || trackType == "Outpost")
-    //   {
-    //     if (ssUnit.spinning_state.r1 < -0.7 || ssUnit.spinning_state.r1 > 0.7)
-    //       ssUnit.is_tracked = false;
-    //   }
-    // }
   }
 
   // 如果锁定过时，取消锁定
