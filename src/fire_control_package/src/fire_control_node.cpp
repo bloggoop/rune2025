@@ -6,6 +6,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
 : Node("tracker_node", options)
 {
   RCLCPP_INFO(this->get_logger(), "Fire Control Node start...");
+  RCLCPP_WARN(this->get_logger(), "ROBOT ID is %d", ROBOT_TYPE);
 
   autoaim_mode_ = this->declare_parameter<std::string>("autoaim_mode", "normal");
   enemy_sentry_invincible_ = this->declare_parameter<bool>("enemy_sentry_invincible", true);
