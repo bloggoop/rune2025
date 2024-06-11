@@ -415,7 +415,7 @@ void FireControlNode::controlGimbalCallback()
     const bool validE =
       (this->now() - linear_target_status_.tracked_units.at(id_lock_).header.stamp).seconds() <
       PARAM.target_valid_for_fire_time;
-    if (disE == 1)
+    if (disE == 1 && bulletFlyE && validE)
     {
       doFire = 1;
     }
