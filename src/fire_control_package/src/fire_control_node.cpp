@@ -546,11 +546,10 @@ void FireControlNode::updateLockId()
     id_lock_ = -1;
   }
 
-  // 如果英雄已经被追踪了，优先锁定英雄
-  if (ls.tracked_units.at(label_2_index.at("One")).is_tracked ||
-      ss.tracked_units.at(label_2_index.at("One")).is_tracked)
+  // Update id_lock stamp
+  const auto updateIdLockStamp =
+  [&, this]()
   {
-    id_lock_ = label_2_index.at("One");
     if (
       ls.tracked_units.at(id_lock_).is_tracked &&
       id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
@@ -564,6 +563,14 @@ void FireControlNode::updateLockId()
     {
       id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
     }
+  };
+
+  // 如果英雄已经被追踪了，优先锁定英雄
+  if (ls.tracked_units.at(label_2_index.at("One")).is_tracked ||
+      ss.tracked_units.at(label_2_index.at("One")).is_tracked)
+  {
+    id_lock_ = label_2_index.at("One");
+    updateIdLockStamp();
     return;
   }
 
@@ -576,18 +583,7 @@ void FireControlNode::updateLockId()
       id_lock_ = -1;
       return;
     }
-    if (
-      ls.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
-    {
-      id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
-    }
-    if (
-      ss.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
-    {
-      id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
-    }
+    updateIdLockStamp();
   }
   else // 如果没有锁定敌方
   { // 寻找可以锁定的敌方
@@ -645,18 +641,7 @@ void FireControlNode::updateLockId()
     }
     if (min_index == -1) return;
     id_lock_ = min_index;
-    if (
-      ls.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
-    {
-      id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
-    }
-    if (
-      ss.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
-    {
-      id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
-    }
+    updateIdLockStamp();
   }
 }
 
