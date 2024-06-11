@@ -415,7 +415,7 @@ void FireControlNode::controlGimbalCallback()
     const bool validE =
       (this->now() - linear_target_status_.tracked_units.at(id_lock_).header.stamp).seconds() <
       PARAM.target_valid_for_fire_time;
-    if (disE == 1)
+    if (disE == 1 && bulletFlyE && validE)
     {
       doFire = 1;
     }
@@ -538,26 +538,6 @@ void FireControlNode::updateLockId()
     {
       ssUnit.is_tracked = false;
     }
-
-    // 考虑了一下, 选择相信tracker
-    // if (ssUnit.is_tracked)
-    // { // 删除不合理的tracker
-    //   std::string trackType = ssUnit.unit_type;
-    //   if (
-    //     trackType == "Hero" || trackType == "Engineer" || trackType == "Sentry" ||
-    //     trackType == "ODWInfantry")
-    //   {
-    //     if (
-    //       ssUnit.spinning_state.r1 < -0.8 || ssUnit.spinning_state.r1 > 0.7 ||
-    //       ssUnit.spinning_state.r2 < -0.8 || ssUnit.spinning_state.r2 > 0.7)
-    //       ssUnit.is_tracked = false;
-    //   }
-    //   if (trackType == "BalanceInfantry" || trackType == "Outpost")
-    //   {
-    //     if (ssUnit.spinning_state.r1 < -0.7 || ssUnit.spinning_state.r1 > 0.7)
-    //       ssUnit.is_tracked = false;
-    //   }
-    // }
   }
 
   // 如果锁定过时，取消锁定
@@ -566,11 +546,10 @@ void FireControlNode::updateLockId()
     id_lock_ = -1;
   }
 
-  // 如果英雄已经被追踪了，优先锁定英雄
-  if (ls.tracked_units.at(label_2_index.at("One")).is_tracked ||
-      ss.tracked_units.at(label_2_index.at("One")).is_tracked)
+  // Update id_lock stamp
+  const auto updateIdLockStamp =
+  [&, this]()
   {
-    id_lock_ = label_2_index.at("One");
     if (
       ls.tracked_units.at(id_lock_).is_tracked &&
       id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
@@ -584,6 +563,14 @@ void FireControlNode::updateLockId()
     {
       id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
     }
+  };
+
+  // 如果英雄已经被追踪了，优先锁定英雄
+  if (ls.tracked_units.at(label_2_index.at("One")).is_tracked ||
+      ss.tracked_units.at(label_2_index.at("One")).is_tracked)
+  {
+    id_lock_ = label_2_index.at("One");
+    updateIdLockStamp();
     return;
   }
 
@@ -596,18 +583,7 @@ void FireControlNode::updateLockId()
       id_lock_ = -1;
       return;
     }
-    if (
-      ls.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
-    {
-      id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
-    }
-    if (
-      ss.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
-    {
-      id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
-    }
+    updateIdLockStamp();
   }
   else // 如果没有锁定敌方
   { // 寻找可以锁定的敌方
@@ -665,18 +641,7 @@ void FireControlNode::updateLockId()
     }
     if (min_index == -1) return;
     id_lock_ = min_index;
-    if (
-      ls.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
-    {
-      id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
-    }
-    if (
-      ss.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
-    {
-      id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
-    }
+    updateIdLockStamp();
   }
 }
 
