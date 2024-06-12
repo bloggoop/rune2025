@@ -7,6 +7,10 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
 : Node("information_node", options)
 {
   RCLCPP_INFO(this->get_logger(), "Information Node start...");
+  RCLCPP_INFO(this->get_logger(), "Update Params...");
+  declareParams();
+  checkParams();
+  RCLCPP_INFO(this->get_logger(), "Update Params successfull");
 
   rclcpp::PublisherOptions send_options;
   pub_imu_ = this->create_publisher<sensor_msgs::msg::Imu>("/imu_stm32", 10, send_options);
@@ -21,63 +25,54 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
   tf2_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
   tf2_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
   tf2_static_broadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
-  // Eigen::Matrix3d imu_2_opencvCam;
-  // imu_2_opencvCam << -0.06831,   -0.98616, -0.151067,
-  //       0.01146,   0.01506,   -0.98852,
-  //       0.9976,    -0.069259,   0.00102;
-  // Eigen::Matrix3d opencvCam_2_rosCam;
-  // opencvCam_2_rosCam <<
-  // 0,  0,  1,
-  // -1, 0,  0,
-  // 0,  -1, 0;
-  // Eigen::Quaterniond MOTHER_FUCKER(opencvCam_2_rosCam.inverse()*imu_2_opencvCam.inverse());
 
+  // Gimbal Frame To Camera Frame
   {
-    geometry_msgs::msg::TransformStamped t;
-    t.header.stamp    = rclcpp::Time(0);
-    t.header.frame_id = "gimbal_frame";
-    t.child_frame_id  = "camera_frame";
-    /* ------------------------------------------- sentry ------------------------------------------- */
-    // {
-    //   t.transform.translation.x = 2.82 / 1.0e3;
-    //   t.transform.translation.y = 0.0 / 1.0e3;
-    //   t.transform.translation.z = 33.98 / 1.0e3;
-    // }
-    // {
-    //   t.transform.translation.x = 130.99 / 1.0e3;
-    //   t.transform.translation.y = 0.0 / 1.0e3;
-    //   t.transform.translation.z = 86.01 / 1.0e3;
-    // }
-    /* ------------------------------------------ infantry ------------------------------------------ */
-    {
-      t.transform.translation.x = 63.58 / 1.0e3;
-      t.transform.translation.y = 34.95 / 1.0e3;
-      t.transform.translation.z = 44.30 / 1.0e3;
-    }
-    /* ------------------------------------------- balance ------------------------------------------ */
-    // {
-    //   t.transform.translation.x = 80.86 / 1.0e3;
-    //   t.transform.translation.y = 55.31 / 1.0e3;
-    //   t.transform.translation.z = 52.00 / 1.0e3;
-    // }
+    geometry_msgs::msg::TransformStamped gimbal2camera;
+    gimbal2camera.header.stamp    = rclcpp::Time(0);
+    gimbal2camera.header.frame_id = "gimbal_frame";
+    gimbal2camera.child_frame_id  = "camera_frame";
 
-    t.transform.rotation.x = 0;
-    t.transform.rotation.y = 0;
-    t.transform.rotation.z = 0;
-    t.transform.rotation.w = 1;
-    tf2_static_broadcaster_->sendTransform(t);
+    auto& tf = gimbal2camera.transform;
+    tf.translation.x = this->get_parameter("gimbal2camera/translation/x").as_double();
+    tf.translation.y = this->get_parameter("gimbal2camera/translation/y").as_double();
+    tf.translation.z = this->get_parameter("gimbal2camera/translation/z").as_double();
+    tf.rotation.x    = this->get_parameter("gimbal2camera/rotation/x").as_double();
+    tf.rotation.y    = this->get_parameter("gimbal2camera/rotation/y").as_double();
+    tf.rotation.z    = this->get_parameter("gimbal2camera/rotation/z").as_double();
+    tf.rotation.w    = this->get_parameter("gimbal2camera/rotation/w").as_double();
 
-    reco_param_client_ =
-      std::make_shared<rclcpp::AsyncParametersClient>(this, "recognition_package");
-    fc_param_client_ =
-      std::make_shared<rclcpp::AsyncParametersClient>(this, "fire_control_package");
-    rune_reco_param_client_ =
-      std::make_shared<rclcpp::AsyncParametersClient>(this, "/rune/recognition_node");
-    rune_fc_param_client_ =
-      std::make_shared<rclcpp::AsyncParametersClient>(this, "/rune/prediction_node");
-    camera_param_client_ = std::make_shared<rclcpp::AsyncParametersClient>(this, "hk_camera");
+    tf2_static_broadcaster_->sendTransform(gimbal2camera);
   }
 
+  // Gimbal Frame To Video Transmitter Frame
+  {
+    geometry_msgs::msg::TransformStamped gimbal2VT;
+    gimbal2VT.header.stamp    = rclcpp::Time(0);
+    gimbal2VT.header.frame_id = "gimbal_frame";
+    gimbal2VT.child_frame_id  = "VT_frame";
+
+    auto& tf = gimbal2VT.transform;
+    tf.translation.x = this->get_parameter("gimbal2VT/translation/x").as_double();
+    tf.translation.y = this->get_parameter("gimbal2VT/translation/y").as_double();
+    tf.translation.z = this->get_parameter("gimbal2VT/translation/z").as_double();
+    tf.rotation.x    = this->get_parameter("gimbal2VT/rotation/x").as_double();
+    tf.rotation.y    = this->get_parameter("gimbal2VT/rotation/y").as_double();
+    tf.rotation.z    = this->get_parameter("gimbal2VT/rotation/z").as_double();
+    tf.rotation.w    = this->get_parameter("gimbal2VT/rotation/w").as_double();
+    tf2_static_broadcaster_->sendTransform(gimbal2VT);
+  }
+
+  reco_param_client_ =
+    std::make_shared<rclcpp::AsyncParametersClient>(this, "recognition_package");
+  fc_param_client_ =
+    std::make_shared<rclcpp::AsyncParametersClient>(this, "fire_control_package");
+  rune_reco_param_client_ =
+    std::make_shared<rclcpp::AsyncParametersClient>(this, "/rune/recognition_node");
+  rune_fc_param_client_ =
+    std::make_shared<rclcpp::AsyncParametersClient>(this, "/rune/prediction_node");
+  camera_param_client_ =
+    std::make_shared<rclcpp::AsyncParametersClient>(this, "hk_camera");
   debug_dt_ =
     this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
 }
