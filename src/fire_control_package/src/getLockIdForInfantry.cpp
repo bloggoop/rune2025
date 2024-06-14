@@ -13,7 +13,8 @@ int FireControlNode::getLockIdForInfantry
   }
 
   // 如果操作手右键松开，则清空锁定
-  if(autoaim_mode == "normal")
+  autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
+  if(autoaim_mode_ == "normal")
   {
     return -1;
   }
