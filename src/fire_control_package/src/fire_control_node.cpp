@@ -548,7 +548,7 @@ void FireControlNode::updateLockId()
   }
   else if constexpr (ROBOT_TYPE == 1)
   {
-    /* code */
+    id_lock_ = getLockIdForHero(id_lock_, now_stamp, ls, ss);
   }
   else if constexpr (ROBOT_TYPE == 2)
   {
