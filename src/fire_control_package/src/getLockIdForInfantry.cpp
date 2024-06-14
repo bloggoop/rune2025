@@ -71,18 +71,18 @@ int FireControlNode::getLockIdForInfantry
       对于步兵来说，操作手的意愿为最高优先级，故使用最靠近图传中心的目标
     */
     const auto odom2VT =
-      [this](const std::array<double, 3>& odom_p, const rclcpp::Time& stamp)
+      [this](const std::array<double, 3>& odom_p, const rclcpp::Time& stamp)->std::array<double, 3>
       {
         geometry_msgs::msg::PoseStamped odom_frame_pose;
         odom_frame_pose.header.frame_id = "odom_frame"; 
-        odom_frame_pose.pose.position.x = odom_p.x;
-        odom_frame_pose.pose.position.y = odom_p.y;
-        odom_frame_pose.pose.position.z = odom_p.z;
+        odom_frame_pose.pose.position.x = odom_p.at(0);
+        odom_frame_pose.pose.position.y = odom_p.at(1);
+        odom_frame_pose.pose.position.z = odom_p.at(2);
         odom_frame_pose.header.stamp = stamp;
 
         geometry_msgs::msg::PoseStamped VT_frame_pose;
-        gimbal_frame_pose.header.frame_id = "VT_frame";
-        gimbal_frame_pose.header.stamp = stamp;
+        VT_frame_pose.header.frame_id = "VT_frame";
+        VT_frame_pose.header.stamp = stamp;
         try
         {
           tf2_buffer_->transform(odom_frame_pose, VT_frame_pose, "VT_frame");
@@ -97,7 +97,7 @@ int FireControlNode::getLockIdForInfantry
         }
         const auto& p = VT_frame_pose.pose.position;
         return {p.x, p.y, p.z};
-      }
+      };
 
 
     double min_dist = std::numeric_limits<double>::infinity();
@@ -109,15 +109,15 @@ int FireControlNode::getLockIdForInfantry
 
       // 信任线性模型收敛的距离
       const auto& target_state = lsUnit.tracked_armor.target_state;
-      const auto& VT_p = odom2VT({target_state.x, target_state.y, target_state.z}, lsUnit.header.stamp);
+      const auto [VT_px, VT_py, VT_pz] = odom2VT({target_state.x, target_state.y, target_state.z}, lsUnit.header.stamp);
       const auto& target_dist = std::sqrt(
-        VT_p.y*VT_p.y + VT_p.z*VT_p.z);
+        VT_py*VT_py + VT_pz*VT_pz);
 
       if (lsUnit.is_tracked)
       {
         const auto& s = lsUnit.tracked_armor.target_state;
-        const auto& VT_p = odom2VT({s.x, s.y, s.z}, lsUnit.header.stamp);
-        const double dist = std::sqrt(VT_p.y*VT_p.y + VT_p.z*VT_p.z);
+        const auto [VT_px, VT_py, VT_pz] = odom2VT({s.x, s.y, s.z}, lsUnit.header.stamp);
+        const double dist = std::sqrt(VT_py*VT_py + VT_pz*VT_pz);
         if (dist < min_dist)
         {
           min_dist = dist;
@@ -127,8 +127,8 @@ int FireControlNode::getLockIdForInfantry
       if (ssUnit.is_tracked)
       {
         const auto& s = ssUnit.spinning_state;
-        const auto& VT_p = odom2VT({s.x, s.y, s.z}, lsUnit.header.stamp);
-        const double dist = std::sqrt(VT_p.y*VT_p.y + VT_p.z*VT_p.z);
+        const auto [VT_px, VT_py, VT_pz] = odom2VT({s.center_x, s.center_y, s.center_z}, lsUnit.header.stamp);
+        const double dist = std::sqrt(VT_py*VT_py + VT_pz*VT_pz);
         if (dist < min_dist)
         {
           min_dist = dist;
