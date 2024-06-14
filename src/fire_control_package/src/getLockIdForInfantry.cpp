@@ -61,6 +61,7 @@ int FireControlNode::getLockIdForInfantry
       RCLCPP_ERROR(this->get_logger(), "last_lock_id Out of Range.");
       return -1;
     }
+    now_lock_id = last_lock_id;
     updateIdLockStamp();
   }
   else // 如果没有锁定敌方
