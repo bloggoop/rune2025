@@ -5,6 +5,6 @@ namespace rm
 int FireControlNode::getLockIdForHero
 (int last_lock_id, const rclcpp::Time& now_stamp, const rm_msg::TrackedUnits& ls, const rm_msg::TrackedSpinningUnits& ss)
 {
-  return getLockIdForSentry(last_lock_id, now_stamp, ls, ss);
+  return getLockIdForInfantry(last_lock_id, now_stamp, ls, ss);
 }
 }
