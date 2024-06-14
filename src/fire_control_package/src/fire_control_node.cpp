@@ -552,7 +552,7 @@ void FireControlNode::updateLockId()
   }
   else if constexpr (ROBOT_TYPE == 2)
   {
-    /* code */
+    id_lock_ = getLockIdForInfantry(id_lock_, now_stamp, ls, ss);
   }
   else
   {
