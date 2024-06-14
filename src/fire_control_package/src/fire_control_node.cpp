@@ -6,6 +6,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
 : Node("tracker_node", options)
 {
   RCLCPP_INFO(this->get_logger(), "Fire Control Node start...");
+  RCLCPP_WARN(this->get_logger(), "ROBOT ID is %d", ROBOT_TYPE);
 
   autoaim_mode_ = this->declare_parameter<std::string>("autoaim_mode", "normal");
   enemy_sentry_invincible_ = this->declare_parameter<bool>("enemy_sentry_invincible", true);
@@ -540,108 +541,23 @@ void FireControlNode::updateLockId()
     }
   }
 
-  // 如果锁定过时，取消锁定
-  if ((now_stamp - id_lock_stamp_).seconds() > PARAM.keep_look_time)
+  static_assert(ROBOT_TYPE == 0 || ROBOT_TYPE == 1 || ROBOT_TYPE == 2, "Unknown ROBOT_TYPE");
+  if constexpr (ROBOT_TYPE == 0)
   {
-    id_lock_ = -1;
+    id_lock_ = getLockIdForSentry(id_lock_, now_stamp, ls, ss);
   }
-
-  // Update id_lock stamp
-  const auto updateIdLockStamp =
-  [&, this]()
+  else if constexpr (ROBOT_TYPE == 1)
   {
-    if (
-      ls.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ls.tracked_units.at(id_lock_).header.stamp)
-    {
-      id_lock_stamp_ = ls.tracked_units.at(id_lock_).header.stamp;
-    }
-
-    if (
-      ss.tracked_units.at(id_lock_).is_tracked &&
-      id_lock_stamp_ < ss.tracked_units.at(id_lock_).header.stamp)
-    {
-      id_lock_stamp_ = ss.tracked_units.at(id_lock_).header.stamp;
-    }
-  };
-
-  // 如果英雄已经被追踪了，优先锁定英雄
-  if (ls.tracked_units.at(label_2_index.at("One")).is_tracked ||
-      ss.tracked_units.at(label_2_index.at("One")).is_tracked)
+    id_lock_ = getLockIdForHero(id_lock_, now_stamp, ls, ss);
+  }
+  else if constexpr (ROBOT_TYPE == 2)
   {
-    id_lock_ = label_2_index.at("One");
-    updateIdLockStamp();
-    return;
+    id_lock_ = getLockIdForInfantry(id_lock_, now_stamp, ls, ss);
   }
-
-  // 如果已经锁定了敌方
-  if (id_lock_ != -1)
-  { // 则更新锁定的time stamp
-    if (0 > id_lock_ || id_lock_ > 7)
-    {
-      RCLCPP_ERROR(this->get_logger(), "ID Lock Out of Range.");
-      id_lock_ = -1;
-      return;
-    }
-    updateIdLockStamp();
-  }
-  else // 如果没有锁定敌方
-  { // 寻找可以锁定的敌方
-    double min_dist = std::numeric_limits<double>::infinity();
-    int min_index = -1;
-    for (int unit_id = 0; unit_id < 8; unit_id++)
-    {
-      // 不允许打前哨站
-      if (unit_id == label_2_index.at("Outpost"))
-      {
-        if (!allow_attack_outpost_) continue;
-      } 
-      // 不允许打无敌哨兵
-      // 读裁判系统有问题，强制不打
-      if (unit_id == label_2_index.at("Sentry"))
-      {
-        continue;
-      }
-      
-      const auto & lsUnit = ls.tracked_units.at(unit_id);
-      const auto & ssUnit = ss.tracked_units.at(unit_id);
-
-      // 信任线性模型收敛的距离
-      const auto& target_state = lsUnit.tracked_armor.target_state;
-      const auto& target_dist = std::sqrt(
-        target_state.x*target_state.x+
-        target_state.y*target_state.y+
-        target_state.z*target_state.z);
-      // 距离过远弹道差
-      if (target_dist > PARAM.max_tracker_dist)
-      {
-        continue;
-      }
-
-      if (lsUnit.is_tracked)
-      {
-        const auto& s = lsUnit.tracked_armor.target_state;
-        const double dist = std::sqrt(s.x*s.x + s.y*s.y + s.z*s.z);
-        if (dist < min_dist)
-        {
-          min_dist = dist;
-          min_index = unit_id;
-        }
-      }
-      if (ssUnit.is_tracked)
-      {
-        const auto& s = ssUnit.spinning_state;
-        const double dist = std::sqrt(s.center_x*s.center_x + s.center_y*s.center_y + s.center_z*s.center_z);
-        if (dist < min_dist)
-        {
-          min_dist = dist;
-          min_index = unit_id;
-        }
-      }
-    }
-    if (min_index == -1) return;
-    id_lock_ = min_index;
-    updateIdLockStamp();
+  else
+  {
+    // TODO: Wait for compiler update fix.
+    // static_assert(false, "Unknown ROBOT_TYPE");
   }
 }
 
@@ -718,7 +634,6 @@ void FireControlNode::tracked_linear_unitsCallback(
       // }
       linear_chi_change_time_.at(unit_id).push_back(nows.header.stamp);
     }
-    RCLCPP_INFO(this->get_logger(), "Size: %ld", linear_chi_change_time_.at(unit_id).size());
   }
   linear_target_status_ = *tracked_units;
 }

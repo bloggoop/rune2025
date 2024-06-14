@@ -73,6 +73,12 @@ using namespace drivers_interfaces::msg;
 
 class FireControlNode : public rclcpp::Node
 {
+  /*
+    Sentry: 0
+    Hero: 1
+    Infantry: 2
+  */
+  static constexpr int ROBOT_TYPE = 0;
   struct EulerAngle
   {
     double roll;
@@ -198,6 +204,21 @@ private:
   void tracked_balance_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units);
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
   void updateLockId();
+  int getLockIdForSentry
+  (int last_lock_id,
+   const rclcpp::Time& now_stamp,
+   const rm_msg::TrackedUnits& ls,
+   const rm_msg::TrackedSpinningUnits& ss);
+  int getLockIdForHero
+  (int last_lock_id,
+   const rclcpp::Time& now_stamp,
+   const rm_msg::TrackedUnits& ls,
+   const rm_msg::TrackedSpinningUnits& ss);
+  int getLockIdForInfantry
+  (int last_lock_id,
+   const rclcpp::Time& now_stamp,
+   const rm_msg::TrackedUnits& ls,
+   const rm_msg::TrackedSpinningUnits& ss);
   void updateParams();
   LinearResultUnit computeLinearAim();
   SpinResultUnit computeSpinningAim();

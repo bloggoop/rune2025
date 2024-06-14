@@ -115,9 +115,17 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_dt_;
 
 public:
-public:
-  explicit InformationNode(const rclcpp::NodeOptions & options);
+  explicit InformationNode(const rclcpp::NodeOptions& options);
   ~InformationNode() = default;
+
+  /**
+   * @brief 从ROS2参数服务器定义参数
+   */
+  void declareParams();
+  /**
+   * @brief 从ROS2参数服务器检查参数
+   */
+  void checkParams();
 };
 
 } // namespace rm
