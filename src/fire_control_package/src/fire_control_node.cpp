@@ -634,7 +634,6 @@ void FireControlNode::tracked_linear_unitsCallback(
       // }
       linear_chi_change_time_.at(unit_id).push_back(nows.header.stamp);
     }
-    RCLCPP_INFO(this->get_logger(), "Size: %ld", linear_chi_change_time_.at(unit_id).size());
   }
   linear_target_status_ = *tracked_units;
 }
