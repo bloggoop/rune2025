@@ -134,7 +134,7 @@ void InformationNode::receiveCallback(
         {  // home-test mode
           setCameraExpoParamAsync(
             rclcpp::Parameter("exposure_time", reco_status == 1 ? 2000.0 : 800.0));
-          setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? 16.0 : 5.0));
+          setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? 16.0 : 6.0));
         }
         {  // competition mode
           // setCameraExpoParamAsync(

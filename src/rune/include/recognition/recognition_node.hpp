@@ -33,7 +33,7 @@
 
 // If using competition mode, change: config, pnp, camera-param
 // competiton mode: expo: 400.0 gain: 6.0
-// home-test mode: expo: 800.0 gain: 5.0
+// home-test mode: expo: 800.0 gain: 6.0
 #define CompetitionMode 0
 
 namespace rune
