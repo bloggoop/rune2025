@@ -73,7 +73,7 @@ void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
                    false,
                    cv::SOLVEPNP_IPPE) == false)
   {
-    throw std::runtime_error("cv::solvePnP error.");
+    throw std::runtime_error("cv::solvePnP(IPPE) error.");
   }
 #else
   if (cv::solvePnP(object_points,
@@ -85,13 +85,7 @@ void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
                    false,
                    cv::SOLVEPNP_SQPNP) == false)
   {
-    std::clog << object_points.data() << std::endl;
-    std::clog << image_points.data() << std::endl;
-    std::clog << camera_matrix_ << std::endl;
-    std::clog << dist_coeffs_.data() << std::endl;
-    std::clog << rotation_vector << std::endl;
-    std::clog << translation_vector << std::endl;
-    throw std::runtime_error("cv::solvePnP error.");
+    throw std::runtime_error("cv::solvePnP(SQPNP) error.");
   }
 #endif
 }

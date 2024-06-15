@@ -24,7 +24,7 @@
     TMinArea: 800.0 # T型框最小面积
     TMaxArea: 2000.0 # T型框最大面积
     TMinAspectRatio: 0.2 # T型框最小宽高比
-    TMaxAspectRatio: 0.4 # T型框最大宽高比
+    TMaxAspectRatio: 0.5 # T型框最大宽高比
     TMinROF: 0.1 # T型框最小填充率
     TMaxROF: 0.23 # T型框最大填充率
     TWidth: 372.38 # T型框宽度（mm）
