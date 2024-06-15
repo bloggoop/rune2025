@@ -31,6 +31,7 @@
 #include <cmath>
 #include <memory>
 
+// In CompetitionMode, T is equivalent to the mirrored Moon, and R is equivalent to the small arrow of the water lamp
 // If using competition mode, change: config, pnp, camera-param
 // competiton mode: expo: 400.0 gain: 6.0
 // home-test mode: expo: 800.0 gain: 6.0
@@ -228,7 +229,7 @@ private:
   bool debug_    = true;  /**< 总调试开关，只有将其开启后调试启动参数才有效*/
   bool finded_R_ = false; /**< 标记是否找到R，若未找到则无法进行下一步识别*/
   bool finded_fanblade_ = false; /**< 判断当前帧下是否查找到扇叶*/
-  LightColor rune_color_;        /**< 能量机关颜色，红色顺时针，蓝色逆时针*/
+  LightColor rune_color_;        /**< 能量机关颜色*/
   NodeStatus node_status_;
   std::shared_ptr<FanBlade> fanblade_ = std::make_shared<FanBlade>(); /**< 记录当前帧查找到的扇叶*/
   std::shared_ptr<FanBlade> last_fanblade_ = std::make_shared<FanBlade>(); /**< 上一次识别到的扇叶*/

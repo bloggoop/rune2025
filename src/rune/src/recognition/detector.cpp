@@ -83,7 +83,6 @@ void RecognitionNode::FindContours(const std::shared_ptr<cv::Mat> & img)
   }
 }
 
-//TODO: 增加填充度排除筛选到的多个R
 bool RecognitionNode::FindR()
 {
   if (contours_->empty())
