@@ -24,12 +24,14 @@
 #include <memory>
 // clang-format on
 
-namespace rm
+#define USE_ABS_PATH 1
+
+namespace rune
 {
 class TestNode : public rclcpp::Node
 {
 public:
-  TestNode();
+  TestNode(const rclcpp::NodeOptions & options);
   ~TestNode();
 
 private:

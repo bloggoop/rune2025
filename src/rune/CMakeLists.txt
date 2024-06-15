@@ -149,6 +149,16 @@ rclcpp_components_register_node(control_node
   EXECUTABLE control_module
 )
 
+ament_auto_add_library(test_node SHARED
+  DIRECTORY src/test)
+target_include_directories(test_node PUBLIC ${OpenCV_INCLUDE_DIRS})
+rclcpp_components_register_node(test_node
+    PLUGIN rune::TestNode
+    EXECUTABLE test_module
+)
+
+# install(DIRECTORY video DESTINATION share/${PROJECT_NAME}) # 测试用视频
+
 ament_auto_package(
   INSTALL_TO_SHARE
   config
