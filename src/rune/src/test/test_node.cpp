@@ -11,22 +11,27 @@
 
 #include "test/test_node.hpp"
 
-namespace rm
+namespace rune
 {
 struct TestNode::Impl_
 {
+  const std::string kTestVideo       = "zhenghe-1.mp4";
+  const std::string kPubImgTopicName = "/camera/front/capture/rune";
+  const int kTransSpeed              = 1000 / 20;
+
+#if USE_ABS_PATH
+  const std::string kTestVideoPath = "/home/lybin/RoboMaster/video/" + kTestVideo;
+#else
   const std::string kPkgName         = "rune";
-  const std::string kTestVideo       = "big-9.mp4";
-  const std::string kPubImgTopicName = "/camera/back/capture";
-  const int kTransSpeed              = 1000 / 60;
   const std::string kPkgShareDirPath = ament_index_cpp::get_package_share_directory(kPkgName);
   const std::string kTestVideoPath   = kPkgShareDirPath + "/video/" + kTestVideo;
+#endif
 
   cv::VideoCapture video_cap_;
   image_transport::Publisher img_puber_;
 };
 
-TestNode::TestNode() : Node("TestNode"), impl_(std::make_unique<Impl_>())
+TestNode::TestNode(const rclcpp::NodeOptions & options) : Node("TestNode", options), impl_(std::make_unique<Impl_>())
 {
   RCLCPP_INFO(this->get_logger(), "Starting TestNode ...");
 
@@ -52,8 +57,8 @@ void TestNode::Publish(void)
   cv::Mat frame;
   while (1) {
     if (!impl_->video_cap_.read(frame)) {
-      RCLCPP_INFO(this->get_logger(), "Video transmission completed ...");
-      return;
+      RCLCPP_INFO(this->get_logger(), "Video transmission completed, restarting...");
+      impl_->video_cap_.set(cv::CAP_PROP_POS_FRAMES, 0);
     }
 
     impl_->img_puber_.publish(
@@ -63,10 +68,9 @@ void TestNode::Publish(void)
 }
 }  // namespace rm
 
-int main(int argc, char ** argv)
-{
-  rclcpp::init(argc, argv);
-  rclcpp::spin_some(std::make_shared<rm::TestNode>());
-  rclcpp::shutdown();
-  return 0;
-}
+#include "rclcpp_components/register_node_macro.hpp"
+
+// Register the component with class_loader.
+// This acts as a sort of entry point, allowing the component to be discoverable when its library
+// is being loaded into a running process.
+RCLCPP_COMPONENTS_REGISTER_NODE(rune::TestNode)

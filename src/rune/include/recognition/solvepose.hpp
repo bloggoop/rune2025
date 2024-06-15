@@ -5,6 +5,8 @@
 #include <array>
 #include <string>
 
+#define CompetitionMode 0
+
 namespace rune
 {
 class SolvePose

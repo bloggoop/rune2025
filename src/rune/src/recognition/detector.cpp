@@ -53,6 +53,7 @@ void RecognitionNode::Separate(const std::shared_ptr<cv::Mat> & img)
 
   cv::Mat structuring_element = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 3));
   cv::morphologyEx(*img, *img, cv::MORPH_OPEN, structuring_element, cv::Point(-1, -1), 1);
+  cv::morphologyEx(*img, *img, cv::MORPH_CLOSE, structuring_element, cv::Point(-1, -1), 1);
 }
 
 void RecognitionNode::FindContours(const std::shared_ptr<cv::Mat> & img)
@@ -82,7 +83,6 @@ void RecognitionNode::FindContours(const std::shared_ptr<cv::Mat> & img)
   }
 }
 
-//TODO: 增加填充度排除筛选到的多个R
 bool RecognitionNode::FindR()
 {
   if (contours_->empty())
@@ -98,7 +98,6 @@ bool RecognitionNode::FindR()
 
   R_->clear();
 
-  int color_count = 0;
   for (size_t i = 0; i < contours_->size(); i++)
   {
     R r_tem;
@@ -136,28 +135,8 @@ bool RecognitionNode::FindR()
     /* 寻找R型圆框 */
     cv::minEnclosingCircle((*contours_)[i], r_tem.center_, r_tem.radius_);
 
-    bool is_my_rune = JudgeColor(*image_channels_, r_tem.R_Rect_) == rune_color_ ? true : false;
-    if (is_my_rune)
-    {
-      color_count++;
-    } else
-    {
-      color_count--;
-    }
-
     R_->emplace_back(r_tem);
   }
-
-  if (color_count < R_->size() / 2.0)
-  {
-    RCLCPP_WARN(this->get_logger(), "dont match rune color!");
-    return false;
-  }
-
-  //TODO: 排除查找到的多个R
-  // if (R_->size() != 1)
-  // {
-  // }
 
   if (debug_ && debug_params_->rec_img_)
   {
@@ -340,19 +319,15 @@ bool RecognitionNode::FindFanBlade()
     return false;
   }
 
-  Moon matched_moon;
-  T matched_t;
+  std::shared_ptr<std::vector<R>> waterfall_light_R = std::make_shared<std::vector<R>>();
+  Moon matched_moon{};
+  T matched_t{};
   int matched_r_count = 0;
   bool is_matched_t   = false;
   for (auto & moon : *moons_)
   {
     for (auto & t : *Ts_)
     {
-      if (is_matched_t)
-      {
-        continue;
-      }
-
       for (auto & r : *R_)
       {
         double angle = getAngle(r.center_, t.center_, moon.center_);
@@ -361,18 +336,18 @@ bool RecognitionNode::FindFanBlade()
           matched_r_count--;
         } else
         {
+          waterfall_light_R->emplace_back(r);
           matched_r_count++;
         }
       }
 
-      if (matched_r_count < R_->size() / 2.0)
+      if(matched_r_count > 4)
       {
-        is_matched_t = false;
+        is_matched_t = true;
+        t.statue_    = Statue::MATCHING;
+        matched_t = t;
         break;
       }
-      is_matched_t = true;
-      t.statue_    = Statue::MATCHING;
-      matched_t    = t;
     }
 
     if (is_matched_t)
@@ -381,6 +356,30 @@ bool RecognitionNode::FindFanBlade()
       matched_moon = moon;
       break;
     }
+  }
+
+  // judge rune color
+  int color_count = 0;
+  for(const auto & r_tem : *waterfall_light_R)
+  {
+    bool is_my_rune = JudgeColor(*image_channels_, r_tem.R_Rect_) == rune_color_ ? true : false;
+    if (is_my_rune)
+    {
+      color_count++;
+    } else
+    {
+      color_count--;
+    } 
+  }
+  if(color_count < waterfall_light_R->size() / 2.0 && !waterfall_light_R->empty())
+  {
+    RCLCPP_WARN(this->get_logger(), "dont match rune color!");
+    return false;
+  }
+
+  if(!is_matched_t)
+  {
+    return false;
   }
 
   cv::Point2f center(matched_moon.center_.x * rune_params_->FanBladeCenter_Moon_T_1 +
