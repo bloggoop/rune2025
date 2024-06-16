@@ -1,0 +1,29 @@
+image_width: 1440
+image_height: 1080
+camera_name: 042092320545
+camera_matrix:
+  rows: 3
+  cols: 3
+  data: [2569.74543725160,    0.     ,  772.590291961318,
+         0.     , 2567.485396039049,  594.1751923853905,
+         0.     ,    0.     ,    1.     ]
+distortion_model: plumb_bob
+distortion_coefficients:
+  rows: 1
+  cols: 5
+  data: [-0.16289204274342928, 0.19752457446900634, 0.0008873063958550356, 0.001115675933830589, 0.000000]
+rectification_matrix:
+  rows: 3
+  cols: 3
+  data: [1., 0., 0.,
+         0., 1., 0.,
+         0., 0., 1.]
+
+# is this unuse?
+projection_matrix:
+  rows: 3
+  cols: 4
+  data: [1,    0.     ,  1,    0.     ,
+         0.     , 1,  1,    0.     ,
+         0.     ,    0.     ,    1.     ,    0.     ]
+# 2024.5.10
