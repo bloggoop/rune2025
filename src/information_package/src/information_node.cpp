@@ -126,16 +126,15 @@ void InformationNode::receiveCallback(
       {
         setRecoStatusAsync(rclcpp::Parameter("NodeStatus", reco_status));
         setRuneRecoStatusAsync(rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1));
-        {  // home-test mode
+#if RuneCompetitionMode
+          setCameraExpoParamAsync(
+            rclcpp::Parameter("exposure_time", reco_status == 1 ? 2000.0 : 400.0));
+          setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? 16.0 : 6.0));
+#else
           setCameraExpoParamAsync(
             rclcpp::Parameter("exposure_time", reco_status == 1 ? 2000.0 : 800.0));
           setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? 16.0 : 6.0));
-        }
-        {  // competition mode
-          // setCameraExpoParamAsync(
-          //   rclcpp::Parameter("exposure_time", reco_status == 1 ? 2000.0 : 400.0));
-          // setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? 16.0 : 6.0));
-        }
+#endif
         reco_status_last = reco_status;
       }
       autoaim_status_last = autoaim_mode;
