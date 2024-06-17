@@ -126,14 +126,20 @@ void InformationNode::receiveCallback(
       {
         setRecoStatusAsync(rclcpp::Parameter("NodeStatus", reco_status));
         setRuneRecoStatusAsync(rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1));
+        autoaim_expo_ = this->get_parameter("autoaim_expo").as_double();
+        autoaim_gain_ = this->get_parameter("autoaim_gain").as_double();
+        rune_hometest_expo_ = this->get_parameter("rune_hometest_expo").as_double();
+        rune_hometest_gain_ = this->get_parameter("rune_hometest_gain").as_double();
+        rune_competition_expo_ = this->get_parameter("rune_competition_expo").as_double();
+        rune_competition_gain_ = this->get_parameter("rune_competition_gain").as_double();
 #if RuneCompetitionMode
           setCameraExpoParamAsync(
-            rclcpp::Parameter("exposure_time", reco_status == 1 ? 2000.0 : 400.0));
-          setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? 16.0 : 6.0));
+            rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo_ : rune_competition_expo_));
+          setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain_ : rune_competition_gain_));
 #else
           setCameraExpoParamAsync(
-            rclcpp::Parameter("exposure_time", reco_status == 1 ? 2000.0 : 800.0));
-          setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? 16.0 : 6.0));
+            rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo_ : rune_hometest_expo_));
+          setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain_ : rune_hometest_gain_));
 #endif
         reco_status_last = reco_status;
       }
