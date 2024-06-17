@@ -44,6 +44,9 @@
 
 // Protocol
 #include "information_package/protocol.hpp"
+
+#define RuneCompetitionMode 0
+
 namespace rm
 {
 class InformationNode : public rclcpp::Node
@@ -77,6 +80,12 @@ private:
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
 
   // Params
+  double autoaim_expo_ = 0.0;
+  double autoaim_gain_ = 0.0;
+  double rune_hometest_expo_ = 0.0;
+  double rune_hometest_gain_ = 0.0;
+  double rune_competition_expo_ = 0.0;
+  double rune_competition_gain_ = 0.0;
   std::unordered_map<uint8_t, std::string> autoaim_mode_map_ = {
     {0x00,  "normal"},
     {0x01, "autoaim"},
