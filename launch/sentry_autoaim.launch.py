@@ -94,6 +94,7 @@ def generate_launch_description():
             #     name='hk_camera',
             #     parameters=[camera_params_],
             #     extra_arguments=[{'use_intra_process_comms': True}]),
+
             # ComposableNode(
             #     package='information_package',
             #     plugin='rm::InformationNode',

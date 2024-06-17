@@ -50,7 +50,7 @@ namespace rmCamera
         ~mdvsCam()=default;
         void captureFunc();
         SetRes setExpo(const double expo_us);
-        SetRes setGain(const double gain_db_b,const double gain_db_g,const double gain_db_r);
+        SetRes setGain(const double gain_db);
         SetRes parametersCallback(const std::vector<rclcpp::Parameter> & parameters);
         void declareParams();
 
@@ -75,9 +75,7 @@ namespace rmCamera
         
         //Camera
         double expo_us;
-        double gain_db_b;
-        double gain_db_g;
-        double gain_db_r;
+        double gain_db;
         int iCameraCounts = 1;
         int hCamera=0;
         tSdkCameraDevInfo tCameraEnumList;
@@ -134,7 +132,7 @@ namespace rmCamera
         CameraSetGamma(hCamera, 100);
         CameraSetContrast(hCamera, 100);
         CameraSetFrameSpeed(hCamera,2);//0低1中2高
-        int CameraGainR = 160, CameraGainG = 130, CameraGainB = 100;
+        int CameraGainR = 149, CameraGainG = 128, CameraGainB = 100;
         CameraSetGain(hCamera, CameraGainR, CameraGainG, CameraGainB);//增益
 
         CameraPlay(hCamera);
@@ -157,10 +155,15 @@ namespace rmCamera
         static time_t pret = time(NULL);
         static int tmpCnt  = 0;
         static int imgCnt  = 0;
+        // int last_cap_time = 0;
+        // int first_grab_time = 0;
+        // bool first_grab_flag = 0;
         while (rclcpp::ok())
         {
             int flag=0;
             iStatus=CameraGetImageBufferPriority(hCamera, &sFrameInfo, &pbyBuffer, 50, CAMERA_GET_IMAGE_PRIORITY_NEWEST);
+            const auto nowBufTime = this->now();
+            const auto calcCapTime = nowBufTime - std::chrono::microseconds(int64(3*1e3+expo_us*0.5));
             if(iStatus==CAMERA_STATUS_SUCCESS)
                 CameraImageProcess(hCamera, pbyBuffer, img_.data.data(), &sFrameInfo);
             else
@@ -168,18 +171,33 @@ namespace rmCamera
             if(pbyBuffer!=nullptr)
             {
                 if(CameraReleaseImageBuffer(hCamera, pbyBuffer)!=CAMERA_STATUS_SUCCESS)
-                    ;//RCLCPP_ERROR(this->get_logger(),"CameraReleaseImageBuffer error");
+                    RCLCPP_ERROR(this->get_logger(),"CameraReleaseImageBuffer error");
             }
             if(flag!=0)
-                ;//RCLCPP_ERROR(this->get_logger(),"CameraGetImageBufferPriority error");
+                RCLCPP_ERROR(this->get_logger(),"CameraGetImageBufferPriority error");
+            {
+                // if(first_grab_flag==0)
+                // {
+                //     first_grab_time=sFrameInfo.uiTimeStamp*100000;
+                //     first_grab_flag=1;
+                // }
+                // //this cap time
+                // int captureTimeStampNs=sFrameInfo.uiTimeStamp*100000;
+                // captureTimeStampNs=captureTimeStampNs-first_grab_time;
 
-            int captureTimeStampMs=sFrameInfo.uiTimeStamp/10;
-            std::chrono::microseconds microseconds(captureTimeStampMs);
-            auto duration_sec = std::chrono::duration_cast<std::chrono::seconds>(microseconds);
-            auto duration_nsec = std::chrono::duration_cast<std::chrono::nanoseconds>(microseconds - duration_sec);
-            img_.header.stamp.sec = duration_sec.count();
-            img_.header.stamp.nanosec = duration_nsec.count();
+                // auto duration_sec = captureTimeStampNs/1000000000;
+                // auto duration_nsec = (captureTimeStampNs%1000000000);
+                // builtin_interfaces::msg::Time this_cap_time;
+                // this_cap_time.sec=duration_sec;
+                // this_cap_time.nanosec=duration_nsec;
+                // img_.header.stamp.sec = duration_sec;
+                // img_.header.stamp.nanosec = duration_nsec;
+                
+                // rclcpp::Duration this_cap_time(duration_sec,static_cast<int32_t>(duration_nsec));
+                // rclcpp::Time img_stamp=this_cap_time+now_time_0;
 
+                img_.header.stamp = calcCapTime;
+            }
             camera_info_msg_.height = img_.height = height_;
             camera_info_msg_.width = img_.width = width_;
             img_.step=img_.width * 3;
@@ -211,6 +229,7 @@ namespace rmCamera
         {
             paramName = param.get_name();
             if (paramName == Pname::exposure) return setExpo(param.as_double());
+            if (paramName == Pname::gain) return setGain(param.as_double());
         }
         rcl_interfaces::msg::SetParametersResult result;
         result.successful = false;
@@ -229,18 +248,16 @@ namespace rmCamera
         this->expo_us     = expo_us;
         return result;
     }
-    mdvsCam::SetRes mdvsCam::setGain(const double gain_db_b,const double gain_db_g,const double gain_db_r)
+    mdvsCam::SetRes mdvsCam::setGain(const double gain_db)
     {
         rcl_interfaces::msg::SetParametersResult result;
         result.successful = false;
-        if(CameraSetGain(hCamera, gain_db_r, gain_db_g, gain_db_b)==CAMERA_STATUS_SUCCESS)
+        if(CameraSetAnalogGain(hCamera,gain_db)==CAMERA_STATUS_SUCCESS)
         {
             RCLCPP_ERROR(this->get_logger(),"set CamGain Error");
         }
         result.successful = true;
-        this->gain_db_b   = gain_db_b;
-        this->gain_db_g   = gain_db_g;
-        this->gain_db_r   = gain_db_r;
+        this->gain_db   = gain_db;
         return result;
     }
     void mdvsCam::declareParams()
