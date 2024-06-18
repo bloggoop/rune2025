@@ -46,8 +46,6 @@ ControlNode::~ControlNode() { RCLCPP_WARN(this->get_logger(), "Rune-ControlNode 
 void ControlNode::targetCallback(
   const rune_sys_interfaces::msg::Target::ConstSharedPtr & target_msg)
 {
-  RCLCPP_INFO(this->get_logger(), "start target-msg callback");
-
   /* transform */
   geometry_msgs::msg::PoseStamped camera_frame_pose;
   geometry_msgs::msg::PoseStamped odom_frame_pose;

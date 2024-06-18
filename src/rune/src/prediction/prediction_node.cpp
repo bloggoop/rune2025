@@ -43,7 +43,6 @@ PredictionNode::~PredictionNode()
 void PredictionNode::fanbladeCallback(
   const rune_sys_interfaces::msg::Fanblade::ConstSharedPtr & fanblade_msg)
 {
-  RCLCPP_INFO(this->get_logger(), "start prediction-node...");
   /* -------------------------------------- Judge Rune Statue ------------------------------------- */
   try
   {
