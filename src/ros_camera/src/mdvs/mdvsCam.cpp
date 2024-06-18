@@ -127,8 +127,8 @@ namespace rmCamera
         CameraSetTriggerMode(hCamera, 0);
         CameraSetTriggerCount(hCamera, 1);
         CameraSetAeState(hCamera, false);
-        CameraSetExposureTime(hCamera, 2000); // 曝光
-        CameraSetAnalogGain(hCamera, 64);
+        CameraSetExposureTime(hCamera, expo_us); // 曝光
+        CameraSetAnalogGain(hCamera, gain_db);
         CameraSetGamma(hCamera, 100);
         CameraSetContrast(hCamera, 100);
         CameraSetFrameSpeed(hCamera,2);//0低1中2高
@@ -267,8 +267,8 @@ namespace rmCamera
         RCLCPP_INFO(this->get_logger(), "Target Exposure time: %f", expo_us);
 
         // Gain
-        // gain_db = this->declare_parameter<double>(Pname::gain, 8.0);
-        // RCLCPP_INFO(this->get_logger(), "Target Gain: %f", gain_db);
+        gain_db = this->declare_parameter<double>(Pname::gain, 64.0);
+        RCLCPP_INFO(this->get_logger(), "Target Gain: %f", gain_db);
 
         // CameraAcSn
         camera_acsn_ = this->declare_parameter(Pname::acsn, "null");
