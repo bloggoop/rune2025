@@ -177,19 +177,12 @@ void PredictionNode::fanbladeCallback(
       RCLCPP_WARN(this->get_logger(), "pre_angle_ is not normal.");
       return;
     }
-    // RCLCPP_INFO(this->get_logger(), "pre-angle: %lf", pre_angle_ / M_PI * 180.0);
-    // RCLCPP_INFO(this->get_logger(), "cost-time: %ld", predictor_ceres->getTimeCost());
-    // RCLCPP_INFO(this->get_logger(), "omega: %lf", predictor_ceres->getOmega());
-    // double params[5];
-    // predictor_ceres->getParams(params);
-    // RCLCPP_INFO(this->get_logger(),
-    //             "params: %lf, %lf, %lf, %lf, %lf",
-    //             params[0],
-    //             params[1],
-    //             params[2],
-    //             params[3],
-    //             params[4]);
-    inferencePose(target_pose_worldframe_, pre_angle_);
+    if(pre_angle_ > 60.0 / 180.0 * M_PI)
+    {
+      RCLCPP_WARN(this->get_logger(), "pre_angle_ is too big, it will reset!");
+      reset();
+      return;
+    }
 
     // if (fix_params_ && rune_statue_ == RuneStatue::BIG)
     // {
@@ -219,6 +212,20 @@ void PredictionNode::fanbladeCallback(
     //   }
     //   is_fixed_ = true;
     // }
+
+    // RCLCPP_INFO(this->get_logger(), "pre-angle: %lf", pre_angle_ / M_PI * 180.0);
+    // RCLCPP_INFO(this->get_logger(), "cost-time: %ld", predictor_ceres->getTimeCost());
+    // RCLCPP_INFO(this->get_logger(), "omega: %lf", predictor_ceres->getOmega());
+    // double params[5];
+    // predictor_ceres->getParams(params);
+    // RCLCPP_INFO(this->get_logger(),
+    //             "params: %lf, %lf, %lf, %lf, %lf",
+    //             params[0],
+    //             params[1],
+    //             params[2],
+    //             params[3],
+    //             params[4]);
+    inferencePose(target_pose_worldframe_, pre_angle_);
 
   } catch (const std::exception & e)
   {

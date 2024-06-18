@@ -153,6 +153,17 @@ private:
                            const std::string_view ori_frame,
                            const rclcpp::Time & stamp);
 
+  void reset()
+  {
+    is_fixed_ = false;
+    angle_sequence_->clear();
+    time_sequence_->clear();
+    angle_buffer_.reset();
+    time_buffer_.reset();
+    angle_buffer_ = std::make_shared<AngleBuffer>();
+    time_buffer_ = std::make_shared<TimeBuffer>();
+  }
+
   /**
    * @brief record data
    * 
