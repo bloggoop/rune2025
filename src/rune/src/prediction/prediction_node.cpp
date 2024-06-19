@@ -122,7 +122,19 @@ void PredictionNode::fanbladeCallback(
     rune_rotation_statue_ = judgeRuneRotationStatue();
     if (rune_rotation_statue_ == RuneRotationStatue::NONE)
     {
-      RCLCPP_WARN(this->get_logger(), "Rune-RotationStatue: NONE, pass predict.");
+      RCLCPP_WARN(this->get_logger(), "Rune-RotationStatue: NONE, following by default.");
+      /* 判断不出旋转状态，默认跟随 */
+      //TODO: 添加跟随标志位
+      Eigen::Matrix<double, 3, 1> target_pose_cameraframe{fanblade_msg->fanblade_center.position.x,
+                                                          fanblade_msg->fanblade_center.position.y,
+                                                          fanblade_msg->fanblade_center.position.z};
+      rune_sys_interfaces::msg::Target target_msg;
+      target_msg.header.stamp    = fanblade_msg->header.stamp;
+      target_msg.header.frame_id = "camera_frame";
+      target_msg.pose.position.x = target_pose_cameraframe(0);
+      target_msg.pose.position.y = target_pose_cameraframe(1);
+      target_msg.pose.position.z = target_pose_cameraframe(2);
+      pub_target_->publish(target_msg);
       return;
     }
   }
