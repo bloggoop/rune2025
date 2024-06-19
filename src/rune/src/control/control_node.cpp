@@ -7,25 +7,26 @@ ControlNode::ControlNode(const rclcpp::NodeOptions & options) : rclcpp::Node("Co
 {
   RCLCPP_INFO(this->get_logger(), "Rune-ControlNode start ...");
 
+  yaw_compensation_   = this->declare_parameter<double>("yaw_compensation", 0);
+  pitch_compensation_ = this->declare_parameter<double>("pitch_compensation", 0);
+  buttle_speed_       = this->declare_parameter<double>("buttle_speed", 0);
+  shoot_frequency_    = this->declare_parameter<int>("shoot_frequency", 0);
+  keep_track_time_    = this->declare_parameter<double>("keep_track_time", 0);
+
   send_serial_data_ = this->create_publisher<drivers_interfaces::msg::SerialData>(
     send_serial_topic_name_, rclcpp::SensorDataQoS());
+  sub_target_ = this->create_subscription<rune_sys_interfaces::msg::Target>(
+    sub_target_topic_name_,
+    rclcpp::SensorDataQoS(),
+    std::bind(&ControlNode::targetCallback, this, std::placeholders::_1));
 
-  sub_target_.subscribe(this, sub_target_topic_name_);
-  std::chrono::duration<int> buffer_timeout(10);
-  tf_buffer_                 = std::make_unique<tf2_ros::Buffer>(this->get_clock());
-  const auto timer_interface = std::make_shared<tf2_ros::CreateTimerROS>(
-    this->get_node_base_interface(), this->get_node_timers_interface());
-  tf_buffer_->setCreateTimerInterface(timer_interface);
+  tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
+  tf_buffer_->setUsingDedicatedThread(true);
   tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
-  tf_filter_   = std::make_shared<tf2_ros::MessageFilter<rune_sys_interfaces::msg::Target>>(
-    sub_target_,
-    *tf_buffer_,
-    "odom_frame",
-    100,
-    this->get_node_logging_interface(),
-    this->get_node_clock_interface(),
-    buffer_timeout);
-  tf_filter_->registerCallback(&ControlNode::targetCallback, this);
+
+  using std::chrono_literals::operator""ms;
+  gimbal_timer_ = this->create_wall_timer(10ms, std::bind(&ControlNode::controlGimbal, this));
+  params_timer_ = this->create_wall_timer(500ms, std::bind(&ControlNode::updateParams, this));
 
   /* debug pub */
   pub_debug_yaw_   = this->create_publisher<std_msgs::msg::Float64>(pub_debug_yaw_topic_name_,
@@ -34,11 +35,6 @@ ControlNode::ControlNode(const rclcpp::NodeOptions & options) : rclcpp::Node("Co
                                                                     rclcpp::SensorDataQoS());
   pub_debug_odom_target_ = this->create_publisher<rune_sys_interfaces::msg::Target>(
     pub_debug_odom_target_name_, rclcpp::SensorDataQoS());
-
-  yaw_compensation_   = this->declare_parameter<double>("yaw_compensation", 0);
-  pitch_compensation_ = this->declare_parameter<double>("pitch_compensation", 0);
-  buttle_speed_       = this->declare_parameter<double>("buttle_speed", 0);
-  shoot_frequency_    = this->declare_parameter<int>("shoot_frequency", 0);
 }
 
 ControlNode::~ControlNode() { RCLCPP_WARN(this->get_logger(), "Rune-ControlNode ended ..."); }
@@ -46,16 +42,29 @@ ControlNode::~ControlNode() { RCLCPP_WARN(this->get_logger(), "Rune-ControlNode 
 void ControlNode::targetCallback(
   const rune_sys_interfaces::msg::Target::ConstSharedPtr & target_msg)
 {
-  RCLCPP_INFO(this->get_logger(), "start target-msg callback");
+  target_state_.header.stamp = target_msg->header.stamp;
+  target_state_.header.frame_id = "camera_frame";
+  target_state_.pose = target_msg->pose;
+  target_state_.is_tracked = target_msg->is_tracked;
+}
+
+void ControlNode::controlGimbal()
+{
+  updateState();
+
+  if(!target_state_.is_tracked)
+  {
+    return;
+  }
 
   /* transform */
   geometry_msgs::msg::PoseStamped camera_frame_pose;
   geometry_msgs::msg::PoseStamped odom_frame_pose;
-  camera_frame_pose.header.stamp  = target_msg->header.stamp;
-  camera_frame_pose.header        = target_msg->header;
-  camera_frame_pose.pose          = target_msg->pose;
+  camera_frame_pose.header.stamp  = target_state_.header.stamp;
+  camera_frame_pose.header        = target_state_.header;
+  camera_frame_pose.pose          = target_state_.pose;
   odom_frame_pose.header.frame_id = "odom_frame";
-  odom_frame_pose.header.stamp    = target_msg->header.stamp;
+  odom_frame_pose.header.stamp    = target_state_.header.stamp;
 
   try
   {
@@ -68,7 +77,6 @@ void ControlNode::targetCallback(
   geometry_msgs::msg::PoseStamped target_odom_frame_pose = odom_frame_pose;
 
   double bullet_fly_time{};
-  buttle_speed_ = this->get_parameter("buttle_speed").as_double();
   double pitch  = bullet_solve_->bulletCompensation(
     std::sqrt(target_odom_frame_pose.pose.position.x * target_odom_frame_pose.pose.position.x +
               target_odom_frame_pose.pose.position.y * target_odom_frame_pose.pose.position.y),
@@ -94,16 +102,16 @@ void ControlNode::targetCallback(
     odom_pitch_msg.data = pitch / M_PI * 180.0;
     pub_debug_pitch_->publish(odom_pitch_msg);
     rune_sys_interfaces::msg::Target odom_target_msg;
-    odom_target_msg.header = target_msg->header;
+    odom_target_msg.header = target_state_.header;
     odom_target_msg.pose   = odom_frame_pose.pose;
     pub_debug_odom_target_->publish(odom_target_msg);
   }
 
   /* build send serial-msg */
-  yaw_compensation_   = this->get_parameter("yaw_compensation").as_double();
-  pitch_compensation_ = this->get_parameter("pitch_compensation").as_double();
-  float yaw_send      = static_cast<float>(yaw + yaw_compensation_);
-  float pitch_send    = static_cast<float>(pitch + pitch_compensation_);
+  const double yaw_compensation   = yaw_compensation_ / 180.0 * M_PI;
+  const double pitch_compensation = pitch_compensation_ / 180.0 * M_PI;
+  float yaw_send      = static_cast<float>(yaw + yaw_compensation);
+  float pitch_send    = static_cast<float>(pitch + pitch_compensation);
 
   if (M_PI < yaw_send)
   {
@@ -124,12 +132,19 @@ void ControlNode::targetCallback(
 
   if (!std::isnormal(yaw_send) || !std::isnormal(pitch_send))
   {
-    RCLCPP_ERROR(this->get_logger(), "yaw or pitch isnt normal. yaw: %lf, pitch: %lf", yaw, pitch);
+    RCLCPP_ERROR(this->get_logger(),
+                 "yaw or pitch isnt normal. yaw: %lf, pitch: %lf",
+                 yaw / M_PI * 180.0,
+                 pitch / M_PI * 180.0);
     return;
   }
 
   if (!isSafe({0, pitch_send, yaw_send}))
   {
+    RCLCPP_WARN(this->get_logger(),
+                "Dont allow shoot, its unsafe(yaw: %lf, pitch: %lf).",
+                yaw_send / M_PI * 180.0,
+                pitch_send / M_PI * 180.0);
     return;
   }
 
@@ -137,7 +152,7 @@ void ControlNode::targetCallback(
   packet.target_status = 1;
   // packet.allow_shoot     = static_cast<uint8_t>(isAllowShoot({0, pitch, yaw}));
   packet.allow_shoot     = 0;
-  packet.shoot_frequency = static_cast<uint8_t>(this->get_parameter("shoot_frequency").as_int());
+  packet.shoot_frequency = static_cast<uint8_t>(shoot_frequency_);
   packet.yaw             = yaw_send;
   packet.pitch           = pitch_send;
   packet.health_check    = 1;
@@ -150,6 +165,24 @@ void ControlNode::targetCallback(
             reinterpret_cast<uint8_t *>(&packet) + sizeof(packet),
             data.data.begin());
   send_serial_data_->publish(data);
+}
+
+void ControlNode::updateState()
+{
+  const auto now_stamp = this->now();
+  if(target_state_.is_tracked && (now_stamp - target_state_.header.stamp).seconds() > keep_track_time_)
+  {
+    target_state_.is_tracked = false;
+  }
+}
+
+void ControlNode::updateParams()
+{
+  yaw_compensation_   = this->get_parameter("yaw_compensation").as_double();
+  pitch_compensation_ = this->get_parameter("pitch_compensation").as_double();
+  buttle_speed_       = this->get_parameter("buttle_speed").as_double();
+  shoot_frequency_    = this->get_parameter("shoot_frequency").as_int();
+  keep_track_time_    = this->get_parameter("keep_track_time").as_double();
 }
 
 bool ControlNode::isAllowShoot(const EulerAngle & target_eulerangle)
