@@ -34,7 +34,7 @@
 // In CompetitionMode, T is equivalent to the mirrored Moon, and R is equivalent to the small arrow of the water lamp
 // If using competition mode, change: config, pnp, camera-param
 // competiton mode: expo: 400.0 gain: 6.0
-// home-test mode: expo: 800.0 gain: 6.0
+// home-test mode: expo: 1000.0 gain: 8.0
 #define CompetitionMode 0
 
 namespace rune
