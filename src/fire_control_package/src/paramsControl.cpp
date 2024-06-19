@@ -1,0 +1,126 @@
+#include "fire_control_package/fire_control_node.hpp"
+
+namespace rm
+{
+void
+FireControlNode::updateParams()
+{
+  autoaim_mode_                            = this->get_parameter("autoaim_mode").as_string();
+  enemy_sentry_invincible_                 = this->get_parameter("enemy_sentry_invincible").as_bool();
+  allow_attack_outpost_                    = this->get_parameter("allow_attack_outpost").as_bool();
+  lock_mode_                               = this->get_parameter("lock_mode").as_int();
+
+  shoot_freq_.low                          = this->get_parameter("low_shoot_freq").as_int();
+  shoot_freq_.mid                          = this->get_parameter("mid_shoot_freq").as_int();
+  shoot_freq_.max                         = this->get_parameter("max_shoot_freq").as_int();
+
+  shoot_params_.max_bullet_flight_time     = this->get_parameter("max_bullet_flight_time").as_double();
+  shoot_params_.safe_bullet_flight_time    = this->get_parameter("safe_bullet_flight_time").as_double();
+  shoot_params_.far_bullet_flight_time     = this->get_parameter("far_bullet_flight_time").as_double();
+  shoot_params_.shoot_delay_time           = this->get_parameter("shoot_delay_time").as_double();
+  shoot_params_.serial_delay_time          = this->get_parameter("serial_delay_time").as_double();
+  shoot_params_.gimbal_follow_target       = this->get_parameter("gimbal_follow_target").as_bool();
+  shoot_params_.keep_look_time             = this->get_parameter("keep_look_time").as_double();
+  shoot_params_.yaw_allow_dif              = this->get_parameter("yaw_allow_dif").as_double();
+  shoot_params_.pitch_allow_dif            = this->get_parameter("pitch_allow_dif").as_double();
+  shoot_params_.bullet_speed               = this->get_parameter("bullet_speed").as_double();
+  shoot_params_.yaw_offset                 = this->get_parameter("yaw_offset").as_double();
+  shoot_params_.pitch_offset               = this->get_parameter("pitch_offset").as_double();
+  shoot_params_.target_valid_for_fire_time = this->get_parameter("target_valid_for_fire_time").as_double();
+
+  shoot_params_.max_tracker_dist           = this->get_parameter("max_tracker_dist").as_double();
+  shoot_params_.hight_shoot_dist           = this->get_parameter("hight_shoot_dist").as_double();
+}
+
+void
+FireControlNode::declareParams()
+{
+  try
+  {
+    autoaim_mode_                            = this->declare_parameter<std::string>("autoaim_mode", "normal");
+    enemy_sentry_invincible_                 = this->declare_parameter<bool>("enemy_sentry_invincible", true);
+    allow_attack_outpost_                    = this->declare_parameter<bool>("allow_attack_outpost", true);
+    lock_mode_                               = this->declare_parameter<int>("lock_mode", 0);
+    this->declare_parameter<double>("min_switch_time", 5.0e-3);
+
+    shoot_freq_.low                          = this->declare_parameter<int>("low_shoot_freq", 16);
+    shoot_freq_.mid                          = this->declare_parameter<int>("mid_shoot_freq", 20);
+    shoot_freq_.max                         = this->declare_parameter<int>("max_shoot_freq", 28);
+
+    shoot_params_.max_bullet_flight_time     = this->declare_parameter<double>("max_bullet_flight_time", 0.5);
+    shoot_params_.safe_bullet_flight_time    = this->declare_parameter<double>("safe_bullet_flight_time", 0.12);
+    shoot_params_.far_bullet_flight_time     = this->declare_parameter<double>("far_bullet_flight_time", 0.35);
+    shoot_params_.shoot_delay_time           = this->declare_parameter<double>("shoot_delay_time", 0.075);
+    shoot_params_.serial_delay_time          = this->declare_parameter<double>("serial_delay_time", 0.001);
+    shoot_params_.gimbal_follow_target       = this->declare_parameter<bool>("gimbal_follow_target", true);
+    shoot_params_.keep_look_time             = this->declare_parameter<double>("keep_look_time", 0.5);
+    shoot_params_.yaw_allow_dif              = this->declare_parameter<double>("yaw_allow_dif", 1.2);
+    shoot_params_.pitch_allow_dif            = this->declare_parameter<double>("pitch_allow_dif", 3.0);
+    shoot_params_.bullet_speed               = this->declare_parameter<double>("bullet_speed", 28.0);
+    shoot_params_.yaw_offset                 = this->declare_parameter<double>("yaw_offset", -0.3);
+    shoot_params_.pitch_offset               = this->declare_parameter<double>("pitch_offset", -0.3);
+    shoot_params_.target_valid_for_fire_time = this->declare_parameter<double>("target_valid_for_fire_time", 2);
+
+    shoot_params_.max_tracker_dist           = this->declare_parameter<double>("max_tracker_dist", 7.0);
+    shoot_params_.hight_shoot_dist           = this->declare_parameter<double>("hight_shoot_dist", 5.0);
+  }
+  catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException & e)
+  {
+    RCLCPP_ERROR(this->get_logger(), "Declare Params error: %s", e.what());
+  }
+}
+
+void
+FireControlNode::checkParams()
+{
+  try
+  {
+    // clang-format off
+    std::vector<rclcpp::Parameter> show_params = this->get_parameters(
+      {"autoaim_mode",
+       "enemy_sentry_invincible",
+       "allow_attack_outpost",
+       "lock_mode",
+       "min_switch_time",
+       "low_shoot_freq",
+       "mid_shoot_freq",
+       "max_shoot_freq",
+       "max_bullet_flight_time",
+       "safe_bullet_flight_time",
+       "far_bullet_flight_time",
+       "shoot_delay_time",
+       "serial_delay_time",
+       "gimbal_follow_target",
+       "keep_look_time",
+       "yaw_allow_dif",
+       "pitch_allow_dif",
+       "bullet_speed",
+       "yaw_offset",
+       "pitch_offset",
+       "target_valid_for_fire_time",
+       "max_tracker_dist",
+       "hight_shoot_dist"});
+    // clang-format on
+    for (const auto & param : show_params)
+    {
+      if ("double" == param.get_type_name())
+      {
+        RCLCPP_INFO(this->get_logger(), "%s = %f", param.get_name().c_str(), param.as_double());
+      }
+      else if ("bool" == param.get_type_name())
+      {
+        RCLCPP_INFO(this->get_logger(), "%s = %d", param.get_name().c_str(), param.as_bool());
+      }
+      else if ("string" == param.get_type_name())
+      {
+        RCLCPP_INFO(this->get_logger(), "%s = %s", param.get_name().c_str(), param.as_string().c_str());
+      }
+    }
+  }
+  catch (const rclcpp::exceptions::ParameterNotDeclaredException & e)
+  {
+    RCLCPP_ERROR(this->get_logger(), "Load Params error: %s", e.what());
+  }
+
+}
+}  // namespace rm
