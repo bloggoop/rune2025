@@ -2,7 +2,7 @@
   ros__parameters:
     autoaim_expo: 2000.0
     autoaim_gain: 16.0
-    rune_hometest_expo: 800.0
-    rune_hometest_gain: 6.0
+    rune_hometest_expo: 1000.0
+    rune_hometest_gain: 8.0
     rune_competition_expo: 400.0
     rune_competition_gain: 6.0
