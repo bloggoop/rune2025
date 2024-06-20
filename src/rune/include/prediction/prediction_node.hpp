@@ -61,8 +61,6 @@ public:
 private:
   bool debug_             = true;
   bool debug_record_data_ = false;
-  bool fix_params_        = true;
-  bool is_fixed_          = false;
 
   std::string rune_statue_str_;
   RuneStatue rune_statue_;
@@ -72,6 +70,7 @@ private:
   const double rune_radius_  = 700.0; /**< 能量机关半径（mm）*/
   const double pcc_thre_     = 0.8;   /**< PCC阈值*/
   double bullet_fly_time_    = 0.0;   /**< 预测时间（子弹飞行时间）*/
+  uint8_t error_prediction_count_ = 0; /**< 预测错误计数*/
 
   double angle_      = 0.0; /**< 修正后的角度 rad*/
   double now_time_   = 0.0; /**< 当前的时间 ms*/
@@ -132,15 +131,6 @@ private:
   void inferencePose(cv::Point3f & target_pose, const double dif_angle);
 
   /**
-   * @brief Reasoning about position by absolute Angle (0° vertical, increasing clockwise, limited to 0-360°)
-   * 
-   * @param target_pose target pose
-   * @param angle target angle
-   * @param fan_angle fan blade angle
-   */
-  void inferencebyAbsAngle(cv::Point3f & target_pose, const double angle, const double fan_angle);
-
-  /**
    * @brief The pose in the given coordinate system is transformed to the odom coordinate system
    * 
    * @param ori_pose Original pose
@@ -155,7 +145,6 @@ private:
 
   void reset()
   {
-    is_fixed_ = false;
     angle_sequence_->clear();
     time_sequence_->clear();
     angle_buffer_.reset();
