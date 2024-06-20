@@ -107,6 +107,7 @@ namespace rmCamera
             return;
             }
         }
+        {
         //Camera init:
         if(CameraSdkInit(1)!=CAMERA_STATUS_SUCCESS)
             RCLCPP_ERROR(this->get_logger(), "CameraSdk init fail!");
@@ -138,6 +139,7 @@ namespace rmCamera
         CameraPlay(hCamera);
         CameraSetIspOutFormat(hCamera, CAMERA_MEDIA_TYPE_BGR8);
         //end
+        }
         inited_=true;
         camera_pub_=image_transport::create_camera_publisher(this, camera_namespace_ + Pname::topic, qos);
         img_.data.resize(height_ * width_ * 3);
