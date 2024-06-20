@@ -5,7 +5,7 @@ set(CMAKE_BUILD_TYPE "Release")
 set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 
 set(CamMDVS ON)
-set(CamHK OFF)
+set(CamHK ON)
 set(CamIRay OFF)
 
 find_package(ament_cmake_auto REQUIRED) 
