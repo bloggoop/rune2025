@@ -73,7 +73,13 @@ void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
                    false,
                    cv::SOLVEPNP_IPPE) == false)
   {
-    throw std::runtime_error("cv::solvePnP(IPPE) error.");
+    if(rotation_vector.empty() || translation_vector.empty())
+    {
+      throw std::runtime_error("cv::solvePnP(IPPE) error: r_vec or t_vec is empty.");
+    }else
+    {
+      throw std::runtime_error("cv::solvePnP(IPPE) error: other moudle error.");
+    }
   }
 #else
   if (cv::solvePnP(object_points,
@@ -85,7 +91,13 @@ void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
                    false,
                    cv::SOLVEPNP_SQPNP) == false)
   {
-    throw std::runtime_error("cv::solvePnP(SQPNP) error.");
+    if(rotation_vector.empty() || translation_vector.empty())
+    {
+      throw std::runtime_error("cv::solvePnP(SQPNP) error: r_vec or t_vec is empty.");
+    }else
+    {
+      throw std::runtime_error("cv::solvePnP(SQPNP) error: other moudle error.");
+    }
   }
 #endif
 }
