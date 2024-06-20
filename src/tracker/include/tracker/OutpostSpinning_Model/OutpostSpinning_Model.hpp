@@ -125,6 +125,8 @@ private:
   std::shared_ptr<tf2_ros::TransformListener>                                 tf2_listener_{nullptr};
   message_filters::Subscriber<autoaim_sys_interfaces::msg::Units>             units_sub_{};
   std::shared_ptr<tf2_ros::MessageFilter<autoaim_sys_interfaces::msg::Units>> tf2_filter_{nullptr};
+
+  rclcpp::Time last_check_tracked_time_;
   
   rclcpp::Time spinning_check_{};
   // Params
