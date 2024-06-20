@@ -58,14 +58,14 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             
-            ComposableNode(
-                package='rune',
-                plugin='rune::ControlNode',
-                name='control_node',
-                namespace='rune',
-                parameters=[rune_control_config],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
+            # ComposableNode(
+            #     package='rune',
+            #     plugin='rune::ControlNode',
+            #     name='control_node',
+            #     namespace='rune',
+            #     parameters=[rune_control_config],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
             
             ComposableNode(
                 package='transform',
@@ -74,13 +74,13 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             
-            ComposableNode(
-                package='rune',
-                plugin='rune::TransformNode',
-                name='transform_node',
-                namespace='rune',
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
+            # ComposableNode(
+            #     package='rune',
+            #     plugin='rune::TransformNode',
+            #     name='transform_node',
+            #     namespace='rune',
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
             
             # ComposableNode(
             #     package='ros_camera',
@@ -120,14 +120,14 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             
-            ComposableNode(
-                package='rune',
-                plugin='rune::RecognitionNode',
-                name='recognition_node',
-                namespace='rune',
-                parameters=[rune_hometest_reco_config],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
+            # ComposableNode(
+            #     package='rune',
+            #     plugin='rune::RecognitionNode',
+            #     name='recognition_node',
+            #     namespace='rune',
+            #     parameters=[rune_hometest_reco_config],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
             
             ComposableNode(
                 package='tracker',
@@ -158,13 +158,13 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             
-            ComposableNode(
-                package='rune',
-                plugin='rune::PredictionNode',
-                name='prediction_node',
-                namespace='rune',
-                extra_arguments=[{'use_intra_process_comms': True}]
-                )
+            # ComposableNode(
+            #     package='rune',
+            #     plugin='rune::PredictionNode',
+            #     name='prediction_node',
+            #     namespace='rune',
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     )
         ],
         output='both',
         on_exit=launch.actions.Shutdown(),
