@@ -64,10 +64,11 @@ public:
   void targetCallback(const rune_sys_interfaces::msg::Target::ConstSharedPtr & target_msg);
 
 private:
-  double buttle_speed_;       /**< 弹速*/
-  int shoot_frequency_;       /**< 射频*/
-  double yaw_compensation_;   /**< yaw补偿*/
-  double pitch_compensation_; /**< pitch补偿*/
+  double buttle_speed_;       /**< 弹速(m/s) */
+  int shoot_frequency_;       /**< 射频 */
+  double yaw_compensation_;   /**< yaw补偿(°) */
+  double pitch_compensation_; /**< pitch补偿(°) */
+  double keep_track_time_;    /**< 跟踪时间(s) */
 
   const std::string sub_target_topic_name_      = "/rune/target";
   const std::string send_serial_topic_name_     = "/driver/serial/send";
@@ -75,6 +76,10 @@ private:
   const std::string pub_debug_pitch_topic_name_ = "/rune/debug/pitch";
   const std::string pub_debug_odom_target_name_ = "/rune/debug/odom_pose";
 
+  rune_sys_interfaces::msg::Target target_state_;
+
+  rclcpp::TimerBase::SharedPtr gimbal_timer_;
+  rclcpp::TimerBase::SharedPtr params_timer_;
   std::shared_ptr<BulletSolve> bullet_solve_ = std::make_shared<BulletSolve>();
 
   rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr send_serial_data_;
@@ -83,8 +88,7 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
   rclcpp::Publisher<rune_sys_interfaces::msg::Target>::SharedPtr pub_debug_odom_target_;
 
-  message_filters::Subscriber<rune_sys_interfaces::msg::Target> sub_target_;
-  std::shared_ptr<tf2_ros::MessageFilter<rune_sys_interfaces::msg::Target>> tf_filter_{nullptr};
+  rclcpp::Subscription<rune_sys_interfaces::msg::Target>::SharedPtr sub_target_{nullptr};
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_{nullptr};
 
@@ -121,7 +125,20 @@ private:
    */
   EulerAngle getGimbalEulerAngle();
 
+  /**
+   * @brief Control gimbal
+   */
   void controlGimbal();
+
+  /**
+   * @brief update target state
+   */
+  void updateState();
+
+  /**
+   * @brief update param-server
+   */
+  void updateParams();
 
   constexpr inline double rad2deg(double rad) { return rad / M_PI * 180.0; }
   constexpr inline double deg2rad(double deg) { return deg / 180.0 * M_PI; }
