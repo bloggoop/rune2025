@@ -43,7 +43,14 @@ PredictionNode::~PredictionNode()
 void PredictionNode::fanbladeCallback(
   const rune_sys_interfaces::msg::Fanblade::ConstSharedPtr & fanblade_msg)
 {
-  RCLCPP_INFO(this->get_logger(), "start prediction-node...");
+  if(error_prediction_count_ >= 10)
+  {
+    reset();
+    error_prediction_count_ = 0;
+    RCLCPP_ERROR(this->get_logger(), "error prediction count >= 10, it will reset.");
+    return;
+  }
+  
   /* -------------------------------------- Judge Rune Statue ------------------------------------- */
   try
   {
@@ -123,7 +130,19 @@ void PredictionNode::fanbladeCallback(
     rune_rotation_statue_ = judgeRuneRotationStatue();
     if (rune_rotation_statue_ == RuneRotationStatue::NONE)
     {
-      RCLCPP_WARN(this->get_logger(), "Rune-RotationStatue: NONE, pass predict.");
+      RCLCPP_WARN(this->get_logger(), "Rune-RotationStatue: NONE, following by default.");
+      /* 判断不出旋转状态，默认跟随 */
+      //TODO: 添加跟随标志位 && 坐标系转换bug
+      // Eigen::Matrix<double, 3, 1> target_pose_cameraframe{fanblade_msg->fanblade_center.position.x,
+      //                                                     fanblade_msg->fanblade_center.position.y,
+      //                                                     fanblade_msg->fanblade_center.position.z};
+      // rune_sys_interfaces::msg::Target target_msg;
+      // target_msg.header.stamp    = fanblade_msg->header.stamp;
+      // target_msg.header.frame_id = "camera_frame";
+      // target_msg.pose.position.x = target_pose_cameraframe(0);
+      // target_msg.pose.position.y = target_pose_cameraframe(1);
+      // target_msg.pose.position.z = target_pose_cameraframe(2);
+      // pub_target_->publish(target_msg);
       return;
     }
   }
@@ -140,7 +159,7 @@ void PredictionNode::fanbladeCallback(
   last_time_  = now_time_;
 
   /* -------------------------------------- Start predicting -------------------------------------- */
-  if (time_sequence_->size() != QUEUE_LENGTH)
+  if (time_sequence_->size() != QUEUE_LENGTH && rune_statue_ == RuneStatue::BIG)
   {
     RCLCPP_INFO(this->get_logger(), "Buffer-length isnt full, pass predict.");
     return;
@@ -148,26 +167,27 @@ void PredictionNode::fanbladeCallback(
 
   std::copy(fanblade_msg->t_vec.begin(), fanblade_msg->t_vec.end(), world2camera_t_vec_.begin());
 
+  // for (int i = 0; i < QUEUE_LENGTH; i++)
+  // {
+  //   RCLCPP_INFO(
+  //     this->get_logger(), "time: %lf, angle: %lf", (*time_buffer_)[i], (*angle_buffer_)[i]);
+  // }
+  // RCLCPP_INFO(this->get_logger(), "last time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
+  predictor_ceres->update((*angle_buffer_), (*time_buffer_));
+  bullet_solve_->bulletCompensation(
+    std::sqrt(
+      fanblade_msg->fanblade_center.position.x * fanblade_msg->fanblade_center.position.x +
+      fanblade_msg->fanblade_center.position.y * fanblade_msg->fanblade_center.position.y),
+    fanblade_msg->fanblade_center.position.z,
+    0,
+    bullet_speed_,
+    bullet_fly_time_);
+  bullet_fly_time_ = bullet_fly_time_ * 1.0e3; /**< ms*/
+  // RCLCPP_INFO(this->get_logger(), "bullet_fly_time: %lf ms", bullet_fly_time_);
+  // RCLCPP_INFO(this->get_logger(), "prediction init time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
+
   try
   {
-    // for (int i = 0; i < QUEUE_LENGTH; i++)
-    // {
-    //   RCLCPP_INFO(
-    //     this->get_logger(), "time: %lf, angle: %lf", (*time_buffer_)[i], (*angle_buffer_)[i]);
-    // }
-    // RCLCPP_INFO(this->get_logger(), "last time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
-    predictor_ceres->update((*angle_buffer_), (*time_buffer_));
-    bullet_solve_->bulletCompensation(
-      std::sqrt(
-        fanblade_msg->fanblade_center.position.x * fanblade_msg->fanblade_center.position.x +
-        fanblade_msg->fanblade_center.position.y * fanblade_msg->fanblade_center.position.y),
-      fanblade_msg->fanblade_center.position.z,
-      0,
-      bullet_speed_,
-      bullet_fly_time_);
-    bullet_fly_time_ = bullet_fly_time_ * 1.0e3; /**< ms*/
-    // RCLCPP_INFO(this->get_logger(), "bullet_fly_time: %lf ms", bullet_fly_time_);
-    // RCLCPP_INFO(this->get_logger(), "prediction init time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
     pre_angle_ = predictor_ceres->predict((*time_buffer_)[QUEUE_LENGTH - 1],
                                           bullet_fly_time_,
                                           rune_statue_,
@@ -176,6 +196,13 @@ void PredictionNode::fanbladeCallback(
     if (!std::isnormal(pre_angle_))
     {
       RCLCPP_WARN(this->get_logger(), "pre_angle_ is not normal.");
+      error_prediction_count_++;
+      return;
+    }
+    if(pre_angle_ > 60.0 / 180.0 * M_PI)
+    {
+      RCLCPP_WARN(this->get_logger(), "pre_angle_ is too big, it will reset!");
+      error_prediction_count_++;
       return;
     }
     // RCLCPP_INFO(this->get_logger(), "pre-angle: %lf", pre_angle_ / M_PI * 180.0);
@@ -192,38 +219,10 @@ void PredictionNode::fanbladeCallback(
     //             params[4]);
     inferencePose(target_pose_worldframe_, pre_angle_);
 
-    // if (fix_params_ && rune_statue_ == RuneStatue::BIG)
-    // {
-    //   static double fixed_time_begin;
-    //   static double fixed_params[5]{};
-    //   if (!is_fixed_)
-    //   {
-    //     fixed_time_begin = (*time_sequence_)[0];
-    //     predictor_ceres->getParams(fixed_params);
-    //   }
-    //   double all_time =
-    //     now_time_ - fixed_time_begin + bullet_fly_time_ + predictor_ceres->getTimeCost();
-    //   double pre_angle = fixed_params[0] * ceres::sin(fixed_params[1] * all_time) +
-    //     fixed_params[2] * ceres::cos(fixed_params[1] * all_time) + fixed_params[3] * all_time +
-    //     fixed_params[4];
-    //   if (pre_angle > 90.0 / 180.0 * M_PI)
-    //   {
-    //     RCLCPP_WARN(this->get_logger(), "pre-angle is too big!");
-    //     return;
-    //   }
-    //   inferencebyAbsAngle(target_pose_worldframe_, pre_angle, (*angle_buffer_)[QUEUE_LENGTH - 1]);
-    //   if (!std::isnormal(pre_angle) || !std::isnormal(target_pose_worldframe_.x) ||
-    //       !std::isnormal(target_pose_worldframe_.y) || !isnormal(target_pose_worldframe_.z))
-    //   {
-    //     RCLCPP_WARN(this->get_logger(), "Fixed predict params are not normal!");
-    //     return;
-    //   }
-    //   is_fixed_ = true;
-    // }
-
   } catch (const std::exception & e)
   {
     RCLCPP_ERROR(this->get_logger(), "Rune-PredictionNode Error: %s", e.what());
+    return;
   }
 
   /* --------------------------------- world_frame to camera_frame -------------------------------- */
@@ -242,12 +241,8 @@ void PredictionNode::fanbladeCallback(
   target_pose_cameraframe[1] /= 1.0e3;
   target_pose_cameraframe[2] /= 1.0e3;
 
-  // 测试击打静止靶使用
-  // Eigen::Matrix<double, 3, 1> target_pose_cameraframe{fanblade_msg->fanblade_center.position.x,
-  //                                                     fanblade_msg->fanblade_center.position.y,
-  //                                                     fanblade_msg->fanblade_center.position.z};
-
   /* ------------------------------------- building Target-msg ------------------------------------ */
+  //TODO: 添加跟随标志位
   rune_sys_interfaces::msg::Target target_msg;
   target_msg.header.stamp    = fanblade_msg->header.stamp;
   target_msg.header.frame_id = "camera_frame";
@@ -287,27 +282,6 @@ void PredictionNode::inferencePose(cv::Point3f & target_pose, const double dif_a
   double angle = std::abs(dif_angle);
   double x     = rune_radius_ * std::sin(angle);
   double y     = rune_radius_ * (1 - std::cos(angle));
-
-  if (rune_rotation_statue_ == RuneRotationStatue::CW)
-  {
-    x = -x;
-  }
-
-  //TODO: 检查坐标系
-  target_pose.x = 0;
-  target_pose.y = -x;
-  target_pose.z = -y;
-}
-
-void PredictionNode::inferencebyAbsAngle(cv::Point3f & target_pose,
-                                         const double angle,
-                                         const double fan_angle)
-{
-  double pre_angle_abs = std::fmod(angle, 2 * M_PI);
-  double fan_angle_abs = std::fmod(fan_angle, 2 * M_PI);
-  double dif_angle     = std::abs(pre_angle_abs - fan_angle_abs);
-  double x             = rune_radius_ * std::sin(dif_angle);
-  double y             = rune_radius_ * (1 - std::cos(dif_angle));
 
   if (rune_rotation_statue_ == RuneRotationStatue::CW)
   {

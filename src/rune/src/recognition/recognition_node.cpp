@@ -204,11 +204,6 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
     } catch (const std::exception & e)
     {
       RCLCPP_ERROR(this->get_logger(), "Rune-SolvePnp Error: %s", e.what());
-    }
-
-    if(fanblade_->r_vec_.empty() || fanblade_->t_vec_.empty())
-    {
-      RCLCPP_WARN(this->get_logger(), "Rune-SolvePnp Error: r_vec or t_vec is empty.");
       return;
     }
 
