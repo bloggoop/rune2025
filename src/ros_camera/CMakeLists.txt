@@ -19,7 +19,7 @@ include_directories(
     ${OpenCV_INCLUDE_DIRS} 
     /usr/include
     /opt/MVS/include
-    /home/phieluh/MDVS_sdk/include
+    /opt/MDVS/include
 )
 
 if(CamHK)
@@ -35,10 +35,10 @@ if(CamHK)
 endif()
 
 if(CamMDVS)
-    include_directories(/home/phieluh/MDVS_sdk/include)
+    include_directories(/opt/MDVS/include)
     ament_auto_add_library(mdvsCam SHARED DIRECTORY src/mdvs)
-    target_link_directories(mdvsCam PUBLIC /home/phieluh/MDVS_sdk/lib/x64)
-    install(DIRECTORY /home/phieluh/MDVS_sdk/lib/x64/
+    target_link_directories(mdvsCam PUBLIC /opt/MDVS/lib/x64)
+    install(DIRECTORY /opt/MDVS/lib/x64/
         DESTINATION lib)
     target_link_libraries(mdvsCam MVSDK ${OpenCV_LIBS}) 
     rclcpp_components_register_node(mdvsCam
