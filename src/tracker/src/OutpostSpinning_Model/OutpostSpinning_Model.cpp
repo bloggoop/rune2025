@@ -56,7 +56,7 @@ void OutpostSpinning_Model::unitsCallback(
   //Remove overdue filter
   if(outpost_tracker_.target_status == TargetStatus::TRACK)
   {
-    if ((static_cast<rclcpp::Time>(camera_units->header.stamp) - outpost_tracker_.stamp).seconds() > 3)
+    if ((static_cast<rclcpp::Time>(camera_units->header.stamp) - outpost_tracker_.stamp).seconds() > 1)
     {
       RCLCPP_INFO(this->get_logger(),
                   "Remove a lost AT: %lf",(static_cast<rclcpp::Time>(camera_units->header.stamp) - outpost_tracker_.stamp).seconds());
@@ -66,6 +66,22 @@ void OutpostSpinning_Model::unitsCallback(
       outpost_tracker_.ekf->P = Outpost_Model::EKF::MatrixSS::Identity()*1e5;
       outpost_tracker_.spinning_count = 0;
       outpost_tracker_.switch_count = 0;
+    }
+
+    //check tracker status
+    if(last_check_tracked_time_.seconds()-outpost_tracker_.stamp.seconds()>0.7)
+    {
+      last_check_tracked_time_=outpost_tracker_.stamp;
+      if(std::fabs((*outpost_tracker_.ekf).S_e[5]-0.8*M_PI)>0.1)
+      {
+        RCLCPP_INFO(this->get_logger(),"Filter error at dtheta");
+        outpost_tracker_.target_status = TargetStatus::LOST;
+        outpost_tracker_.last_yaw = 0;
+        outpost_tracker_.ekf.reset(new Outpost_Model::EKF());
+        outpost_tracker_.ekf->P = Outpost_Model::EKF::MatrixSS::Identity()*1e5;
+        outpost_tracker_.spinning_count = 0;
+        outpost_tracker_.switch_count = 0;
+      }
     }
   }
   const auto& camera_unit = camera_units->units.at(5);
@@ -117,6 +133,7 @@ void OutpostSpinning_Model::unitsCallback(
         sigma_m_alpha,
         sigma_m_beta,
         sigma_m_theta});
+      last_check_tracked_time_=outpost_tracker_.stamp;
     }
 
     {
@@ -137,7 +154,6 @@ void OutpostSpinning_Model::unitsCallback(
         msg.data=theta_measure;
         pub_debug_yaw_->publish(msg);
       }
-      double chisquare = (theta_measure - outpost_tracker_.last_yaw) * (theta_measure - outpost_tracker_.last_yaw);
 
       outpost_tracker_.last_yaw = theta_measure;
 
