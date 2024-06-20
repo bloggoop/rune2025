@@ -233,6 +233,12 @@ void PredictionNode::fanbladeCallback(
   Eigen::Matrix3d world2camera_rotation = world2camera.toRotationMatrix();
   Eigen::Matrix<double, 3, 1> world_point{
     target_pose_worldframe_.x, target_pose_worldframe_.y, target_pose_worldframe_.z};
+  Eigen::Matrix<double, 3, 3> OpenCV_2_REP103{
+    { 0, 0, 1},
+    {-1, 0, 0},
+    { 0,-1, 0}
+  };
+  world_point = OpenCV_2_REP103 * world_point;
   Eigen::Matrix<double, 3, 1> t{
     world2camera_t_vec_[0], world2camera_t_vec_[1], world2camera_t_vec_[2]};
   Eigen::Matrix<double, 3, 1> target_pose_cameraframe = world2camera_rotation * world_point + t;
@@ -289,9 +295,9 @@ void PredictionNode::inferencePose(cv::Point3f & target_pose, const double dif_a
   }
 
   //TODO: 检查坐标系
-  target_pose.x = 0;
-  target_pose.y = -x;
-  target_pose.z = -y;
+  target_pose.x = x;
+  target_pose.y = y;
+  target_pose.z = 0;
 }
 
 RuneRotationStatue PredictionNode::judgeRuneRotationStatue()
