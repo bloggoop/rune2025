@@ -46,6 +46,8 @@ void PredictionNode::fanbladeCallback(
   if(error_prediction_count_ >= 10)
   {
     reset();
+    error_prediction_count_ = 0;
+    RCLCPP_ERROR(this->get_logger(), "error prediction count >= 10, it will reset.");
     return;
   }
   
@@ -130,17 +132,17 @@ void PredictionNode::fanbladeCallback(
     {
       RCLCPP_WARN(this->get_logger(), "Rune-RotationStatue: NONE, following by default.");
       /* 判断不出旋转状态，默认跟随 */
-      //TODO: 添加跟随标志位
-      Eigen::Matrix<double, 3, 1> target_pose_cameraframe{fanblade_msg->fanblade_center.position.x,
-                                                          fanblade_msg->fanblade_center.position.y,
-                                                          fanblade_msg->fanblade_center.position.z};
-      rune_sys_interfaces::msg::Target target_msg;
-      target_msg.header.stamp    = fanblade_msg->header.stamp;
-      target_msg.header.frame_id = "camera_frame";
-      target_msg.pose.position.x = target_pose_cameraframe(0);
-      target_msg.pose.position.y = target_pose_cameraframe(1);
-      target_msg.pose.position.z = target_pose_cameraframe(2);
-      pub_target_->publish(target_msg);
+      //TODO: 添加跟随标志位 && 坐标系转换bug
+      // Eigen::Matrix<double, 3, 1> target_pose_cameraframe{fanblade_msg->fanblade_center.position.x,
+      //                                                     fanblade_msg->fanblade_center.position.y,
+      //                                                     fanblade_msg->fanblade_center.position.z};
+      // rune_sys_interfaces::msg::Target target_msg;
+      // target_msg.header.stamp    = fanblade_msg->header.stamp;
+      // target_msg.header.frame_id = "camera_frame";
+      // target_msg.pose.position.x = target_pose_cameraframe(0);
+      // target_msg.pose.position.y = target_pose_cameraframe(1);
+      // target_msg.pose.position.z = target_pose_cameraframe(2);
+      // pub_target_->publish(target_msg);
       return;
     }
   }
@@ -240,6 +242,7 @@ void PredictionNode::fanbladeCallback(
   target_pose_cameraframe[2] /= 1.0e3;
 
   /* ------------------------------------- building Target-msg ------------------------------------ */
+  //TODO: 添加跟随标志位
   rune_sys_interfaces::msg::Target target_msg;
   target_msg.header.stamp    = fanblade_msg->header.stamp;
   target_msg.header.frame_id = "camera_frame";
