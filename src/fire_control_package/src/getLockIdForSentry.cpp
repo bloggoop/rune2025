@@ -10,7 +10,6 @@ int FireControlNode::getLockIdForSentry
   if ((now_stamp - id_lock_stamp_).seconds() > shoot_params_.keep_look_time)
   {
     now_lock_id = -1;
-    RCLCPP_INFO(this->get_logger(), "Lock time out.");
   }
 
   // Update id_lock stamp
