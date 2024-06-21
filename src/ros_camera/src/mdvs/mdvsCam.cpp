@@ -196,7 +196,7 @@ namespace rmCamera
                 // img_.header.stamp.nanosec = duration_nsec;
                 
                 // rclcpp::Duration this_cap_time(duration_sec,static_cast<int32_t>(duration_nsec));
-                // rclcpp::Time img_stamp=this_cap_time+now_time_0;
+                // rclcpp::Time img_stamp=this_cap_time+now_time_0;//测试时间戳，保留为今后测试
 
                 img_.header.stamp = calcCapTime;
             }
@@ -301,7 +301,7 @@ namespace rmCamera
     //         catpure_thread_.join();
     //     }
     //     CameraUnInit(hCamera);
-    // }
+    // }//可选项析构
 }
 
 #include "rclcpp_components/register_node_macro.hpp"
