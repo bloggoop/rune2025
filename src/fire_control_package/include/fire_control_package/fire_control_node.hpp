@@ -108,18 +108,33 @@ class FireControlNode : public rclcpp::Node
 
   struct LinearResultUnit
   {
-    bool ok = false;
-    autoaim_sys_interfaces::msg::TargetState status;
-    rclcpp::Time nowStamp;
-    double yaw, pitch, flightTime;
+    bool is_ok = false;
+    rclcpp::Time observe_stamp{};
+    rclcpp::Time now_stamp{};
+    rclcpp::Time hit_stamp{};
+    autoaim_sys_interfaces::msg::TargetState observe_state{};
+    autoaim_sys_interfaces::msg::TargetState now_state{};
+    autoaim_sys_interfaces::msg::TargetState hit_state{};
+    double aim_yaw{};
+    double aim_pitch{};
+    double bullet_flight_time{};
   };
   struct SpinResultUnit
   {
-    bool ok = false;
-    autoaim_sys_interfaces::msg::SpinningState status;
-    rclcpp::Time nowStamp;
-    double yaw, pitch, flightTime;
+    bool is_ok = false;
+    std::string unit_type;
+    autoaim_sys_interfaces::msg::SpinningState observe_state{};
+    autoaim_sys_interfaces::msg::SpinningState now_state{};
+    autoaim_sys_interfaces::msg::SpinningState hit_state{};
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state{}; // 瞄准的装甲板当前时刻的状态
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state{}; // 瞄准的装甲板击中时刻的状态
+    rclcpp::Time observe_stamp{};
+    rclcpp::Time now_stamp{};
+    rclcpp::Time hit_stamp{};
     double relativeAngle;
+    double aim_yaw{};
+    double aim_pitch{};
+    double bullet_flight_time{};
   };
 
   struct ShootFrequency
@@ -161,6 +176,20 @@ class FireControlNode : public rclcpp::Node
 
     double max_tracker_dist = 7.0;
     double hight_shoot_dist = 5.0;
+  };
+
+  enum class FireCommand
+  {
+    OPEN_FIRE, // 开火
+    CEASE_FIRE, // 停火
+    PRE_AIM, // 预瞄准
+    WAIT_COMMAND // 等待指令
+  };
+
+  enum class ModelType
+  {
+    CV_MODEL,
+    SPINNING_MODEL
   };
 
 public:
@@ -242,9 +271,11 @@ private:
 
 
   // 根据云台角度, 计算和目标的偏差, 得出是否可以开火
-  int distanceEvaluate(
-    double armor_distance, const EulerAngle & shoot_euler_angle,
-    const EulerAngle & gimbal_eular_angle, ArmorSize armor_size);
+  bool isGimbalOrientationInAllowableRange(
+    double aim_target_distance,
+    EulerAngle expect_orientation,
+    EulerAngle gimbal_orientation,
+    ArmorSize armor_size);
 
   EulerAngle getGimbalEulerAngle();
   EulerAngle Quaterniond2EulerAngle(const Eigen::Quaterniond & q);
