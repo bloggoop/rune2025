@@ -4,7 +4,7 @@ project(ros_camera)
 set(CMAKE_BUILD_TYPE "Release")
 set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 
-set(CamMDVS OFF)
+set(CamMDVS ON)
 set(CamHK ON)
 set(CamIRay OFF)
 
@@ -19,6 +19,7 @@ include_directories(
     ${OpenCV_INCLUDE_DIRS} 
     /usr/include
     /opt/MVS/include
+    /opt/MDVS/include
 )
 
 if(CamHK)
@@ -31,6 +32,18 @@ if(CamHK)
     rclcpp_components_register_node(HKCam
         PLUGIN rmCamera::HKCam
         EXECUTABLE hk_cam_module)
+endif()
+
+if(CamMDVS)
+    include_directories(/opt/MDVS/include)
+    ament_auto_add_library(mdvsCam SHARED DIRECTORY src/mdvs)
+    target_link_directories(mdvsCam PUBLIC /opt/MDVS/lib/x64)
+    install(DIRECTORY /opt/MDVS/lib/x64/
+        DESTINATION lib)
+    target_link_libraries(mdvsCam MVSDK ${OpenCV_LIBS}) 
+    rclcpp_components_register_node(mdvsCam
+        PLUGIN rmCamera::mdvsCam
+        EXECUTABLE mdvs_cam_module)
 endif()
 
 ament_auto_package(
