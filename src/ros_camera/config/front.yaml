@@ -2,15 +2,7 @@
   ros__parameters:
     exposure_time: 1500.0 # can be changed
     gain: 16.0 # can be changed
-    camera_acsn: 'DA0213804' # shouldn't be changed
-    camera_namespace: 'camera/front' # shouldn't be changed
-    use_sensor_data_qos: True
-    fps: 160.0
-/mdvs_camera:
-  ros__parameters:
-    exposure_time: 6000.0 # can be changed
-    gain: 16.0 # can be changed
-    camera_acsn: '042092320545' # shouldn't be changed
+    camera_acsn: 'DA0498835' # shouldn't be changed
     camera_namespace: 'camera/front' # shouldn't be changed
     use_sensor_data_qos: True
     fps: 160.0
