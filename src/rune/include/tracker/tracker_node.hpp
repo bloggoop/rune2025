@@ -17,18 +17,36 @@
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 #include "rune_sys_interfaces/msg/target.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_rune.hpp"
-#include "../../tracker/include/tracker/CV_Model/LKF.hpp"
+#include "tracker/cv_model.hpp"
 
 namespace rune
 {
 
 class TrackerNode : public rclcpp::Node
 {
+  enum class TargetStatus
+  {
+    LOST,
+    TRACK
+  };
+  struct Tracker
+  {
+    using State = Eigen::Matrix<double, N_State ,1>;
+    using Measure = Eigen::Matrix<double, N_Measure ,1>;
+    using Noise_State = Eigen::Matrix<double, N_Measure ,1>;
+    using Noise_Measure = Eigen::Matrix<double, N_Measure ,1>;
+    rclcpp::Time       stamp;
+    TargetStatus       target_status = TargetStatus::LOST;
+    std::shared_ptr<Outpost_Model::EKF>  ekf;
+    State last_state;
+    int chi_square_error_count = 0;
+  };
 public:
   explicit TrackerNode(const rclcpp::NodeOptions &options);
   ~TrackerNode();
 
 private:
+  Tracker tracker_;
   const std::string sub_camera_target_topic_ = "/rune/target";
   const std::string sub_camera2odom_topic_ = "/rune/transform/camera2odom";
   const std::string pub_odom_tracker_target_ = "/rune/tracker/target";
