@@ -259,6 +259,7 @@ void NormalSpinning_Model::unitsCallback
     
     tracked_unit_msg.header = odom_units->header;
     tracked_unit_msg.unit_type = odom_unit.unit_type;
+    tracked_unit_msg.armor_size = unit_tracker.armor_size;
     tracked_unit_msg.is_tracked = true;
 
     autoaim_sys_interfaces::msg::SpinningState tracked_spinning_state_msg;

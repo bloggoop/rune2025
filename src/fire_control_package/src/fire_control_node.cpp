@@ -389,7 +389,7 @@ void FireControlNode::controlGimbalCallback()
       aim_spinning_target_center.x());
     
     // 装甲板大小 "Small" "Big"
-    const std::string aim_armor_size = spinning_target_status_.tracked_units.at(id_lock_).unit_type;
+    const std::string aim_armor_size = spinning_target_status_.tracked_units.at(id_lock_).armor_size;
 
     target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
 
