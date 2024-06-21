@@ -84,19 +84,13 @@ def generate_launch_description():
             #     extra_arguments=[{'use_intra_process_comms': True}]
             #     ),
             
-            # ComposableNode(
-            #     package='ros_camera',
-            #     plugin='rmCamera::mdvsCam',
-            #     name='mdvs_camera',
-            #     parameters=[camera_params_],
-            #     extra_arguments=[{'use_intra_process_comms': True}]),
-
-             ComposableNode(
+            ComposableNode(
                 package='ros_camera',
                 plugin='rmCamera::HKCam',
                 name='hk_camera',
                 parameters=[camera_params_],
-                extra_arguments=[{'use_intra_process_comms': True}]),
+                extra_arguments=[{'use_intra_process_comms': True}]
+                ),
 
             ComposableNode(
                 package='information_package',
