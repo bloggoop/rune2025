@@ -27,6 +27,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/TrackedSpinningUnits.msg"
   "msg/NormalSpinningModelDebug.msg"
   "msg/CvModelDebug.msg"
+  "msg/TrackedRune.msg"
   DEPENDENCIES geometry_msgs # Add packages that above messages depend on, in this case geometry_msgs for Sphere.msg
 )
 
