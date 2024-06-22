@@ -131,18 +131,7 @@ void PredictionNode::fanbladeCallback(
     if (rune_rotation_statue_ == RuneRotationStatue::NONE)
     {
       RCLCPP_WARN(this->get_logger(), "Rune-RotationStatue: NONE, following by default.");
-      /* 判断不出旋转状态，默认跟随 */
-      //TODO: 添加跟随标志位 && 坐标系转换bug
-      // Eigen::Matrix<double, 3, 1> target_pose_cameraframe{fanblade_msg->fanblade_center.position.x,
-      //                                                     fanblade_msg->fanblade_center.position.y,
-      //                                                     fanblade_msg->fanblade_center.position.z};
-      // rune_sys_interfaces::msg::Target target_msg;
-      // target_msg.header.stamp    = fanblade_msg->header.stamp;
-      // target_msg.header.frame_id = "camera_frame";
-      // target_msg.pose.position.x = target_pose_cameraframe(0);
-      // target_msg.pose.position.y = target_pose_cameraframe(1);
-      // target_msg.pose.position.z = target_pose_cameraframe(2);
-      // pub_target_->publish(target_msg);
+      //TODO: 判断不出旋转状态，默认跟随
       return;
     }
   }
@@ -233,6 +222,12 @@ void PredictionNode::fanbladeCallback(
   Eigen::Matrix3d world2camera_rotation = world2camera.toRotationMatrix();
   Eigen::Matrix<double, 3, 1> world_point{
     target_pose_worldframe_.x, target_pose_worldframe_.y, target_pose_worldframe_.z};
+  Eigen::Matrix<double, 3, 3> OpenCV_2_REP103{
+    { 0, 0, 1},
+    {-1, 0, 0},
+    { 0,-1, 0}
+  };
+  world_point = OpenCV_2_REP103 * world_point;
   Eigen::Matrix<double, 3, 1> t{
     world2camera_t_vec_[0], world2camera_t_vec_[1], world2camera_t_vec_[2]};
   Eigen::Matrix<double, 3, 1> target_pose_cameraframe = world2camera_rotation * world_point + t;
@@ -242,7 +237,6 @@ void PredictionNode::fanbladeCallback(
   target_pose_cameraframe[2] /= 1.0e3;
 
   /* ------------------------------------- building Target-msg ------------------------------------ */
-  //TODO: 添加跟随标志位
   rune_sys_interfaces::msg::Target target_msg;
   target_msg.header.stamp    = fanblade_msg->header.stamp;
   target_msg.header.frame_id = "camera_frame";
@@ -288,10 +282,9 @@ void PredictionNode::inferencePose(cv::Point3f & target_pose, const double dif_a
     x = -x;
   }
 
-  //TODO: 检查坐标系
-  target_pose.x = 0;
-  target_pose.y = -x;
-  target_pose.z = -y;
+  target_pose.x = x;
+  target_pose.y = y;
+  target_pose.z = 0;
 }
 
 RuneRotationStatue PredictionNode::judgeRuneRotationStatue()
