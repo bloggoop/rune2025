@@ -91,7 +91,6 @@ namespace cv_model
             const double sigma_m_x_2     = sigma_m_x;
             const double sigma_m_alpha_2 = sigma_m_alpha;
             const double sigma_m_beta_2  = sigma_m_beta;
-            const double sigma_m_theta_2 = sigma_m_theta;
 
             const double sigma_1 = sigma_m_x_2 * tan_beta * tan_alpha;
             const double sigma_2 = sigma_m_x_2 * tan_alpha;
@@ -113,7 +112,7 @@ namespace cv_model
             if(ChiSquareTest(z_residual) > chi_square_threshold)
             {
                 ++ChiSquare_err_count_;
-                P=MatrixSS::Identity()*10e5
+                P=MatrixSS::Identity()*10e5;
                 S_e=H.transpose()*M;
                 return S_e;
             }

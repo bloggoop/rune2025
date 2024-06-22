@@ -37,7 +37,7 @@ class TrackerNode : public rclcpp::Node
     using Noise_Measure = Eigen::Matrix<double, N_Measure ,1>;
     rclcpp::Time       stamp;
     TargetStatus       target_status = TargetStatus::LOST;
-    std::shared_ptr<Outpost_Model::EKF>  ekf;
+    std::shared_ptr<cv_model::EKF>  ekf;
     State last_state;
     int chi_square_error_count = 0;
   };
