@@ -21,8 +21,8 @@ FireControlNode::updateParams()
   shoot_params_.serial_delay_time          = this->get_parameter("serial_delay_time").as_double();
   shoot_params_.gimbal_follow_target       = this->get_parameter("gimbal_follow_target").as_bool();
   shoot_params_.keep_look_time             = this->get_parameter("keep_look_time").as_double();
-  shoot_params_.yaw_allow_dif              = this->get_parameter("yaw_allow_dif").as_double();
-  shoot_params_.pitch_allow_dif            = this->get_parameter("pitch_allow_dif").as_double();
+  shoot_params_.yaw_allow_ratio              = this->get_parameter("yaw_allow_ratio").as_double();
+  shoot_params_.pitch_allow_ratio            = this->get_parameter("pitch_allow_ratio").as_double();
   shoot_params_.bullet_speed               = this->get_parameter("bullet_speed").as_double();
   shoot_params_.yaw_offset                 = this->get_parameter("yaw_offset").as_double();
   shoot_params_.pitch_offset               = this->get_parameter("pitch_offset").as_double();
@@ -54,8 +54,8 @@ FireControlNode::declareParams()
     shoot_params_.serial_delay_time          = this->declare_parameter<double>("serial_delay_time", 0.001);
     shoot_params_.gimbal_follow_target       = this->declare_parameter<bool>("gimbal_follow_target", true);
     shoot_params_.keep_look_time             = this->declare_parameter<double>("keep_look_time", 0.5);
-    shoot_params_.yaw_allow_dif              = this->declare_parameter<double>("yaw_allow_dif", 1.2);
-    shoot_params_.pitch_allow_dif            = this->declare_parameter<double>("pitch_allow_dif", 3.0);
+    shoot_params_.yaw_allow_ratio              = this->declare_parameter<double>("yaw_allow_ratio", 1.2);
+    shoot_params_.pitch_allow_ratio            = this->declare_parameter<double>("pitch_allow_ratio", 3.0);
     shoot_params_.bullet_speed               = this->declare_parameter<double>("bullet_speed", 28.0);
     shoot_params_.yaw_offset                 = this->declare_parameter<double>("yaw_offset", -0.3);
     shoot_params_.pitch_offset               = this->declare_parameter<double>("pitch_offset", -0.3);
@@ -92,8 +92,8 @@ FireControlNode::checkParams()
        "serial_delay_time",
        "gimbal_follow_target",
        "keep_look_time",
-       "yaw_allow_dif",
-       "pitch_allow_dif",
+       "yaw_allow_ratio",
+       "pitch_allow_ratio",
        "bullet_speed",
        "yaw_offset",
        "pitch_offset",

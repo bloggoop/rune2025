@@ -657,17 +657,20 @@ bool FireControlNode::isGimbalOrientationInAllowableRange(
   const auto [gimbal_roll, gimbal_pitch, gimbal_yaw] = gimbal_orientation;
 
   // TODO: 装甲板尺寸注意修改，以后使用参数服务器
-  const double aim_armor_height_half = (125.0 / 2.0) / 1e3;
-  const double aim_armor_width_half = ((armor_size == ArmorSize::SMALL) ? 135.0 / 2.0 : 229.0 / 2.0) / 1e3;
   
   const double yaw_diff = std::abs(expect_yaw - gimbal_yaw);
   const double pitch_diff = std::abs(expect_pitch - gimbal_pitch);
   
-  const double pitch_diff_range = std::atan2(aim_armor_height_half, aim_target_distance);
+  constexpr double ARMOR_HEIGHT_HALF = 125.0 / 2.0 / 1e3;
+  constexpr double SMALL_ARMOR_WIDTH_HALF = 135.0 / 2.0 / 1e3;
+  constexpr double BIG_ARMOR_WIDTH_HALF = 229.0 / 2.0 / 1e3;
+
+  const double pitch_diff_range = std::atan2(ARMOR_HEIGHT_HALF, aim_target_distance);
+  const double aim_armor_width_half = (armor_size == ArmorSize::SMALL) ? SMALL_ARMOR_WIDTH_HALF : BIG_ARMOR_WIDTH_HALF;
   const double yaw_diff_range = std::atan2(aim_armor_width_half, aim_target_distance);
 
-  if (yaw_diff > yaw_diff_range * shoot_params_.yaw_allow_dif) return false;
-  if (pitch_diff > pitch_diff_range * shoot_params_.pitch_allow_dif) return false;
+  if (yaw_diff > yaw_diff_range * shoot_params_.yaw_allow_ratio) return false;
+  if (pitch_diff > pitch_diff_range * shoot_params_.pitch_allow_ratio) return false;
 
   return true;
 }

@@ -12,8 +12,8 @@
     serial_delay_time: 0.001        # 通讯延迟, 单位s
     gimbal_follow_target: True      # 云台跟随目标, 还是瞄中间, 只用于反陀螺
     keep_look_time: 0.5             # 当滤波器丢失锁定的目标后, 持续跟踪多久目标
-    yaw_allow_dif: 1.2              # 火控, 可接受的yaw偏差百分比
-    pitch_allow_dif: 3.0            # 火控, 可接受的pitch偏差百分比
+    yaw_allow_ratio: 1.2            # 火控, 可接受的yaw偏差百分比
+    pitch_allow_ratio: 3.0          # 火控, 可接受的pitch偏差百分比
     bullet_speed: 30.0              # 理想弹速, 单位m/s
     yaw_offset: 0.0                 # 调整弹道偏移, 左转为正，单位度
     pitch_offset: 0.0               # 调整弹道偏移, 上转为正，单位度

@@ -162,9 +162,9 @@ class FireControlNode : public rclcpp::Node
     // 当滤波器丢失锁定的目标后, 持续跟踪多久目标
     double keep_look_time = 0.5;
     // 火控, 可接受的yaw偏差百分比
-    double yaw_allow_dif = 1.2;
+    double yaw_allow_ratio = 1.2;
     // 火控, 可接受的pitch偏差百分比
-    double pitch_allow_dif = 3.0;
+    double pitch_allow_ratio = 3.0;
     double bullet_speed = 28.0;
     // 调整弹道
     double yaw_offset = -0.3;
