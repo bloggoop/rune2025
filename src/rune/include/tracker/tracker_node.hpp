@@ -78,6 +78,7 @@ private:
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_{nullptr};
 
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedRune>::SharedPtr pub_tracked_target_{};
+  rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr pub_odom_target_debug_{};
 
   void TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
                       const TransformStamped::ConstSharedPtr &camera2odom_transform);

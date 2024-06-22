@@ -24,6 +24,10 @@ Node("TrackerNode", options)
   using std::chrono_literals::operator""ms;
   update_params_timer_ = this->create_wall_timer(500ms, std::bind(&TrackerNode::updateParams, this));
   RCLCPP_INFO(this->get_logger(), "Rune TrackerNode over init...");
+
+  // debug
+  pub_odom_target_debug_ = this->create_publisher<geometry_msgs::msg::PoseStamped>("/rune/tracker/debug/odom_target",
+                                                                               rclcpp::SensorDataQoS());
 }
 
 TrackerNode::~TrackerNode()
@@ -122,6 +126,13 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
     tracked_rune_msg.target_state.dz  = target_state[cv_model::EKF::dZ];
     pub_tracked_target_->publish(tracked_rune_msg);
   }
+
+  // debug
+  geometry_msgs::msg::PoseStamped debug_odom_target;
+  debug_odom_target.header.stamp    = target_msg->header.stamp;
+  debug_odom_target.header.frame_id = "odom_frame";
+  debug_odom_target.pose            = odom_point;
+  pub_odom_target_debug_->publish(debug_odom_target);
 }
 
 void TrackerNode::declareParams()
