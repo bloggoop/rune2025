@@ -186,7 +186,7 @@ class FireControlNode : public rclcpp::Node
     WAIT_COMMAND // 等待指令
   };
 
-  enum class ModelType
+  enum class TrackerModelType
   {
     CV_MODEL,
     SPINNING_MODEL

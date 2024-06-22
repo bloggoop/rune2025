@@ -325,7 +325,7 @@ void FireControlNode::controlGimbalCallback()
   EulerAngle target_gimbal_orientation = now_gimbal_orientation; // 云台的目标姿态
   
   // 使用的Tracker模型
-  ModelType model_type = ModelType::CV_MODEL;
+  TrackerModelType model_type = TrackerModelType::CV_MODEL;
 
   const auto linear_target = computeLinearAim();
   const auto spinning_target = computeSpinningAim();
@@ -349,8 +349,8 @@ void FireControlNode::controlGimbalCallback()
   }
 
   // 判断使用的Tracker模型
-  if (spinning_target.is_ok == true && linear_target.is_ok == false) model_type = ModelType::SPINNING_MODEL;
-  if (spinning_target.is_ok == false && linear_target.is_ok == true) model_type = ModelType::CV_MODEL;
+  if (spinning_target.is_ok == true && linear_target.is_ok == false) model_type = TrackerModelType::SPINNING_MODEL;
+  if (spinning_target.is_ok == false && linear_target.is_ok == true) model_type = TrackerModelType::CV_MODEL;
   if (spinning_target.is_ok == true && linear_target.is_ok == true) // 两个滤波器都有对应编号的装甲板数据
   {
     const double spinSpeed = spinning_target.aim_armor_hit_state.dtheta;
@@ -362,16 +362,16 @@ void FireControlNode::controlGimbalCallback()
       deltaTheta > deg2rad(40) ||
       (deltaTheta > deg2rad(20) && id_lock_ == 6))
     {
-      model_type = ModelType::SPINNING_MODEL;
+      model_type = TrackerModelType::SPINNING_MODEL;
     }
     else 
     {
-      model_type = ModelType::CV_MODEL;
+      model_type = TrackerModelType::CV_MODEL;
     }
   }
 
   // 根据使用的Tracker模型进行火控
-  if (model_type == ModelType::SPINNING_MODEL)
+  if (model_type == TrackerModelType::SPINNING_MODEL)
   {
     target_gimbal_orientation.pitch = spinning_target.aim_pitch;
 
@@ -448,7 +448,7 @@ void FireControlNode::controlGimbalCallback()
       send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
     }
   }
-  else if (model_type == ModelType::CV_MODEL)
+  else if (model_type == TrackerModelType::CV_MODEL)
   {
     target_gimbal_orientation.yaw = linear_target.aim_yaw;
     target_gimbal_orientation.pitch = linear_target.aim_pitch;
