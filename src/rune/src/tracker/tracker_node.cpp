@@ -6,7 +6,7 @@ namespace rune
 TrackerNode::TrackerNode(const rclcpp::NodeOptions &options) : 
 Node("TrackerNode", options)
 {
-  RCLCPP_INFO(get_logger(), "Rune TrackerNode Start...");
+  RCLCPP_INFO(get_logger(), "Rune TrackerNode Start init...");
 
   declareParams();
 
@@ -23,6 +23,7 @@ Node("TrackerNode", options)
 
   using std::chrono_literals::operator""ms;
   update_params_timer_ = this->create_wall_timer(500ms, std::bind(&TrackerNode::updateParams, this));
+  RCLCPP_INFO(this->get_logger(), "Rune TrackerNode over init...");
 }
 
 TrackerNode::~TrackerNode()
@@ -33,83 +34,125 @@ TrackerNode::~TrackerNode()
 void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
                                  const TransformStamped::ConstSharedPtr &camera2odom_transform)
 {
-  geometry_msgs::msg::Pose odom_p;
-  geometry_msgs::msg::Pose camera_p;
-  camera_p=target_msg->pose;
-  tf2::doTransform(camera_p, odom_p, *camera2odom_transform);
-  if(tracker_.target_status == TargetStatus::TRACK)
+  geometry_msgs::msg::Pose odom_point;
+  geometry_msgs::msg::Pose camera_point;
+  camera_point = target_msg->pose;
+  tf2::doTransform(camera_point, odom_point, *camera2odom_transform);
+  if(tracker_->target_status == TargetStatus::TRACK)
   {
-    if ((static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_.stamp).seconds() > 1)
+    if ((static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).seconds() > 1)
     {
       //reset
       RCLCPP_INFO(this->get_logger(),
-                  "Remove a lost AT: %lf",(static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_.stamp).seconds());
-      tracker_.target_status = TargetStatus::LOST;
-      tracker_.ekf.reset(new cv_model::EKF());
-      tracker_.ekf->P = cv_model::EKF::MatrixSS::Identity()*1e5;
+                  "Remove a lost AT: %lf",(static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).seconds());
+      tracker_->target_status = TargetStatus::LOST;
+      tracker_->ekf.reset(new cv_model::EKF());
+      tracker_->ekf->P = cv_model::EKF::MatrixSS::Identity() * 1e5;
     }
-    // else
-    // {
-    //   //cv_model::EKF::State x0{odom_p.position.x,odom_p.position.y,odom_p.position.z};
-    //   // double distance=std::sqrt(std::pow(x0[0]-last_state[0],2)+std::pow(x0[1]-last_state[1],2)+std:w:pow(x0[2]-last_state[2],2));
-    //   // if(distance>0.12)
-    //   // {
-    //   //   //reset
-    //   // }
-    // }
   }
 
   //init filter
-  if(tracker_.target_status == TargetStatus::LOST)
+  if(tracker_->target_status == TargetStatus::LOST)
   {
     //reset
     cv_model::EKF::State x0;
-    x0 << odom_p.position.x,0,odom_p.position.y,0,odom_p.position.z,0;
-    if(!tracker_.ekf) tracker_.ekf = std::make_shared<cv_model::EKF>(x0);
-    else tracker_.ekf.reset(new cv_model::EKF(x0));
-    tracker_.stamp = target_msg->header.stamp;
-    tracker_.target_status = TargetStatus::TRACK;
+    x0 << odom_point.position.x,
+          0,
+          odom_point.position.y,
+          0,
+          odom_point.position.z,
+          0;
+    if(!tracker_->ekf)
+    { 
+      tracker_->ekf = std::make_shared<cv_model::EKF>(x0);
+    }
+    else 
+    {
+      tracker_->ekf.reset(new cv_model::EKF(x0));
+    }
+    tracker_->stamp = target_msg->header.stamp;
+    tracker_->target_status = TargetStatus::TRACK;
   }
 
   //predict
   {  
-    const auto sampling_time = (static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_.stamp).to_chrono<std::chrono::microseconds>();
-    tracker_.stamp = target_msg->header.stamp;
+    const auto sampling_time = (static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).to_chrono<std::chrono::microseconds>();
+    tracker_->stamp = target_msg->header.stamp;
     const std::chrono::microseconds dt = sampling_time;
-    const auto& pre_x = tracker_.ekf->predict(dt);
+    const auto& pre_x = tracker_->ekf->predict(dt);
   }
 
   //update
   {
-    const Eigen::Quaterniond c2o_q={(*camera2odom_transform).transform.rotation.w,(*camera2odom_transform).transform.rotation.x,(*camera2odom_transform).transform.rotation.y,(*camera2odom_transform).transform.rotation.z};
-    tracker_.ekf->update({odom_p.position.x,odom_p.position.y,odom_p.position.z},
-                         {camera_p.position.x,camera_p.position.y,camera_p.position.z},
-                         c2o_q.toRotationMatrix());
-    tracker_.target_status = TargetStatus::TRACK;
+    const Eigen::Quaterniond camera2odom_quaterniond = 
+    {
+      (*camera2odom_transform).transform.rotation.w,
+      (*camera2odom_transform).transform.rotation.x,
+      (*camera2odom_transform).transform.rotation.y,
+      (*camera2odom_transform).transform.rotation.z
+    };
+    tracker_->ekf->update({odom_point.position.x, odom_point.position.y, odom_point.position.z},
+                         {camera_point.position.x, camera_point.position.y, camera_point.position.z},
+                         camera2odom_quaterniond.toRotationMatrix());
+    tracker_->target_status = TargetStatus::TRACK;
   }
 
   //normal check
   {
-    if (!tracker_.ekf->isnormal())
+    if (!tracker_->ekf->isnormal())
     {
       RCLCPP_WARN(this->get_logger(), "ekf is not normal, reset.");
-      tracker_.target_status = TargetStatus::LOST;
-      tracker_.ekf.reset(new cv_model::EKF());
+      tracker_->target_status = TargetStatus::LOST;
+      tracker_->ekf.reset(new cv_model::EKF());
     }
   }
 
   //publish
   {
-
+    Eigen::Matrix<double, 6, 1> target_state = tracker_->ekf->getState();
+    autoaim_sys_interfaces::msg::TrackedRune tracked_rune_msg;
+    tracked_rune_msg.header.stamp     = target_msg->header.stamp;
+    tracked_rune_msg.header.frame_id  = "odom_frame";
+    tracked_rune_msg.is_tracked       = true;
+    tracked_rune_msg.target_state.x   = target_state[cv_model::EKF::X];
+    tracked_rune_msg.target_state.y   = target_state[cv_model::EKF::Y];
+    tracked_rune_msg.target_state.z   = target_state[cv_model::EKF::Z];
+    tracked_rune_msg.target_state.dx  = target_state[cv_model::EKF::dX];
+    tracked_rune_msg.target_state.dy  = target_state[cv_model::EKF::dY];
+    tracked_rune_msg.target_state.dz  = target_state[cv_model::EKF::dZ];
+    pub_tracked_target_->publish(tracked_rune_msg);
   }
 }
 
 void TrackerNode::declareParams()
 {
+  RCLCPP_INFO(this->get_logger(), "start declare params");
+  params_->sigma_s_x            = this->declare_parameter<double>("sigma_s_x", 0.0);
+  params_->sigma_s_y            = this->declare_parameter<double>("sigma_s_y", 0.0);
+  params_->sigma_s_z            = this->declare_parameter<double>("sigma_s_z", 0.0);
+  params_->sigma_m_x            = this->declare_parameter<double>("sigma_m_x", 0.0);
+  params_->sigma_m_alpha        = this->declare_parameter<double>("sigma_m_alpha", 0.0);
+  params_->sigma_m_beta         = this->declare_parameter<double>("sigma_m_beta", 0.0);
+  params_->chi_square_threshold = this->declare_parameter<double>("chi_square_threshold", 0.0);
 }
 
 void TrackerNode::updateParams()
 {
+  params_->sigma_s_x            = this->get_parameter("sigma_s_x").as_double();
+  params_->sigma_s_y            = this->get_parameter("sigma_s_y").as_double();
+  params_->sigma_s_z            = this->get_parameter("sigma_s_z").as_double();
+  params_->sigma_m_x            = this->get_parameter("sigma_m_x").as_double();
+  params_->sigma_m_alpha        = this->get_parameter("sigma_m_alpha").as_double();
+  params_->sigma_m_beta         = this->get_parameter("sigma_m_beta").as_double();
+  params_->chi_square_threshold = this->get_parameter("chi_square_threshold").as_double();
+
+  tracker_->ekf->updateParams(params_->sigma_s_x,
+                              params_->sigma_s_y,
+                              params_->sigma_s_z,
+                              params_->sigma_m_x,
+                              params_->sigma_m_alpha,
+                              params_->sigma_m_beta,
+                              params_->chi_square_threshold);
 }
 
 } //namespace rune

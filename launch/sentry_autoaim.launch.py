@@ -45,6 +45,11 @@ def generate_launch_description():
         'config',
         'control_node.yaml'
     )
+    rune_tracker_config = os.path.join(
+        get_package_share_directory('rune'),
+        'config',
+        'tracker_node.yaml' 
+    )
 
 # ---------------------------------------- ComposableNode ---------------------------------------- #
     sentry_auto_system = ComposableNodeContainer(
@@ -154,6 +159,15 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             
+            # ComposableNode(
+            #     package='rune',
+            #     plugin='rune::TrackerNode',
+            #     name='tracker_node',
+            #     namespace='rune',
+            #     parameters=[rune_tracker_config],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     )
+
             # ComposableNode(
             #     package='rune',
             #     plugin='rune::PredictionNode',

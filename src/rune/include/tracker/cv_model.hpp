@@ -14,6 +14,18 @@ namespace cv_model
     class EKF
     {
         public:
+        //! X-position
+        static constexpr size_t X  = 0;
+        //! X-Velocity
+        static constexpr size_t dX = 1;
+        //! Y-position
+        static constexpr size_t Y  = 2;
+        //! Y-Velocity
+        static constexpr size_t dY = 3;
+        //! Z-position
+        static constexpr size_t Z  = 4;
+        //! Z-Velocity
+        static constexpr size_t dZ = 5;
         using State = Eigen::Matrix<double, N_State ,1>;// x dx y dy theta dtheta
         using Measure = Eigen::Matrix<double, N_Measure ,1>;//x y z theta
         using MatrixSS = Eigen::Matrix<double, N_State, N_State>;
@@ -151,28 +163,49 @@ namespace cv_model
             if (!K.array().isFinite().any())  return false;
             return true;
         }
-        State S_e;
-        State S_p;
-        Measure M_p;
-        MatrixSS A;
-        MatrixSS Q;
-        MatrixSS P;
+        State getState() const
+        {
+            return S_e;
+        }
+        State S_e;  //后验状态
+        State S_p;  //先验状态
+        Measure M_p;//先验量测
+        MatrixSS A; //雅各比
+        MatrixSS Q; //协方差
+        MatrixSS P; //协方差
         MatrixSM K;
         MatrixMS H;
-        MatrixMM R;
+        MatrixMM R; //协方差
         int id_;
         int label_;
 
+        double ChiSquare_err_count_=0;
+
+        // params
         double sigma_s_x           =0.00001;
         double sigma_s_y           =0.00001;
         double sigma_s_z           =0.00001;
-       
         double sigma_m_x           =0.003;
         double sigma_m_alpha       =0.003;
         double sigma_m_beta        =0.003;
-
         double chi_square_threshold=0.06;
-        double ChiSquare_err_count_=0;
+
+        void updateParams(const double & s_x,
+                          const double & s_y,
+                          const double & s_z,
+                          const double & m_x,
+                          const double & m_alpha,
+                          const double & m_beta,
+                          const double & chi_square_thre)
+        {
+            sigma_s_x            = s_x;
+            sigma_s_y            = s_y;
+            sigma_s_z            = s_z;
+            sigma_m_x            = m_x;
+            sigma_m_alpha        = m_alpha;
+            sigma_m_beta         = m_beta;
+            chi_square_threshold = chi_square_thre;
+        }
     };
 }
 #endif //KALMAN_FILTER_SPINNING_MODEL_HPP

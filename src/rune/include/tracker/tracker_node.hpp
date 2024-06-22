@@ -29,28 +29,41 @@ class TrackerNode : public rclcpp::Node
     LOST,
     TRACK
   };
+
   struct Tracker
   {
-    using State = Eigen::Matrix<double, N_State ,1>;
-    using Measure = Eigen::Matrix<double, N_Measure ,1>;
-    using Noise_State = Eigen::Matrix<double, N_Measure ,1>;
-    using Noise_Measure = Eigen::Matrix<double, N_Measure ,1>;
-    rclcpp::Time       stamp;
-    TargetStatus       target_status = TargetStatus::LOST;
-    std::shared_ptr<cv_model::EKF>  ekf;
+    using State         = Eigen::Matrix<double, N_State, 1>;
+    using Measure       = Eigen::Matrix<double, N_Measure, 1>;
+    using Noise_State   = Eigen::Matrix<double, N_Measure, 1>;
+    using Noise_Measure = Eigen::Matrix<double, N_Measure, 1>;
+    rclcpp::Time  stamp;
     State last_state;
+    TargetStatus  target_status = TargetStatus::LOST;
+    std::shared_ptr<cv_model::EKF>  ekf = std::make_shared<cv_model::EKF>();
     int chi_square_error_count = 0;
+  };
+
+  struct Params
+  {
+    double sigma_s_x            = 0.0;
+    double sigma_s_y            = 0.0;
+    double sigma_s_z            = 0.0;
+    double sigma_m_x            = 0.0;
+    double sigma_m_alpha        = 0.0;
+    double sigma_m_beta         = 0.0;
+    double chi_square_threshold = 0.0;
   };
 public:
   explicit TrackerNode(const rclcpp::NodeOptions &options);
   ~TrackerNode();
 
 private:
-  Tracker tracker_;
   const std::string sub_camera_target_topic_ = "/rune/target";
-  const std::string sub_camera2odom_topic_ = "/rune/transform/camera2odom";
+  const std::string sub_camera2odom_topic_   = "/rune/transform/camera2odom";
   const std::string pub_odom_tracker_target_ = "/rune/tracker/target";
 
+  std::unique_ptr<Params> params_   = std::make_unique<Params>();
+  std::shared_ptr<Tracker> tracker_ = std::make_shared<Tracker>();
   rclcpp::TimerBase::SharedPtr update_params_timer_{};
 
   using TargetMsg = rune_sys_interfaces::msg::Target;
