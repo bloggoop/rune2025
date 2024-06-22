@@ -166,7 +166,7 @@ def generate_launch_description():
             #     namespace='rune',
             #     parameters=[rune_tracker_config],
             #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     )
+            #     ),
 
             # ComposableNode(
             #     package='rune',
