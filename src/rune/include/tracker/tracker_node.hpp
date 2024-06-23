@@ -32,10 +32,10 @@ class TrackerNode : public rclcpp::Node
 
   struct Tracker
   {
-    using State         = Eigen::Matrix<double, N_State, 1>;
-    using Measure       = Eigen::Matrix<double, N_Measure, 1>;
-    using Noise_State   = Eigen::Matrix<double, N_Measure, 1>;
-    using Noise_Measure = Eigen::Matrix<double, N_Measure, 1>;
+    using State         = Eigen::Matrix<double, cv_model::EKF::N_State, 1>;
+    using Measure       = Eigen::Matrix<double, cv_model::EKF::N_Measure, 1>;
+    using Noise_State   = Eigen::Matrix<double, cv_model::EKF::N_Measure, 1>;
+    using Noise_Measure = Eigen::Matrix<double, cv_model::EKF::N_Measure, 1>;
     rclcpp::Time  stamp;
     State last_state;
     TargetStatus  target_status = TargetStatus::LOST;

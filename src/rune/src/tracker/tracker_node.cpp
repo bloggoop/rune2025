@@ -6,7 +6,7 @@ namespace rune
 TrackerNode::TrackerNode(const rclcpp::NodeOptions &options) : 
 Node("TrackerNode", options)
 {
-  RCLCPP_INFO(get_logger(), "Rune TrackerNode Start init...");
+  RCLCPP_INFO(get_logger(), "Rune TrackerNode Start...");
 
   declareParams();
 
@@ -42,16 +42,18 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
   geometry_msgs::msg::Pose camera_point;
   camera_point = target_msg->pose;
   tf2::doTransform(camera_point, odom_point, *camera2odom_transform);
+
   if(tracker_->target_status == TargetStatus::TRACK)
   {
     if ((static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).seconds() > 1)
     {
       //reset
       RCLCPP_INFO(this->get_logger(),
-                  "Remove a lost AT: %lf",(static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).seconds());
+                  "Remove a lost AT: %lf",
+                  (static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).seconds());
       tracker_->target_status = TargetStatus::LOST;
       tracker_->ekf.reset(new cv_model::EKF());
-      tracker_->ekf->P = cv_model::EKF::MatrixSS::Identity() * 1e5;
+      tracker_->ekf->setP(cv_model::EKF::MatrixSS::Identity() * 1e5);
     }
   }
 
@@ -78,15 +80,15 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
     tracker_->target_status = TargetStatus::TRACK;
   }
 
-  //predict
+  // predict
   {  
     const auto sampling_time = (static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).to_chrono<std::chrono::microseconds>();
     tracker_->stamp = target_msg->header.stamp;
     const std::chrono::microseconds dt = sampling_time;
-    const auto& pre_x = tracker_->ekf->predict(dt);
+    tracker_->ekf->predict(dt);
   }
 
-  //update
+  // update
   {
     const Eigen::Quaterniond camera2odom_quaterniond = 
     {
@@ -101,7 +103,7 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
     tracker_->target_status = TargetStatus::TRACK;
   }
 
-  //normal check
+  // normal check
   {
     if (!tracker_->ekf->isnormal())
     {
@@ -111,9 +113,9 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
     }
   }
 
-  //publish
+  // publish
   {
-    Eigen::Matrix<double, 6, 1> target_state = tracker_->ekf->getState();
+    Eigen::Matrix<double, 6, 1> target_state = tracker_->ekf->getS_e();
     autoaim_sys_interfaces::msg::TrackedRune tracked_rune_msg;
     tracked_rune_msg.header.stamp     = target_msg->header.stamp;
     tracked_rune_msg.header.frame_id  = "odom_frame";
