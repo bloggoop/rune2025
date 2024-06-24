@@ -1,0 +1,24 @@
+/fire_control_package:
+  ros__parameters:
+    ## 射频
+    low_shoot_freq: 16              # 低射频
+    mid_shoot_freq: 20              # 中射频
+    max_shoot_freq: 28              # 高射频
+
+    max_bullet_flight_time: 0.5     # 最大弹丸飞行时间, 超过此值则认为难以击中不进行射击
+    safe_bullet_flight_time: 0.12   # 安全弹丸飞行时间, 低于此值则认为有极高命中率
+    far_bullet_flight_time: 0.35    # 中远距离弹丸飞行时间
+    shoot_delay_time: 0.075         # 发弹延迟时间, 单位s
+    serial_delay_time: 0.001        # 通讯延迟, 单位s
+    gimbal_follow_target: True      # 云台跟随目标, 还是瞄中间, 只用于反陀螺
+    keep_look_time: 0.5             # 当滤波器丢失锁定的目标后, 持续跟踪多久目标
+    yaw_allow_ratio: 1.2            # 火控, 可接受的yaw偏差百分比
+    pitch_allow_ratio: 3.0          # 火控, 可接受的pitch偏差百分比
+    bullet_speed: 30.0              # 理想弹速, 单位m/s
+    yaw_offset: 0.0                 # 调整弹道偏移, 左转为正，单位度
+    pitch_offset: 0.0               # 调整弹道偏移, 上转为正，单位度
+    target_valid_for_fire_time: 2.0 # 丢识别后允许一段时间内提供开火选择
+    
+    ## 哨兵火控专用参数
+    max_tracker_dist: 7.0           # 最大追踪距离
+    hight_shoot_dist: 5.0           # 高射距离

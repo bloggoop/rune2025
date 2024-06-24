@@ -7,7 +7,7 @@ int FireControlNode::getLockIdForInfantry
 {
   int now_lock_id = -1;
   // 如果锁定过时，取消锁定
-  if ((now_stamp - id_lock_stamp_).seconds() > PARAM.keep_look_time)
+  if ((now_stamp - id_lock_stamp_).seconds() > shoot_params_.keep_look_time)
   {
     now_lock_id = -1;
   }

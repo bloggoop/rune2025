@@ -28,6 +28,8 @@ def generate_launch_description():
         get_package_share_directory('tracker'), 'config', 'filter_params.yaml')
     tracker_topic_name = os.path.join(
         get_package_share_directory('tracker'), 'config', 'sub_pub_topic_name.yaml')
+    fire_control_config = os.path.join(
+        get_package_share_directory('fire_control_package'), 'config', 'fire_params.yaml')
     
 # ------------------------------------------ rune config ----------------------------------------- #
     rune_recognition_config = os.path.join(
@@ -57,6 +59,7 @@ def generate_launch_description():
                 package='fire_control_package',
                 plugin='rm::FireControlNode',
                 name='fire_control_package',
+                parameters=[fire_control_config],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             
