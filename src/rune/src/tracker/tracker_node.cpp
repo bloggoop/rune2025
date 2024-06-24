@@ -45,6 +45,12 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
 
   if(tracker_->target_status == TargetStatus::TRACK)
   {
+    if(std::fabs(odom_point.position.x - tracker_->ekf->getS_e()[cv_model::EKF::X]) > 0.8)
+    {
+      RCLCPP_WARN(this->get_logger(), "The distance difference is too large, the tracker is removed.");
+      return;
+    }
+
     if ((static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).seconds() > 0.1)
     {
       //reset
