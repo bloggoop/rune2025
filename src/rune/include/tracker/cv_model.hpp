@@ -123,9 +123,18 @@ public:
     if (ChiSquareTest(z_residual) > chi_square_threshold)
     {
       ++ChiSquare_err_count_;
-      P = MatrixSS::Identity() * 10e5;
-      S_e = H.transpose() * M;
-      return S_e;
+      if(ChiSquare_err_count_>1)
+      {
+        P = MatrixSS::Identity() * 10e5;
+        S_e = H.transpose() * M;
+        return S_e;
+      }
+      else if(ChiSquare_err_count_<=1)
+      {
+        S_e = S_p;
+        P = (MatrixSS::Identity() - K * H) * P;
+        return S_e;
+      }
     }
     else
     {
