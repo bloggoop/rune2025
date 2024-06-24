@@ -45,7 +45,7 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
 
   if(tracker_->target_status == TargetStatus::TRACK)
   {
-    if ((static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).seconds() > 1)
+    if ((static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).seconds() > 0.1)
     {
       //reset
       RCLCPP_INFO(this->get_logger(),
