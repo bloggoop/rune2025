@@ -200,6 +200,8 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       armor[1] = getArmor(result.hit_state.theta + M_PI * 2 / 3, result.hit_state.r1, result.now_state.theta + M_PI * 2 / 3);
       armor[2] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
     }
+
+    // TODO: 待查
     if (result.hit_state.dtheta > M_PI)  // 如果转速很高, 考虑使用转向本车的装甲板
     {
       for (int armor_id = 0; armor_id < armor_cnt; ++armor_id)
@@ -215,7 +217,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
 
         if (dot < 0) continue;
 
-        const double allow_angle_range = M_PI / 4.0;
+        const double allow_angle_range = deg2rad(55);
         const double sin_allow_angle_range = std::sin(allow_angle_range);
         if (result.hit_state.dtheta > 0)
         {
@@ -251,6 +253,12 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
         }
       }
       armor_aim_idx = min_dist_id;
+    }
+
+    if (armor_aim_idx == -1)
+    {
+      RCLCPP_INFO(this->get_logger(), "no match aim idx");
+      return SpinResultUnit();
     }
 
     // 使用选择得到的装甲板信息进行解算
@@ -353,6 +361,7 @@ void FireControlNode::controlGimbalCallback()
   if (spinning_target.is_ok == false && linear_target.is_ok == true) model_type = TrackerModelType::CV_MODEL;
   if (spinning_target.is_ok == true && linear_target.is_ok == true) // 两个滤波器都有对应编号的装甲板数据
   {
+    // TODO: 有很大问题
     const double spinSpeed = spinning_target.aim_armor_hit_state.dtheta;
     // TODO: deltaTheta 此参数应该可调
     const double deltaTheta = std::abs(spinSpeed * linear_target.bullet_flight_time);
