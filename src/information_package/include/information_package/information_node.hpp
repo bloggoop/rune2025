@@ -65,7 +65,7 @@ private:
   void receiveCallback(const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data);
 
   void HandleUploadCMD_1(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
-  void HandleUploadCMD_2(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+  void HandleUploadCMD_2([[maybe_unused]]const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   void HandleUploadCMD_3(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   using HandleFunction = std::function<void(const rclcpp::Time&, const std::vector<uint8_t>&)>;
   const std::unordered_map<uint8_t, HandleFunction> handle_packet_ = {

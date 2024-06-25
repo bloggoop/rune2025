@@ -11,8 +11,44 @@
 #ifndef PROTOCOL_HPP
 #define PROTOCOL_HPP
 
+// TODO: 清除此开关
+#define USE_DOUBLE_PACKET_HANDLE 0
+
 namespace rm
 {
+#if USE_DOUBLE_PACKET_HANDLE
+  struct UploadCMD_1
+  {
+    float INSTimeCost{};
+    float q_w{};
+    float q_x{};
+    float q_y{};
+    float q_z{};
+  } __attribute__((__packed__));
+
+  struct UploadCMD_2
+  {
+    uint8_t autoaim_status{}; // 自瞄模式
+    uint8_t my_team{}; // 我方颜色
+    // uint8_t AllowToAttackOutpost{}; // 允许攻击前哨站
+    // uint8_t IsEnemySentryInvincible{}; // 对面哨兵无敌
+    // uint8_t AllowToAttackEngeer{};
+  } __attribute__((__packed__));
+
+  struct UploadCMD_3
+  {
+    float INSTimeCost{};
+    float q_w{};
+    float q_x{};
+    float q_y{};
+    float q_z{};
+    uint8_t autoaim_status{}; // 自瞄模式
+    uint8_t my_team{}; // 我方颜色
+    float accel[3]{};
+    float gyro[3]{};
+    float cov_meas[9]{};
+  } __attribute__((__packed__));
+#else
   struct UploadCMD_1
   {
     float INSTimeCost{};
@@ -22,9 +58,9 @@ namespace rm
     float q_z{};
     uint8_t autoaim_status{}; // 自瞄模式
     uint8_t my_team{}; // 我方颜色
-    uint8_t AllowToAttackOutpost{}; // 允许攻击前哨站
-    uint8_t IsEnemySentryInvincible{}; // 对面哨兵无敌
-    uint8_t AllowToAttackEngeer{};
+    // uint8_t AllowToAttackOutpost{}; // 允许攻击前哨站
+    // uint8_t IsEnemySentryInvincible{}; // 对面哨兵无敌
+    // uint8_t AllowToAttackEngeer{};
   } __attribute__((__packed__));
 
   struct UploadCMD_2
@@ -34,11 +70,14 @@ namespace rm
     float q_x{};
     float q_y{};
     float q_z{};
+    uint8_t autoaim_status{}; // 自瞄模式
+    uint8_t my_team{}; // 我方颜色
     float accel[3]{};
     float gyro[3]{};
     float cov_meas[9]{};
   } __attribute__((__packed__));
-
+#endif
+  
   struct DownloadCMD_1
   {
     uint8_t target_status = 0;
