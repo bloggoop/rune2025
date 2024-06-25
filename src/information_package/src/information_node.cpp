@@ -81,145 +81,18 @@ void InformationNode::receiveCallback(
   const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data)
 {
   if (serial_data->data.empty()) return;
-
-  if (serial_data->cmd == 1)
+  try
   {
-    UploadCMD_1 receive_packet;
-    if (serial_data->data.size() != sizeof(receive_packet))
-    {
-      RCLCPP_ERROR(
-        this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(1)",
-        serial_data->data.size(), sizeof(receive_packet));
-      return;
-    }
-    std::copy(
-      serial_data->data.begin(), serial_data->data.end(),
-              reinterpret_cast<uint8_t *>(&receive_packet));
-
-    // TF2 Publish
-    geometry_msgs::msg::TransformStamped t;
-    t.header.stamp = (rclcpp::Time)serial_data->header.stamp
-    - rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1.0e-3);
-    t.header.frame_id = "odom_frame";
-    t.child_frame_id = "gimbal_frame";
-    tf2::Quaternion q(
-      receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
-    //      pub_imu_->publish(imu_msg);
-    q.normalize();
-    t.transform.rotation = tf2::toMsg(q);
-    tf2_broadcaster_->sendTransform(t);
-
-    // Chnage Fire Control Params
-    const std::string autoaim_mode = autoaim_mode_map_.at(receive_packet.autoaim_status);
-    const bool enemy_sentry_invincible = receive_packet.IsEnemySentryInvincible == 1U ? true : false;
-    const bool allow_attack_outpost = receive_packet.AllowToAttackOutpost == 1U ? true : false;
-    // RCLCPP_INFO(this->get_logger(), "IsEnemySentryInvincible: %d", enemy_sentry_invincible);
-    if (autoaim_mode != autoaim_status_last)
-    {
-      const auto lightbar_color = receive_packet.my_team == RED_TEAM ? "Blue" : "Red";
-      setRecoColorAsync(rclcpp::Parameter("lightbar_color", lightbar_color));
-      setRuneRecoColorAsync(rclcpp::Parameter("lightbar_color", lightbar_color));
-      setFCParamAsync(rclcpp::Parameter("autoaim_mode", autoaim_mode));
-      setRuneFCParamAsync(rclcpp::Parameter("autoaim_mode", autoaim_mode));
-      const int reco_status = (autoaim_mode == "autoaim" || autoaim_mode == "normal") ? 1 : 0;
-      if (reco_status != reco_status_last)
-      {
-        setRecoStatusAsync(rclcpp::Parameter("NodeStatus", reco_status));
-        setRuneRecoStatusAsync(rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1));
-        autoaim_expo_ = this->get_parameter("autoaim_expo").as_double();
-        autoaim_gain_ = this->get_parameter("autoaim_gain").as_double();
-        rune_hometest_expo_ = this->get_parameter("rune_hometest_expo").as_double();
-        rune_hometest_gain_ = this->get_parameter("rune_hometest_gain").as_double();
-        rune_competition_expo_ = this->get_parameter("rune_competition_expo").as_double();
-        rune_competition_gain_ = this->get_parameter("rune_competition_gain").as_double();
-#if RuneCompetitionMode
-          setCameraExpoParamAsync(
-            rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo_ : rune_competition_expo_));
-          setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain_ : rune_competition_gain_));
-#else
-          setCameraExpoParamAsync(
-            rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo_ : rune_hometest_expo_));
-          setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain_ : rune_hometest_gain_));
-#endif
-        reco_status_last = reco_status;
-      }
-      autoaim_status_last = autoaim_mode;
-    }
-
-    if (enemy_sentry_invincible != sentry_invincible_last)
-    {
-      setFCSentryParamAsync(rclcpp::Parameter("enemy_sentry_invincible", enemy_sentry_invincible));
-      sentry_invincible_last = enemy_sentry_invincible;
-    }
-
-    if (allow_attack_outpost_last != allow_attack_outpost)
-    {
-      setFCOutpostParamAsync(rclcpp::Parameter("allow_attack_outpost", allow_attack_outpost));
-      allow_attack_outpost_last = allow_attack_outpost;
-    }
-
-    // RCLCPP_INFO(this->get_logger(), "Autoaim mode: %d", receive_packet.autoaim_status);
-
-    std_msgs::msg::Float64 dt;
-    dt.data = receive_packet.INSTimeCost;
-    debug_dt_->publish(dt);
+    (handle_packet_.at(serial_data->cmd))(serial_data->header.stamp, serial_data->data);
   }
-  else if (serial_data->cmd == 2)
+  catch(const std::out_of_range& e)
   {
-    UploadCMD_2 receive_packet;
-    if (serial_data->data.size() != sizeof(receive_packet))
-    {
-      RCLCPP_ERROR(
-        this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(1)",
-        serial_data->data.size(), sizeof(receive_packet));
-      return;
-    }
-    std::copy(
-      serial_data->data.begin(), serial_data->data.end(),
-              reinterpret_cast<uint8_t *>(&receive_packet));
-
-    {
-      // TF2 Publish
-      geometry_msgs::msg::TransformStamped t;
-      t.header.stamp = (rclcpp::Time)serial_data->header.stamp
-      - rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1.0e-3);
-      t.header.frame_id = "odom_frame";
-      t.child_frame_id = "gimbal_frame";
-      tf2::Quaternion q(
-        receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
-      q.normalize();
-      t.transform.rotation = tf2::toMsg(q);
-      tf2_broadcaster_->sendTransform(t);
-
-      std_msgs::msg::Float64 dt;
-      dt.data = receive_packet.INSTimeCost;
-      debug_dt_->publish(dt);
-    }
-
-    {
-      sensor_msgs::msg::Imu imu_msg;
-
-      std_msgs::msg::Float64 _dt;
-      _dt.data = receive_packet.INSTimeCost;
-      debug_dt_->publish(_dt);
-
-      imu_msg.header.frame_id = "IMU";
-      imu_msg.header.stamp = (rclcpp::Time)serial_data->header.stamp -
-        rclcpp::Duration::from_nanoseconds(receive_packet.INSTimeCost * 1000000.0);
-      tf2::Quaternion q(
-        receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, -receive_packet.q_w);
-      q.normalize();
-
-      imu_msg.orientation = tf2::toMsg(q);
-      imu_msg.linear_acceleration.x = receive_packet.accel[0];
-      imu_msg.linear_acceleration.y = receive_packet.accel[1];
-      imu_msg.linear_acceleration.z = receive_packet.accel[2];
-      imu_msg.angular_velocity.x = receive_packet.gyro[0];
-      imu_msg.angular_velocity.y = receive_packet.gyro[1];
-      imu_msg.angular_velocity.z = receive_packet.gyro[2];
-
-      pub_imu_->publish(imu_msg);
-    }
+    RCLCPP_ERROR(this->get_logger(), "Packet Handle Error: Unknown CMD: %d, %s",
+      serial_data->cmd, e.what());
+  }
+  catch(const std::exception& e)
+  {
+    RCLCPP_ERROR(this->get_logger(), "Packet Handle Error: %s", e.what());
   }
 }
 
