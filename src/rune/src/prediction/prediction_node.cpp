@@ -240,6 +240,7 @@ void PredictionNode::fanbladeCallback(
   rune_sys_interfaces::msg::Target target_msg;
   target_msg.header.stamp    = fanblade_msg->header.stamp;
   target_msg.header.frame_id = "camera_frame";
+  target_msg.angle = now_angle_;
   target_msg.is_tracked = true;
   target_msg.pose.position.x = target_pose_cameraframe(0);
   target_msg.pose.position.y = target_pose_cameraframe(1);
