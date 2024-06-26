@@ -41,6 +41,7 @@ class TrackerNode : public rclcpp::Node
     TargetStatus  target_status = TargetStatus::LOST;
     std::shared_ptr<cv_model::EKF>  ekf = std::make_shared<cv_model::EKF>();
     int chi_square_error_count = 0;
+    double last_rune_angle = 0;
   };
 
   struct Params
@@ -86,6 +87,11 @@ private:
   void declareParams();
 
   void updateParams();
+
+  void deg2rad(const double & deg)
+  {
+    return deg/180*M_PI;
+  }
 
 };
 

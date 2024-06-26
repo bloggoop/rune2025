@@ -124,11 +124,12 @@ public:
     if (ChiSquareTest(z_residual) > chi_square_threshold)
     {
       ++ChiSquare_err_count_;
-      if(ChiSquare_err_count_ > 3)
+      if(ChiSquare_err_count_ > 10)
       {
         P = MatrixSS::Identity() * 10e5;
         S_e = H.transpose() * M;
-        ChiSquare_err_count_=0;
+        ChiSquare_err_count_ = 0;
+        ChiSquare_god_count_ = 0;
         return S_e;
       }
       else
@@ -141,7 +142,7 @@ public:
     else
     {
       ChiSquare_god_count_++;
-      if(ChiSquare_god_count_>20)
+      if(ChiSquare_god_count_>15)
       {
         ChiSquare_god_count_ = 0;
         ChiSquare_err_count_ = 0;

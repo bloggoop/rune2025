@@ -42,15 +42,9 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
   geometry_msgs::msg::Pose camera_point;
   camera_point = target_msg->pose;
   tf2::doTransform(camera_point, odom_point, *camera2odom_transform);
-
+  double rune_angle = target_msg->angle;
   if(tracker_->target_status == TargetStatus::TRACK)
   {
-    if(std::fabs(odom_point.position.x - tracker_->ekf->getS_e()[cv_model::EKF::X]) > 0.8)
-    {
-      RCLCPP_WARN(this->get_logger(), "The distance difference is too large, the tracker is removed.");
-      return;
-    }
-
     if ((static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).seconds() > 0.1)
     {
       //reset
@@ -60,6 +54,15 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
       tracker_->target_status = TargetStatus::LOST;
       tracker_->ekf.reset(new cv_model::EKF());
       tracker_->ekf->setP(cv_model::EKF::MatrixSS::Identity() * 1e5);
+      tracker_->last_rune_angle = 0;
+    }
+    else if(std::fabs(tracker_->last_rune_angle-rune_angle)>deg2rad(20))
+    {
+      //reset
+      tracker_->target_status = TargetStatus::LOST;
+      tracker_->ekf.reset(new cv_model::EKF());
+      tracker_->ekf->setP(cv_model::EKF::MatrixSS::Identity() * 1e5);
+      tracker_->last_rune_angle = 0;
     }
   }
 
@@ -84,8 +87,10 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
     }
     tracker_->stamp = target_msg->header.stamp;
     tracker_->target_status = TargetStatus::TRACK;
+    tracker_->last_rune_angle = rune_angle;
   }
-
+  
+  tracker_->last_rune_angle = rune_angle;
   // predict
   {  
     const auto sampling_time = (static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).to_chrono<std::chrono::microseconds>();
