@@ -43,16 +43,14 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
   camera_point = target_msg->pose;
   tf2::doTransform(camera_point, odom_point, *camera2odom_transform);
 
-  {  // debug
-    geometry_msgs::msg::PoseStamped debug_odom_target;
-    debug_odom_target.header.stamp    = target_msg->header.stamp;
-    debug_odom_target.header.frame_id = "odom_frame";
-    debug_odom_target.pose            = odom_point;
-    pub_odom_target_debug_->publish(debug_odom_target);
-  }
-
   if(tracker_->target_status == TargetStatus::TRACK)
   {
+    if(std::fabs(odom_point.position.x - tracker_->ekf->getS_e()[cv_model::EKF::X]) > 0.8)
+    {
+      RCLCPP_WARN(this->get_logger(), "The distance difference is too large, the tracker is removed.");
+      return;
+    }
+
     if ((static_cast<rclcpp::Time>(target_msg->header.stamp) - tracker_->stamp).seconds() > 0.1)
     {
       //reset
@@ -62,25 +60,6 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
       tracker_->target_status = TargetStatus::LOST;
       tracker_->ekf.reset(new cv_model::EKF());
       tracker_->ekf->setP(cv_model::EKF::MatrixSS::Identity() * 1e5);
-    }
-
-    // 史!!!
-    if(std::fabs(odom_point.position.x - tracker_->ekf->getS_e()[cv_model::EKF::X]) > 0.5)
-    {
-      RCLCPP_WARN(this->get_logger(), "The distance difference is too large, the tracker is removed.");
-      Eigen::Matrix<double, 6, 1> target_state = tracker_->ekf->getS_e();
-      autoaim_sys_interfaces::msg::TrackedRune tracked_rune_msg;
-      tracked_rune_msg.header.stamp     = target_msg->header.stamp;
-      tracked_rune_msg.header.frame_id  = "odom_frame";
-      tracked_rune_msg.is_tracked       = true;
-      tracked_rune_msg.target_state.x   = target_state[cv_model::EKF::X];
-      tracked_rune_msg.target_state.y   = target_state[cv_model::EKF::Y];
-      tracked_rune_msg.target_state.z   = target_state[cv_model::EKF::Z];
-      tracked_rune_msg.target_state.dx  = target_state[cv_model::EKF::dX];
-      tracked_rune_msg.target_state.dy  = target_state[cv_model::EKF::dY];
-      tracked_rune_msg.target_state.dz  = target_state[cv_model::EKF::dZ];
-      pub_tracked_target_->publish(tracked_rune_msg);
-      return;
     }
   }
 
@@ -136,43 +115,31 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
     {
       RCLCPP_WARN(this->get_logger(), "ekf is not normal, reset.");
       tracker_->target_status = TargetStatus::LOST;
-      cv_model::EKF::State x0;
-      x0 << odom_point.position.x,
-            0,
-            odom_point.position.y,
-            0,
-            odom_point.position.z,
-            0;
-      tracker_->ekf.reset(new cv_model::EKF(x0));
+      tracker_->ekf.reset(new cv_model::EKF());
     }
   }
 
   // publish
   {
-    if (tracker_->target_status == TargetStatus::LOST)
-    {
-      autoaim_sys_interfaces::msg::TrackedRune tracked_rune_msg;
-      tracked_rune_msg.header.stamp     = target_msg->header.stamp;
-      tracked_rune_msg.header.frame_id  = "odom_frame";
-      tracked_rune_msg.is_tracked       = false;
-      pub_tracked_target_->publish(tracked_rune_msg);
-    }
-    else
-    {
-      Eigen::Matrix<double, 6, 1> target_state = tracker_->ekf->getS_e();
-      autoaim_sys_interfaces::msg::TrackedRune tracked_rune_msg;
-      tracked_rune_msg.header.stamp     = target_msg->header.stamp;
-      tracked_rune_msg.header.frame_id  = "odom_frame";
-      tracked_rune_msg.is_tracked       = true;
-      tracked_rune_msg.target_state.x   = target_state[cv_model::EKF::X];
-      tracked_rune_msg.target_state.y   = target_state[cv_model::EKF::Y];
-      tracked_rune_msg.target_state.z   = target_state[cv_model::EKF::Z];
-      tracked_rune_msg.target_state.dx  = target_state[cv_model::EKF::dX];
-      tracked_rune_msg.target_state.dy  = target_state[cv_model::EKF::dY];
-      tracked_rune_msg.target_state.dz  = target_state[cv_model::EKF::dZ];
-      pub_tracked_target_->publish(tracked_rune_msg);
-    }
+    Eigen::Matrix<double, 6, 1> target_state = tracker_->ekf->getS_e();
+    autoaim_sys_interfaces::msg::TrackedRune tracked_rune_msg;
+    tracked_rune_msg.header.stamp     = target_msg->header.stamp;
+    tracked_rune_msg.header.frame_id  = "odom_frame";
+    tracked_rune_msg.is_tracked       = true;
+    tracked_rune_msg.target_state.x   = target_state[cv_model::EKF::X];
+    tracked_rune_msg.target_state.y   = target_state[cv_model::EKF::Y];
+    tracked_rune_msg.target_state.z   = target_state[cv_model::EKF::Z];
+    tracked_rune_msg.target_state.dx  = target_state[cv_model::EKF::dX];
+    tracked_rune_msg.target_state.dy  = target_state[cv_model::EKF::dY];
+    tracked_rune_msg.target_state.dz  = target_state[cv_model::EKF::dZ];
+    pub_tracked_target_->publish(tracked_rune_msg);
   }
+  // debug
+  geometry_msgs::msg::PoseStamped debug_odom_target;
+  debug_odom_target.header.stamp    = target_msg->header.stamp;
+  debug_odom_target.header.frame_id = "odom_frame";
+  debug_odom_target.pose            = odom_point;
+  pub_odom_target_debug_->publish(debug_odom_target);
 }
 
 void TrackerNode::declareParams()

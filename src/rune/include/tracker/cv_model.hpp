@@ -44,6 +44,7 @@ public:
   : S_e(S0), Q(MatrixSS::Identity()), P(MatrixSS::Identity() * 2345675433), R(MatrixMM::Identity())
   {
     ChiSquare_err_count_ = 0;
+    ChiSquare_god_count_ = 0;
   }
 
   void predict(const std::chrono::microseconds & sampling_time)
@@ -122,12 +123,29 @@ public:
     Measure z_residual = M - M_p;
     if (ChiSquareTest(z_residual) > chi_square_threshold)
     {
-      P = MatrixSS::Identity() * 10e5;
-      S_e = H.transpose() * M;
-      return S_e;
+      ++ChiSquare_err_count_;
+      if(ChiSquare_err_count_ > 3)
+      {
+        P = MatrixSS::Identity() * 10e5;
+        S_e = H.transpose() * M;
+        ChiSquare_err_count_=0;
+        return S_e;
+      }
+      else
+      {
+        S_e = S_p;
+        P = (MatrixSS::Identity() - K * H) * P;
+        return S_e;
+      }
     }
     else
     {
+      ChiSquare_god_count_++;
+      if(ChiSquare_god_count_>20)
+      {
+        ChiSquare_god_count_ = 0;
+        ChiSquare_err_count_ = 0;
+      }
       S_e = S_p + K * (z_residual);
       P = (MatrixSS::Identity() - K * H) * P;
       return S_e;
@@ -205,6 +223,7 @@ private:
   MatrixMM R;   //量测噪声协方差
 
   double ChiSquare_err_count_ = 0;
+  double ChiSquare_god_count_ = 0;
 
   // params
   double sigma_s_x{};
