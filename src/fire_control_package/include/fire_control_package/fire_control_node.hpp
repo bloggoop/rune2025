@@ -274,6 +274,7 @@ private:
    const rclcpp::Time& now_stamp,
    const rm_msg::TrackedUnits& ls,
    const rm_msg::TrackedSpinningUnits& ss);
+  void addOffsetParamsForHero(double & yaw, double & pitch, const double & dtheta, const double & distance);
   LinearResultUnit computeLinearAim();
   SpinResultUnit computeSpinningAim();
   RuneResultUnit computeRuneAim();

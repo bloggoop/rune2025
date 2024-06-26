@@ -372,6 +372,9 @@ void FireControlNode::controlGimbalCallback()
   DownloadCMD_1 send_packet;
   drivers_interfaces::msg::SerialData serial_data;
   
+  //target status
+  double d_theta__for_addOffset_;
+  double distance_for_addOffset_;
   autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
   if (autoaim_mode_ == "normal" || autoaim_mode_ == "autoaim")
   {
@@ -391,6 +394,7 @@ void FireControlNode::controlGimbalCallback()
     {
       // TODO: 有很大问题
       const double spinSpeed = spinning_target.aim_armor_hit_state.dtheta;
+      d_theta__for_addOffset_ = spinSpeed;
       // TODO: deltaTheta 此参数应该可调
       const double deltaTheta = std::abs(spinSpeed * linear_target.bullet_flight_time);
       const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
@@ -443,7 +447,7 @@ void FireControlNode::controlGimbalCallback()
         std::sqrt(
           aim_spinning_target_center.x()*aim_spinning_target_center.x()
           + aim_spinning_target_center.y()*aim_spinning_target_center.y());
-
+      distance_for_addOffset_ = aim_target_horizontal_dist;
       const bool is_gimbal_orientation_in_allowable_range =
         isGimbalOrientationInAllowableRange(
           aim_target_horizontal_dist,
@@ -587,9 +591,33 @@ void FireControlNode::controlGimbalCallback()
     pub_debug_yaw_->publish(yaw_msg);
     pub_debug_pitch_->publish(pitch_msg);
   }
-
-  target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-  target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+  if constexpr (ROBOT_TYPE == 0)
+  {
+    target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+    target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+  }
+  else if constexpr (ROBOT_TYPE == 1)
+  {
+    if(model_type == TrackerModelType::CV_MODEL)
+    {
+      target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+      target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+    }
+    else
+    {
+      addOffsetParamsForHero(target_gimbal_orientation.yaw,target_gimbal_orientation.pitch,d_theta__for_addOffset_,distance_for_addOffset_);
+    }
+  }
+  else if constexpr (ROBOT_TYPE == 2)
+  {
+    target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+    target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+  }
+  else
+  {
+    target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+    target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+  }
 
   if (
     !std::isnormal(target_gimbal_orientation.yaw) ||
