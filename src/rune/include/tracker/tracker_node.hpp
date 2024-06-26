@@ -88,7 +88,7 @@ private:
 
   void updateParams();
 
-  void deg2rad(const double & deg)
+  double deg2rad(const double & deg)
   {
     return deg/180*M_PI;
   }
