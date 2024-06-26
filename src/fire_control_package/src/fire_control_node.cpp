@@ -45,6 +45,14 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
       std::bind(&FireControlNode::tracked_spinning_unitsCallback,
       this,
       std::placeholders::_1));
+  
+  sub_tracker_rune_units_ =
+    this->create_subscription<rm_msg::TrackedRune>(
+      "/rune/tracker/target",
+      rclcpp::SensorDataQoS(),
+      std::bind(&FireControlNode::tracked_rune_unitsCallback,
+      this,
+      std::placeholders::_1));
 
 
 
@@ -320,6 +328,31 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
   result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
   return result;
 }
+FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
+{
+  // Protect
+  if (!rune_target_status_.is_tracked) return RuneResultUnit();
+  
+  RuneResultUnit result;
+
+  result.hit_state = rune_target_status_.target_state;
+  result.observe_stamp = rune_target_status_.header.stamp;
+  result.rune_type = autoaim_mode_;
+
+  result.aim_yaw = std::atan2(result.hit_state.y, result.hit_state.x);
+
+  const auto& s = result.hit_state;
+  const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
+  result.aim_pitch = bullet_solve_->bulletCompensation(
+    horizontal_dist,
+    s.z,
+    0,
+    shoot_params_.bullet_speed,
+    result.bullet_flight_time);
+  result.is_ok = true;
+
+  return result;
+}
 
 void FireControlNode::controlGimbalCallback()
 {
@@ -335,185 +368,214 @@ void FireControlNode::controlGimbalCallback()
   // 使用的Tracker模型
   TrackerModelType model_type = TrackerModelType::CV_MODEL;
 
-  const auto linear_target = computeLinearAim();
-  const auto spinning_target = computeSpinningAim();
-
+  // Send DownLoad
   DownloadCMD_1 send_packet;
   drivers_interfaces::msg::SerialData serial_data;
-
-  if (spinning_target.is_ok == false && linear_target.is_ok == false) // 两个滤波器都没有对应编号的装甲板数据
+  
+  autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
+  if (autoaim_mode_ == "normal" || autoaim_mode_ == "autoaim")
   {
-    //TODO: 修复自瞄与打符竞争串口问题
-    id_lock_ = -1;
-    send_packet.target_status = 0;
-    send_packet.health_check = 1;
-    serial_data.cmd = 1;
-    serial_data.data.resize(sizeof(send_packet));
-    std::copy(
-      reinterpret_cast<uint8_t *>(&send_packet),
-      reinterpret_cast<uint8_t *>(&send_packet) + sizeof(send_packet), serial_data.data.begin());
-    send_serial_data_->publish(serial_data);
-    return;
-  }
+    const auto linear_target = computeLinearAim();
+    const auto spinning_target = computeSpinningAim();
 
-  // 判断使用的Tracker模型
-  if (spinning_target.is_ok == true && linear_target.is_ok == false) model_type = TrackerModelType::SPINNING_MODEL;
-  if (spinning_target.is_ok == false && linear_target.is_ok == true) model_type = TrackerModelType::CV_MODEL;
-  if (spinning_target.is_ok == true && linear_target.is_ok == true) // 两个滤波器都有对应编号的装甲板数据
-  {
-    // TODO: 有很大问题
-    const double spinSpeed = spinning_target.aim_armor_hit_state.dtheta;
-    // TODO: deltaTheta 此参数应该可调
-    const double deltaTheta = std::abs(spinSpeed * linear_target.bullet_flight_time);
-    const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
-    if (
-      recentLinearChangeCnt >= 16 ||
-      deltaTheta > deg2rad(40) ||
-      (deltaTheta > deg2rad(20) && id_lock_ == 6))
+    // 判断使用的Tracker模型
+    if (spinning_target.is_ok == false && linear_target.is_ok == false) // 两个滤波器都没有对应编号的装甲板数据
     {
-      model_type = TrackerModelType::SPINNING_MODEL;
+      id_lock_ = -1;
+      sendHealthCheck();
+      return;
     }
-    else 
+    if (spinning_target.is_ok == true && linear_target.is_ok == false) model_type = TrackerModelType::SPINNING_MODEL;
+    if (spinning_target.is_ok == false && linear_target.is_ok == true) model_type = TrackerModelType::CV_MODEL;
+    if (spinning_target.is_ok == true && linear_target.is_ok == true) // 两个滤波器都有对应编号的装甲板数据
     {
-      model_type = TrackerModelType::CV_MODEL;
-    }
-  }
-
-  // 根据使用的Tracker模型进行火控
-  if (model_type == TrackerModelType::SPINNING_MODEL)
-  {
-    target_gimbal_orientation.pitch = spinning_target.aim_pitch;
-
-    const double aim_armor_yaw = spinning_target.aim_yaw;
-
-    Eigen::Vector3d aim_spinning_target_center{};
-    {
-      const auto s = spinning_target_status_.tracked_units.at(id_lock_).spinning_state;
-      aim_spinning_target_center.x() = s.center_x + s.center_dx * spinning_target.bullet_flight_time;
-      aim_spinning_target_center.y() = s.center_y + s.center_dy * spinning_target.bullet_flight_time;
-      aim_spinning_target_center.z() = s.center_z + s.center_dz * spinning_target.bullet_flight_time;
-    }
-    const double aim_center_yaw = std::atan2(
-      aim_spinning_target_center.y(),
-      aim_spinning_target_center.x());
-    
-    // 装甲板大小 "Small" "Big"
-    const std::string aim_armor_size = spinning_target_status_.tracked_units.at(id_lock_).armor_size;
-
-    target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
-
-    // Sentry Gimbal
-    if constexpr (ROBOT_TYPE == 0)
-    {
-      if (id_lock_ == 0 || id_lock_ == 5 || id_lock_ == 1)
+      // TODO: 有很大问题
+      const double spinSpeed = spinning_target.aim_armor_hit_state.dtheta;
+      // TODO: deltaTheta 此参数应该可调
+      const double deltaTheta = std::abs(spinSpeed * linear_target.bullet_flight_time);
+      const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
+      if (
+        recentLinearChangeCnt >= 16 ||
+        deltaTheta > deg2rad(40) ||
+        (deltaTheta > deg2rad(20) && id_lock_ == 6))
       {
-        target_gimbal_orientation.yaw = aim_armor_yaw;
+        model_type = TrackerModelType::SPINNING_MODEL;
+      }
+      else 
+      {
+        model_type = TrackerModelType::CV_MODEL;
       }
     }
 
-    const double aim_target_horizontal_dist =
-      std::sqrt(
-        aim_spinning_target_center.x()*aim_spinning_target_center.x()
-        + aim_spinning_target_center.y()*aim_spinning_target_center.y());
-
-    const bool is_gimbal_orientation_in_allowable_range =
-      isGimbalOrientationInAllowableRange(
-        aim_target_horizontal_dist,
-        target_gimbal_orientation,
-        now_gimbal_orientation,
-        (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
-    
-    const auto tracker_stamp = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
-    const double target_valid_time = (this->now() - tracker_stamp).seconds();
-    const bool is_target_valid_time_in_range =
-      target_valid_time < shoot_params_.target_valid_for_fire_time;
-
-    const bool is_relative_angle_in_range = spinning_target.relativeAngle < deg2rad(55);
-
-    const bool is_bullet_flight_time_in_range =
-      spinning_target.bullet_flight_time < shoot_params_.max_bullet_flight_time;
-
-    if (
-      is_gimbal_orientation_in_allowable_range &&
-      is_target_valid_time_in_range &&
-      is_relative_angle_in_range &&
-      is_bullet_flight_time_in_range)
+    // 根据使用的Tracker模型进行火控
+    if (model_type == TrackerModelType::SPINNING_MODEL)
     {
-      fire_command = FireCommand::OPEN_FIRE;
+      target_gimbal_orientation.pitch = spinning_target.aim_pitch;
+
+      const double aim_armor_yaw = spinning_target.aim_yaw;
+
+      Eigen::Vector3d aim_spinning_target_center{};
+      {
+        const auto s = spinning_target_status_.tracked_units.at(id_lock_).spinning_state;
+        aim_spinning_target_center.x() = s.center_x + s.center_dx * spinning_target.bullet_flight_time;
+        aim_spinning_target_center.y() = s.center_y + s.center_dy * spinning_target.bullet_flight_time;
+        aim_spinning_target_center.z() = s.center_z + s.center_dz * spinning_target.bullet_flight_time;
+      }
+      const double aim_center_yaw = std::atan2(
+        aim_spinning_target_center.y(),
+        aim_spinning_target_center.x());
+      
+      // 装甲板大小 "Small" "Big"
+      const std::string aim_armor_size = spinning_target_status_.tracked_units.at(id_lock_).armor_size;
+
+      target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
+
+      // Sentry Gimbal
+      if constexpr (ROBOT_TYPE == 0)
+      {
+        if (id_lock_ == 0 || id_lock_ == 5 || id_lock_ == 1)
+        {
+          target_gimbal_orientation.yaw = aim_armor_yaw;
+        }
+      }
+
+      const double aim_target_horizontal_dist =
+        std::sqrt(
+          aim_spinning_target_center.x()*aim_spinning_target_center.x()
+          + aim_spinning_target_center.y()*aim_spinning_target_center.y());
+
+      const bool is_gimbal_orientation_in_allowable_range =
+        isGimbalOrientationInAllowableRange(
+          aim_target_horizontal_dist,
+          target_gimbal_orientation,
+          now_gimbal_orientation,
+          (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
+      
+      const auto tracker_stamp = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
+      const double target_valid_time = (this->now() - tracker_stamp).seconds();
+      const bool is_target_valid_time_in_range =
+        target_valid_time < shoot_params_.target_valid_for_fire_time;
+
+      const bool is_relative_angle_in_range = spinning_target.relativeAngle < deg2rad(55);
+
+      const bool is_bullet_flight_time_in_range =
+        spinning_target.bullet_flight_time < shoot_params_.max_bullet_flight_time;
+
+      if (
+        is_gimbal_orientation_in_allowable_range &&
+        is_target_valid_time_in_range &&
+        is_relative_angle_in_range &&
+        is_bullet_flight_time_in_range)
+      {
+        fire_command = FireCommand::OPEN_FIRE;
+      }
+
+      const auto& dist_s = spinning_target.aim_armor_hit_state;
+      const double dist = std::sqrt(
+        dist_s.center_x*dist_s.center_x+
+        dist_s.center_y*dist_s.center_y+
+        dist_s.center_z*dist_s.center_z
+      );
+      if (dist < shoot_params_.hight_shoot_dist)
+      {
+        send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.max);
+      }
+      else
+      {
+        send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
+      }
     }
-
-    const auto& dist_s = spinning_target.aim_armor_hit_state;
-    const double dist = std::sqrt(
-      dist_s.center_x*dist_s.center_x+
-      dist_s.center_y*dist_s.center_y+
-      dist_s.center_z*dist_s.center_z
-    );
-    if (dist < shoot_params_.hight_shoot_dist)
+    else if (model_type == TrackerModelType::CV_MODEL)
     {
-      send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.max);
+      target_gimbal_orientation.yaw = linear_target.aim_yaw;
+      target_gimbal_orientation.pitch = linear_target.aim_pitch;
+
+      Eigen::Vector3d aim_armor_target{};
+      {
+        const auto s = linear_target_status_.tracked_units.at(id_lock_).tracked_armor.target_state;
+        aim_armor_target.x() = s.x + s.dx * linear_target.bullet_flight_time;
+        aim_armor_target.y() = s.y + s.dy * linear_target.bullet_flight_time;
+        aim_armor_target.z() = s.z + s.dz * linear_target.bullet_flight_time;
+      }
+
+      // 装甲板大小 "Small" "Big"
+      const std::string aim_armor_size = linear_target_status_.tracked_units.at(id_lock_).unit_type;
+
+      const double aim_target_horizontal_dist =
+        std::sqrt(aim_armor_target.x()*aim_armor_target.x() + aim_armor_target.y()*aim_armor_target.y());
+      const bool is_gimbal_orientation_in_allowable_range =
+        isGimbalOrientationInAllowableRange(
+          aim_target_horizontal_dist,
+          target_gimbal_orientation,
+          now_gimbal_orientation,
+          aim_armor_size == "Small" ? ArmorSize::SMALL : ArmorSize::BIG);
+
+      const bool is_bullet_flight_time_in_range = linear_target.bullet_flight_time < shoot_params_.max_bullet_flight_time;
+
+      const auto tracker_stamp = linear_target_status_.tracked_units.at(id_lock_).header.stamp;
+      const double target_valid_time = (this->now() - tracker_stamp).seconds();
+      const bool is_target_valid_time_in_range = target_valid_time < shoot_params_.target_valid_for_fire_time;
+
+      if (
+        is_gimbal_orientation_in_allowable_range &&
+        is_bullet_flight_time_in_range &&
+        is_target_valid_time_in_range)
+      {
+        fire_command = FireCommand::OPEN_FIRE;
+      }
+
+      const auto& dist_s = linear_target.hit_state;
+      const double dist = std::sqrt(
+        dist_s.x*dist_s.x+
+        dist_s.y*dist_s.y+
+        dist_s.z*dist_s.z
+      );
+      if (dist < shoot_params_.hight_shoot_dist)
+      {
+        send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.max);
+      }
+      else
+      {
+        send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
+      }
     }
     else
     {
-      send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
+      RCLCPP_ERROR(this->get_logger(), "Unknown Model Type");
+      return;
     }
   }
-  else if (model_type == TrackerModelType::CV_MODEL)
+  else if (autoaim_mode_ == "small" || autoaim_mode_ == "big")
   {
-    target_gimbal_orientation.yaw = linear_target.aim_yaw;
-    target_gimbal_orientation.pitch = linear_target.aim_pitch;
-
-    Eigen::Vector3d aim_armor_target{};
+    const auto rune_target = computeRuneAim();
+    if (!rune_target.is_ok)
     {
-      const auto s = linear_target_status_.tracked_units.at(id_lock_).tracked_armor.target_state;
-      aim_armor_target.x() = s.x + s.dx * linear_target.bullet_flight_time;
-      aim_armor_target.y() = s.y + s.dy * linear_target.bullet_flight_time;
-      aim_armor_target.z() = s.z + s.dz * linear_target.bullet_flight_time;
+      sendHealthCheck();
+      return;
     }
 
-    // 装甲板大小 "Small" "Big"
-    const std::string aim_armor_size = linear_target_status_.tracked_units.at(id_lock_).unit_type;
+    target_gimbal_orientation.yaw = rune_target.aim_yaw;
+    target_gimbal_orientation.pitch = rune_target.aim_pitch;
 
-    const double aim_target_horizontal_dist =
-      std::sqrt(aim_armor_target.x()*aim_armor_target.x() + aim_armor_target.y()*aim_armor_target.y());
-    const bool is_gimbal_orientation_in_allowable_range =
-      isGimbalOrientationInAllowableRange(
-        aim_target_horizontal_dist,
-        target_gimbal_orientation,
-        now_gimbal_orientation,
-        aim_armor_size == "Small" ? ArmorSize::SMALL : ArmorSize::BIG);
+    //TODO: 打符不能像自瞄一样自动开火
+    // const bool is_gimbal_orientation_in_allowable_range =
+    //   isGimbalOrientationInAllowableRange(
+    //     target_gimbal_orientation,
+    //     now_gimbal_orientation,
+    //     deg2rad(5.0),
+    //     deg2rad(5.0));
 
-    const bool is_bullet_flight_time_in_range = linear_target.bullet_flight_time < shoot_params_.max_bullet_flight_time;
+    //   if (is_gimbal_orientation_in_allowable_range)
+    //   {
+    //     fire_command = FireCommand::OPEN_FIRE;
+    //   }
+    fire_command = FireCommand::CEASE_FIRE;
 
-    const auto tracker_stamp = linear_target_status_.tracked_units.at(id_lock_).header.stamp;
-    const double target_valid_time = (this->now() - tracker_stamp).seconds();
-    const bool is_target_valid_time_in_range = target_valid_time < shoot_params_.target_valid_for_fire_time;
-
-    if (
-      is_gimbal_orientation_in_allowable_range &&
-      is_bullet_flight_time_in_range &&
-      is_target_valid_time_in_range)
-    {
-      fire_command = FireCommand::OPEN_FIRE;
-    }
-
-    const auto& dist_s = linear_target.hit_state;
-    const double dist = std::sqrt(
-      dist_s.x*dist_s.x+
-      dist_s.y*dist_s.y+
-      dist_s.z*dist_s.z
-    );
-    if (dist < shoot_params_.hight_shoot_dist)
-    {
-      send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.max);
-    }
-    else
-    {
-      send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
-    }
+      send_packet.shoot_frequency = static_cast<uint8_t>(4);
   }
   else
   {
-    RCLCPP_ERROR(this->get_logger(), "Unknown Model Type");
+    RCLCPP_ERROR(this->get_logger(), "Unknown Autoaim Mode");
     return;
   }
 
@@ -577,6 +639,20 @@ void FireControlNode::controlGimbalCallback()
   send_packet.health_check = 1;
   send_packet.target_status = 1;
 
+  serial_data.cmd = 1;
+  serial_data.data.resize(sizeof(send_packet));
+  std::copy(
+    reinterpret_cast<uint8_t *>(&send_packet),
+    reinterpret_cast<uint8_t *>(&send_packet) + sizeof(send_packet), serial_data.data.begin());
+  send_serial_data_->publish(serial_data);
+}
+
+void FireControlNode::sendHealthCheck()
+{
+  DownloadCMD_1 send_packet{};
+  drivers_interfaces::msg::SerialData serial_data;
+  send_packet.target_status = 0;
+  send_packet.health_check = 1;
   serial_data.cmd = 1;
   serial_data.data.resize(sizeof(send_packet));
   std::copy(
@@ -684,6 +760,24 @@ bool FireControlNode::isGimbalOrientationInAllowableRange(
   return true;
 }
 
+bool FireControlNode::isGimbalOrientationInAllowableRange(
+    EulerAngle expect_orientation,
+    EulerAngle gimbal_orientation,
+    double yaw_range,
+    double pitch_range)
+{
+  const auto [expect_roll, expect_pitch, expect_yaw] = expect_orientation;
+  const auto [gimbal_roll, gimbal_pitch, gimbal_yaw] = gimbal_orientation;
+
+  const double yaw_diff = std::abs(expect_yaw - gimbal_yaw);
+  const double pitch_diff = std::abs(expect_pitch - gimbal_pitch);
+  
+  if (yaw_diff > yaw_range) return false;
+  if (pitch_diff > pitch_range) return false;
+
+  return true;
+}
+
 void FireControlNode::tracked_spinning_unitsCallback(
   const rm_msg::TrackedSpinningUnits::ConstSharedPtr & tracked_units)
 {
@@ -736,6 +830,10 @@ void FireControlNode::tracked_linear_unitsCallback(
     }
   }
   linear_target_status_ = *tracked_units;
+}
+void FireControlNode::tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units)
+{
+  rune_target_status_ = *rune_units;
 }
 
 FireControlNode::EulerAngle FireControlNode::Quaterniond2EulerAngle(const Eigen::Quaterniond & q)

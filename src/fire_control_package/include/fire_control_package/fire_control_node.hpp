@@ -45,6 +45,7 @@
 #include "autoaim_sys_interfaces/msg/tracked_spinning_units.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_unit.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_units.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_rune.hpp"
 #include "drivers_interfaces/msg/serial_data.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 
@@ -137,6 +138,23 @@ class FireControlNode : public rclcpp::Node
     double bullet_flight_time{};
   };
 
+  struct RuneResultUnit
+  {
+    bool is_ok = false;
+    std::string rune_type;
+    [[maybe_unused]] autoaim_sys_interfaces::msg::TargetState observe_state{};
+    [[maybe_unused]] autoaim_sys_interfaces::msg::TargetState now_state{};
+    autoaim_sys_interfaces::msg::TargetState hit_state{};
+    [[maybe_unused]] rclcpp::Time observe_stamp{};
+    [[maybe_unused]] rclcpp::Time now_stamp{};
+    rclcpp::Time hit_stamp{};
+
+    double aim_yaw{};
+    double aim_pitch{};
+    double bullet_flight_time{};
+  };
+  
+
   struct ShootFrequency
   {
     uint8_t low  = 16;
@@ -218,6 +236,7 @@ private:
   rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_spinning_units_;
   rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_balance_spinning_units_;
   rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_outpost_spinning_units_;
+  rclcpp::Subscription<rm_msg::TrackedRune>::SharedPtr          sub_tracker_rune_units_;
   rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr send_serial_data_;
   rclcpp::TimerBase::SharedPtr control_gimbal_timer_;
   rclcpp::TimerBase::SharedPtr update_param_timer_;
@@ -228,15 +247,17 @@ private:
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf2_broadcaster_;
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
 
-  rm_msg::TrackedUnits linear_target_status_;
+  rm_msg::TrackedUnits                    linear_target_status_;
   std::array<std::deque<rclcpp::Time>, 8> linear_chi_change_time_;
-  rm_msg::TrackedSpinningUnits spinning_target_status_;
-  std::shared_ptr<BulletSolve> bullet_solve_;
+  rm_msg::TrackedSpinningUnits            spinning_target_status_;
+  rm_msg::TrackedRune                     rune_target_status_;
+  std::shared_ptr<BulletSolve>            bullet_solve_;
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
   void tracked_balance_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units);
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
+  void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
   void updateLockId();
   int getLockIdForSentry
   (int last_lock_id,
@@ -255,7 +276,9 @@ private:
    const rm_msg::TrackedSpinningUnits& ss);
   LinearResultUnit computeLinearAim();
   SpinResultUnit computeSpinningAim();
+  RuneResultUnit computeRuneAim();
   void controlGimbalCallback();
+  void sendHealthCheck();
   /**
    * @brief 从ROS2参数服务器定义参数
    */
@@ -276,6 +299,11 @@ private:
     EulerAngle expect_orientation,
     EulerAngle gimbal_orientation,
     ArmorSize armor_size);
+  bool isGimbalOrientationInAllowableRange(
+    EulerAngle expect_orientation,
+    EulerAngle gimbal_orientation,
+    double yaw_range,
+    double pitch_range);
 
   EulerAngle getGimbalEulerAngle();
   EulerAngle Quaterniond2EulerAngle(const Eigen::Quaterniond & q);
