@@ -134,6 +134,7 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
     tracked_rune_msg.target_state.dz  = target_state[cv_model::EKF::dZ];
     pub_tracked_target_->publish(tracked_rune_msg);
   }
+  
   // debug
   geometry_msgs::msg::PoseStamped debug_odom_target;
   debug_odom_target.header.stamp    = target_msg->header.stamp;
