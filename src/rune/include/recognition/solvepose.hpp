@@ -5,7 +5,7 @@
 #include <array>
 #include <string>
 
-#define CompetitionMode 0
+#define CompetitionMode 1
 
 namespace rune
 {

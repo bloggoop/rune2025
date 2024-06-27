@@ -204,7 +204,10 @@ void RecognitionNode::FindT()
     }
 
     /* 填充率排除噪声 */
-    double t_tem_rof = area / (t_tem.rotated_rect_.size.height * t_tem.rotated_rect_.size.width);
+    std::vector<cv::Point> hull;
+    cv::convexHull(contours_->at(i), hull);
+    const double hull_area = cv::contourArea(hull);
+    double t_tem_rof = area / hull_area;
     if (t_tem_rof < rune_params_->TMinROF || t_tem_rof > rune_params_->TMaxROF)
     {
       continue;
@@ -224,12 +227,12 @@ void RecognitionNode::FindT()
         cv::circle(*img_rec_, t.points_[i], i + 1, cv::Scalar(0, 0, 255), 2);
       }
       cv::circle(*img_rec_, t.center_, 3, cv::Scalar(102, 245, 255), -1);
-      cv::putText(*img_rec_,
-                  "T",
-                  t.center_ + cv::Point2f(-20, -20),
-                  cv::FONT_HERSHEY_TRIPLEX,
-                  0.8,
-                  cv::Scalar(255, 0, 255));
+      // cv::putText(*img_rec_,
+      //             "T",
+      //             t.center_ + cv::Point2f(-20, -20),
+      //             cv::FONT_HERSHEY_TRIPLEX,
+      //             0.8,
+      //             cv::Scalar(255, 0, 255));
     }
   }
 }
@@ -276,8 +279,10 @@ void RecognitionNode::FindMoon()
     }
 
     /* 填充率排除噪声 */
-    double moon_tem_rof =
-      area / (moon_tem.rotated_rect_.size.width * moon_tem.rotated_rect_.size.height);
+    std::vector<cv::Point> hull;
+    cv::convexHull(contours_->at(i), hull);
+    const double hull_area = cv::contourArea(hull);
+    double moon_tem_rof = area / hull_area;
     if (moon_tem_rof < rune_params_->MoonMinROF || moon_tem_rof > rune_params_->MoonMaxROF)
     {
       continue;
@@ -308,13 +313,12 @@ void RecognitionNode::FindMoon()
 
 bool RecognitionNode::FindFanBlade()
 {
-  fanblade_ = std::make_shared<FanBlade>();
-
-  if (!finded_R_)
+  if (!fanblade_.use_count())
   {
-    return false;
+    fanblade_ = std::make_shared<FanBlade>();
   }
-  if (moons_->empty() || Ts_->empty())
+
+  if (!finded_R_ || Ts_->empty())
   {
     return false;
   }
@@ -323,39 +327,63 @@ bool RecognitionNode::FindFanBlade()
   Moon matched_moon{};
   T matched_t{};
   int matched_r_count = 0;
-  bool is_matched_t   = false;
-  for (auto & moon : *moons_)
+  bool is_matched = false;
+
+  for (auto & t1 : *Ts_)
   {
-    for (auto & t : *Ts_)
+    for (auto & t2 : *Ts_)
     {
-      for (auto & r : *R_)
+      if (t1.center_ == t2.center_ || is_matched)
       {
-        double angle = getAngle(r.center_, t.center_, moon.center_);
-        if (std::abs(angle) > 10.0 / 180.0 * M_PI)
+        continue;
+      }
+
+      for (const auto & r : *R_)
+      {
+        const double angle = getAngle(r.center_, t1.center_, t2.center_);
+        if (std::abs(angle) < 2.0 / 180.0 * M_PI)
+        {
+          matched_r_count++;
+          waterfall_light_R->emplace_back(r);
+        }
+        else
         {
           matched_r_count--;
-        } else
+        }
+
+        if (matched_r_count >= R_->size() / 2.0 && matched_r_count >= 2)
         {
-          waterfall_light_R->emplace_back(r);
-          matched_r_count++;
+          const R & waterfall_light_r = waterfall_light_R->at(0);
+          const double dis1 = dist2D<cv::Point2d>(waterfall_light_r.center_, t1.center_);
+          const double dis2 = dist2D<cv::Point2d>(waterfall_light_r.center_, t2.center_);
+          if (dis1 < dis2)
+          {
+            matched_t = t1;
+            matched_moon.center_ = t2.center_;
+            matched_moon.points_ = t2.points_;
+            matched_moon.rotated_rect_ = t2.rotated_rect_;
+          }
+          else
+          {
+            matched_t = t2;
+            matched_moon.center_ = t1.center_;
+            matched_moon.points_ = t1.points_;
+            matched_moon.rotated_rect_ = t1.rotated_rect_;
+          }
+          is_matched = true;
         }
       }
 
-      if(matched_r_count > 4)
+      if (!is_matched)
       {
-        is_matched_t = true;
-        t.statue_    = Statue::MATCHING;
-        matched_t = t;
-        break;
+        matched_r_count = 0;
       }
     }
+  }
 
-    if (is_matched_t)
-    {
-      moon.statue_ = Statue::MATCHING;
-      matched_moon = moon;
-      break;
-    }
+  if (!is_matched)
+  {
+    return false;
   }
 
   // judge rune color
@@ -374,11 +402,6 @@ bool RecognitionNode::FindFanBlade()
   if(color_count < waterfall_light_R->size() / 2.0 && !waterfall_light_R->empty())
   {
     RCLCPP_WARN(this->get_logger(), "dont match rune color!");
-    return false;
-  }
-
-  if(!is_matched_t)
-  {
     return false;
   }
 
@@ -454,7 +477,55 @@ bool RecognitionNode::FindFanBlade()
 
   if (debug_ && debug_params_->rec_img_)
   {
+    // draw fanblade center
     cv::circle(*img_rec_, center, 5, cv::Scalar(150, 47, 235), -1);
+
+    // draw matched moon and t
+    for (int i = 0; i < 4; i++)
+    {
+      cv::line(*img_rec_, 
+           matched_t.points_[i], 
+           matched_t.points_[(i + 1) % 4],
+           cv::Scalar(0, 97, 255),
+           4);
+      cv::circle(*img_rec_,
+                 matched_t.points_[i],
+                 i + 1,
+                 cv::Scalar(0, 0, 255),
+                 2);
+      cv::line(*img_rec_, 
+           matched_moon.points_[i], 
+           matched_moon.points_[(i + 1) % 4],
+           cv::Scalar(0, 97, 255),
+           2);
+      cv::circle(*img_rec_,
+                 matched_moon.points_[i],
+                 i + 1,
+                 cv::Scalar(0, 0, 255),
+                 4);
+    }
+    cv::circle(*img_rec_,
+               matched_t.center_,
+               3,
+               cv::Scalar(102, 245, 255),
+               -1);
+    cv::putText(*img_rec_,
+                "T",
+                matched_t.center_ + cv::Point2f(-20, -20),
+                cv::FONT_HERSHEY_TRIPLEX,
+                0.8,
+                cv::Scalar(255, 0, 255));
+    cv::circle(*img_rec_,
+               matched_moon.center_,
+               3,
+               cv::Scalar(102, 245, 255),
+               -1);
+    cv::putText(*img_rec_,
+                "moon",
+                matched_moon.center_ + cv::Point2f(-20, -20),
+                cv::FONT_HERSHEY_TRIPLEX,
+                0.8,
+                cv::Scalar(255, 0, 255));
   }
 
   return true;

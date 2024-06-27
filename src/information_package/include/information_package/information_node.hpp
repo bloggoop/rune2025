@@ -45,7 +45,7 @@
 // Protocol
 #include "information_package/protocol.hpp"
 
-#define RuneCompetitionMode 0
+#define RuneCompetitionMode 1
 
 namespace rm
 {

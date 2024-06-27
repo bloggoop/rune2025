@@ -35,7 +35,7 @@
 // If using competition mode, change: config, pnp, camera-param
 // competiton mode: expo: 400.0 gain: 6.0
 // home-test mode: expo: 1000.0 gain: 8.0
-#define CompetitionMode 0
+#define CompetitionMode 1
 
 namespace rune
 {
@@ -142,7 +142,6 @@ public:
   struct FanBlade
   {
     bool empty_    = true;
-    Statue statue_ = Statue::NO_MATCHING;
     cv::Point2f center_;    /**< Two-dimensional pixel coordinates*/
     cv::Point3f center_3D_; /**< Three-dimensional world coordinates in ros2 camera-frame*/
     cv::Mat t_vec_;         /**< opencv solvepnp*/
@@ -360,7 +359,7 @@ private:
   template <typename T>
   double dist2D(const T & p1, const T & p2) const
   {
-    return std::sqrt(square(p1.x + p2.x) + square(p1.y + p2.y));
+    return std::sqrt(square(p1.x - p2.x) + square(p1.y - p2.y));
   }
 };
 }  // namespace rune
