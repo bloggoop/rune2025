@@ -22,12 +22,12 @@ void InformationNode::declareParams()
     this->declare_parameter<double>("gimbal2VT/rotation/z", 0.0);
     this->declare_parameter<double>("gimbal2VT/rotation/w", 0.0);
 
-    autoaim_expo_ = this->declare_parameter<double>("autoaim_expo", 0.0);
-    autoaim_gain_ = this->declare_parameter<double>("autoaim_gain", 0.0);
-    rune_hometest_expo_ = this->declare_parameter<double>("rune_hometest_expo", 0.0);
-    rune_hometest_gain_ = this->declare_parameter<double>("rune_hometest_gain", 0.0);
-    rune_competition_expo_ = this->declare_parameter<double>("rune_competition_expo", 0.0);
-    rune_competition_gain_ = this->declare_parameter<double>("rune_competition_gain", 0.0);
+    this->declare_parameter<double>("autoaim_expo", 0.0);
+    this->declare_parameter<double>("autoaim_gain", 0.0);
+    this->declare_parameter<double>("rune_hometest_expo", 0.0);
+    this->declare_parameter<double>("rune_hometest_gain", 0.0);
+    this->declare_parameter<double>("rune_competition_expo", 0.0);
+    this->declare_parameter<double>("rune_competition_gain", 0.0);
   }
   catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException & e)
   {

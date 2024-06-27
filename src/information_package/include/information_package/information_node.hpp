@@ -51,6 +51,115 @@ namespace rm
 {
 class InformationNode : public rclcpp::Node
 {
+  class AsyncParametersClientModify : public rclcpp::AsyncParametersClient
+  {
+  using ResultFutureSharedPtr = std::shared_future<rcl_interfaces::msg::SetParametersResult>;
+  private:
+    ResultFutureSharedPtr result_future_;
+    std::vector<rclcpp::Parameter> params_;
+    std::vector<rclcpp::Parameter> last_modify_;
+    rclcpp::Node* node_;
+    std::string node_name_;
+  public:
+    RCLCPP_SMART_PTR_DEFINITIONS(AsyncParametersClientModify)
+
+    AsyncParametersClientModify(rclcpp::Node* node, const std::string& node_name)
+      : rclcpp::AsyncParametersClient(node, node_name), node_(node), node_name_(node_name) {}
+
+    void set_parameters(const std::vector<rclcpp::Parameter>& params)
+    {
+      using namespace std::chrono_literals;
+      if (!this->service_is_ready())
+      {
+        RCLCPP_WARN_THROTTLE(node_->get_logger(), *node_->get_clock(), 2000,"%s service not available, skipping parameter set.", node_name_.c_str());
+        return;
+      }
+
+      auto modify_view = params
+      | std::ranges::views::filter(
+        [this](const rclcpp::Parameter& param)
+        {
+          auto last_param = std::find_if(this->params_.begin(), this->params_.end(),
+            [param](const rclcpp::Parameter& p)
+            {
+              return p.get_name() == param.get_name();
+            });
+          
+          if (last_param == this->params_.end())
+          {
+            return true;
+          }
+          
+          if (*last_param != param)
+          {
+            return true;
+          }
+
+          return false;
+        });
+
+      if (modify_view.empty()) return;
+
+      const std::vector<rclcpp::Parameter> modify(modify_view.begin(), modify_view.end());
+
+      const auto result_callback =
+      [this, modify](const ResultFutureSharedPtr& future_result)
+      {
+        const auto result = future_result.get();
+        if (!result.successful)
+        {
+          RCLCPP_ERROR(node_->get_logger(), "Failed to set parameter: %s", result.reason.c_str());
+          return;
+        }
+        
+        std::stringstream ss;
+        ss << "\nSuccessfully set parameters:";
+        ss << "\n    Node name: " << node_name_.c_str();
+        for (const auto& param : modify)
+        {
+          ss << "\n        Parameter name: " << param.get_name();
+          ss << "\n            Parameter value (" << param.get_type_name() << "): " << param.value_to_string();
+        }
+        RCLCPP_INFO(node_->get_logger(), "%s", ss.str().c_str());
+      };
+
+      if (!result_future_.valid())
+      {
+        result_future_ = this->set_parameters_atomically(modify, result_callback);
+        last_modify_ = modify;
+        return;
+      }
+
+      if (result_future_.wait_for(0s) == std::future_status::ready)
+      {
+        if (result_future_.get().successful)
+        {
+          for (const auto& param : last_modify_)
+          {
+            auto match_param = std::find_if(this->params_.begin(), this->params_.end(),
+              [param](rclcpp::Parameter& p)
+              {
+                return p.get_name() == param.get_name();
+              });
+            if (match_param == this->params_.end())
+            {
+              this->params_.emplace_back(param);
+              continue;
+            }
+            *match_param = param;
+          }
+        }
+
+        if (modify != last_modify_)
+        {
+          result_future_ = this->set_parameters_atomically(modify, result_callback);
+          last_modify_ = modify;
+        }
+      }
+
+    }
+  };
+
   enum TeamColor : uint8_t
   {
     NONE_TEAM = 0x00,
@@ -73,17 +182,7 @@ private:
     {2U, std::bind(&InformationNode::HandleUploadCMD_2, this, std::placeholders::_1, std::placeholders::_2)},
     {3U, std::bind(&InformationNode::HandleUploadCMD_3, this, std::placeholders::_1, std::placeholders::_2)}};
 
-
-  void setRecoColorAsync(const rclcpp::Parameter & param);
-  void setRuneRecoColorAsync(const rclcpp::Parameter & param);
-  void setRecoStatusAsync(const rclcpp::Parameter & param);
-  void setRuneRecoStatusAsync(const rclcpp::Parameter & param);
-  void setFCParamAsync(const rclcpp::Parameter & param);
-  void setRuneFCParamAsync(const rclcpp::Parameter & param);
-  void setCameraExpoParamAsync(const rclcpp::Parameter & param);
-  void setCameraGainParamAsync(const rclcpp::Parameter & param);
-  void setFCOutpostParamAsync(const rclcpp::Parameter & param);
-  void setFCSentryParamAsync(const rclcpp::Parameter & param);
+  void modifyParameters(uint8_t autoaim_status, uint8_t my_team);
 
   // TF2
   std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
@@ -91,45 +190,17 @@ private:
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
 
   // Params
-  double autoaim_expo_ = 0.0;
-  double autoaim_gain_ = 0.0;
-  double rune_hometest_expo_ = 0.0;
-  double rune_hometest_gain_ = 0.0;
-  double rune_competition_expo_ = 0.0;
-  double rune_competition_gain_ = 0.0;
   std::unordered_map<uint8_t, std::string> autoaim_mode_map_ = {
     {0x00,  "normal"},
     {0x01, "autoaim"},
     {0x02,   "small"},
     {0x03,     "big"}
   };
-  using ResultFuturePtr = std::shared_future<std::vector<rcl_interfaces::msg::SetParametersResult>>;
-  bool initial_set_param_ = false;
-  uint8_t previous_my_team_color_ = NONE_TEAM;
-  rclcpp::AsyncParametersClient::SharedPtr reco_param_client_;
-  rclcpp::AsyncParametersClient::SharedPtr rune_reco_param_client_;
-  ResultFuturePtr set_reco_color_future_;
-  ResultFuturePtr set_rune_reco_color_future_;
-
-  rclcpp::AsyncParametersClient::SharedPtr camera_param_client_;
-  ResultFuturePtr set_camera_expo_param_future_;
-  ResultFuturePtr set_camera_gain_param_future_;
-
-  int reco_status_last = 1;
-  ResultFuturePtr set_reco_status_future_;
-  ResultFuturePtr set_rune_reco_status_future_;
-
-  rclcpp::AsyncParametersClient::SharedPtr fc_param_client_;
-  rclcpp::AsyncParametersClient::SharedPtr rune_fc_param_client_;
-  ResultFuturePtr set_fc_param_future_;
-  ResultFuturePtr set_rune_fc_param_future_;
-  std::string autoaim_status_last;
-
-  ResultFuturePtr set_fc_param_future_outpost_;
-  bool allow_attack_outpost_last = false;
-
-  ResultFuturePtr set_fc_param_future_sentry_;
-  bool sentry_invincible_last = true;
+  AsyncParametersClientModify::SharedPtr reco_param_client_modify_;
+  AsyncParametersClientModify::SharedPtr rune_reco_param_client_modify_;
+  AsyncParametersClientModify::SharedPtr fc_param_client_modify_;
+  AsyncParametersClientModify::SharedPtr rune_fc_param_client_modify_;
+  AsyncParametersClientModify::SharedPtr camera_param_client_modify_;
 
   // Debug
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_dt_;

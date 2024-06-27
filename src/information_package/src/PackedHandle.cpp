@@ -34,56 +34,7 @@ void InformationNode::HandleUploadCMD_1(const rclcpp::Time& receive_stamp, const
   debug_dt_->publish(dt);
 
 #if !USE_DOUBLE_PACKET_HANDLE
-  // Change Fire Control Params
-  const std::string autoaim_mode = autoaim_mode_map_.at(receive_packet.autoaim_status);
-  // const bool enemy_sentry_invincible = receive_packet.IsEnemySentryInvincible == 1U ? true : false;
-  // const bool allow_attack_outpost = receive_packet.AllowToAttackOutpost == 1U ? true : false;
-  // RCLCPP_INFO(this->get_logger(), "IsEnemySentryInvincible: %d", enemy_sentry_invincible);
-  if (autoaim_mode != autoaim_status_last)
-  {
-    const auto lightbar_color = receive_packet.my_team == RED_TEAM ? "Blue" : "Red";
-    setRecoColorAsync(rclcpp::Parameter("lightbar_color", lightbar_color));
-    setRuneRecoColorAsync(rclcpp::Parameter("lightbar_color", lightbar_color));
-    setFCParamAsync(rclcpp::Parameter("autoaim_mode", autoaim_mode));
-    setRuneFCParamAsync(rclcpp::Parameter("autoaim_mode", autoaim_mode));
-    const int reco_status = (autoaim_mode == "autoaim" || autoaim_mode == "normal") ? 1 : 0;
-    if (reco_status != reco_status_last)
-    {
-      setRecoStatusAsync(rclcpp::Parameter("NodeStatus", reco_status));
-      setRuneRecoStatusAsync(rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1));
-      autoaim_expo_ = this->get_parameter("autoaim_expo").as_double();
-      autoaim_gain_ = this->get_parameter("autoaim_gain").as_double();
-      rune_hometest_expo_ = this->get_parameter("rune_hometest_expo").as_double();
-      rune_hometest_gain_ = this->get_parameter("rune_hometest_gain").as_double();
-      rune_competition_expo_ = this->get_parameter("rune_competition_expo").as_double();
-      rune_competition_gain_ = this->get_parameter("rune_competition_gain").as_double();
-#if RuneCompetitionMode
-        setCameraExpoParamAsync(
-          rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo_ : rune_competition_expo_));
-        setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain_ : rune_competition_gain_));
-#else
-        setCameraExpoParamAsync(
-          rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo_ : rune_hometest_expo_));
-        setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain_ : rune_hometest_gain_));
-#endif
-      reco_status_last = reco_status;
-    }
-    autoaim_status_last = autoaim_mode;
-  }
-
-  // if (enemy_sentry_invincible != sentry_invincible_last)
-  // {
-  //   setFCSentryParamAsync(rclcpp::Parameter("enemy_sentry_invincible", enemy_sentry_invincible));
-  //   sentry_invincible_last = enemy_sentry_invincible;
-  // }
-
-  // if (allow_attack_outpost_last != allow_attack_outpost)
-  // {
-  //   setFCOutpostParamAsync(rclcpp::Parameter("allow_attack_outpost", allow_attack_outpost));
-  //   allow_attack_outpost_last = allow_attack_outpost;
-  // }
-
-  // RCLCPP_INFO(this->get_logger(), "Autoaim mode: %d", receive_packet.autoaim_status);
+  modifyParameters(receive_packet.autoaim_status, receive_packet.my_team);
 #endif
 }
 
@@ -103,56 +54,7 @@ void InformationNode::HandleUploadCMD_2([[maybe_unused]]const rclcpp::Time& rece
     data.end(),
     reinterpret_cast<uint8_t *>(&receive_packet));
   
-  // Change Fire Control Params
-  const std::string autoaim_mode = autoaim_mode_map_.at(receive_packet.autoaim_status);
-  // const bool enemy_sentry_invincible = receive_packet.IsEnemySentryInvincible == 1U ? true : false;
-  // const bool allow_attack_outpost = receive_packet.AllowToAttackOutpost == 1U ? true : false;
-  // RCLCPP_INFO(this->get_logger(), "IsEnemySentryInvincible: %d", enemy_sentry_invincible);
-  if (autoaim_mode != autoaim_status_last)
-  {
-    const auto lightbar_color = receive_packet.my_team == RED_TEAM ? "Blue" : "Red";
-    setRecoColorAsync(rclcpp::Parameter("lightbar_color", lightbar_color));
-    setRuneRecoColorAsync(rclcpp::Parameter("lightbar_color", lightbar_color));
-    setFCParamAsync(rclcpp::Parameter("autoaim_mode", autoaim_mode));
-    setRuneFCParamAsync(rclcpp::Parameter("autoaim_mode", autoaim_mode));
-    const int reco_status = (autoaim_mode == "autoaim" || autoaim_mode == "normal") ? 1 : 0;
-    if (reco_status != reco_status_last)
-    {
-      setRecoStatusAsync(rclcpp::Parameter("NodeStatus", reco_status));
-      setRuneRecoStatusAsync(rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1));
-      autoaim_expo_ = this->get_parameter("autoaim_expo").as_double();
-      autoaim_gain_ = this->get_parameter("autoaim_gain").as_double();
-      rune_hometest_expo_ = this->get_parameter("rune_hometest_expo").as_double();
-      rune_hometest_gain_ = this->get_parameter("rune_hometest_gain").as_double();
-      rune_competition_expo_ = this->get_parameter("rune_competition_expo").as_double();
-      rune_competition_gain_ = this->get_parameter("rune_competition_gain").as_double();
-#if RuneCompetitionMode
-        setCameraExpoParamAsync(
-          rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo_ : rune_competition_expo_));
-        setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain_ : rune_competition_gain_));
-#else
-        setCameraExpoParamAsync(
-          rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo_ : rune_hometest_expo_));
-        setCameraGainParamAsync(rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain_ : rune_hometest_gain_));
-#endif
-      reco_status_last = reco_status;
-    }
-    autoaim_status_last = autoaim_mode;
-  }
-
-  // if (enemy_sentry_invincible != sentry_invincible_last)
-  // {
-  //   setFCSentryParamAsync(rclcpp::Parameter("enemy_sentry_invincible", enemy_sentry_invincible));
-  //   sentry_invincible_last = enemy_sentry_invincible;
-  // }
-
-  // if (allow_attack_outpost_last != allow_attack_outpost)
-  // {
-  //   setFCOutpostParamAsync(rclcpp::Parameter("allow_attack_outpost", allow_attack_outpost));
-  //   allow_attack_outpost_last = allow_attack_outpost;
-  // }
-
-  // RCLCPP_INFO(this->get_logger(), "Autoaim mode: %d", receive_packet.autoaim_status);
+  modifyParameters(receive_packet.autoaim_status, receive_packet.my_team);
 #else
   UploadCMD_2 receive_packet;
   if (data.size() != sizeof(receive_packet))
@@ -208,6 +110,8 @@ void InformationNode::HandleUploadCMD_2([[maybe_unused]]const rclcpp::Time& rece
 
     pub_imu_->publish(imu_msg);
   }
+
+  modifyParameters(receive_packet.autoaim_status, receive_packet.my_team);
 #endif
 }
 
@@ -268,9 +172,47 @@ void InformationNode::HandleUploadCMD_3(const rclcpp::Time& receive_stamp, const
 
     pub_imu_->publish(imu_msg);
   }
+
+  modifyParameters(receive_packet.autoaim_status, receive_packet.my_team);
 #else
   RCL_UNUSED(receive_stamp);
   RCL_UNUSED(data);
 #endif
+}
+
+void InformationNode::modifyParameters(uint8_t autoaim_status, uint8_t my_team)
+{
+  // Change Fire Control Params
+  const std::string autoaim_mode = autoaim_mode_map_.at(autoaim_status);
+  const auto lightbar_color = my_team == RED_TEAM ? "Blue" : "Red";
+  const int reco_status = (autoaim_mode == "autoaim" || autoaim_mode == "normal") ? 1 : 0;
+  // RCLCPP_INFO(this->get_logger(), "Autoaim mode: %s", autoaim_mode.c_str());
+  using namespace std::chrono_literals;
+  fc_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode)});
+  reco_param_client_modify_->set_parameters({
+    rclcpp::Parameter("lightbar_color", lightbar_color),
+    rclcpp::Parameter("NodeStatus", reco_status)});
+  rune_reco_param_client_modify_->set_parameters({
+    rclcpp::Parameter("lightbar_color", lightbar_color),
+    rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1)});
+
+  const double autoaim_expo = this->get_parameter("autoaim_expo").as_double();
+  const double autoaim_gain = this->get_parameter("autoaim_gain").as_double();
+#if RuneCompetitionMode
+  const double rune_expo = this->get_parameter("rune_competition_expo").as_double();
+  const double rune_gain = this->get_parameter("rune_competition_gain").as_double();
+#else
+  const double rune_expo = this->get_parameter("rune_hometest_expo").as_double();
+  const double rune_gain = this->get_parameter("rune_hometest_gain").as_double();
+#endif
+  camera_param_client_modify_->set_parameters({
+    rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo : rune_expo),
+    rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain : rune_gain)});
+
+  // const bool enemy_sentry_invincible = receive_packet.IsEnemySentryInvincible == 1U ? true : false;
+  // const bool allow_attack_outpost = receive_packet.AllowToAttackOutpost == 1U ? true : false;
+  // fc_param_client_modify_->set_parameters({
+  //   rclcpp::Parameter("enemy_sentry_invincible", enemy_sentry_invincible),
+  //   rclcpp::Parameter("allow_attack_outpost", allow_attack_outpost)});
 }
 } // namespace rm
