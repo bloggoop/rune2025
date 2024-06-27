@@ -430,7 +430,11 @@ void FireControlNode::controlGimbalCallback()
 
       target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
 
-      // Sentry Gimbal
+      const double aim_target_horizontal_dist =
+        std::sqrt(
+          aim_spinning_target_center.x()*aim_spinning_target_center.x()
+          + aim_spinning_target_center.y()*aim_spinning_target_center.y());
+
       if constexpr (ROBOT_TYPE == 0)
       {
         if (id_lock_ == 0 || id_lock_ == 5 || id_lock_ == 1)
@@ -438,11 +442,15 @@ void FireControlNode::controlGimbalCallback()
           target_gimbal_orientation.yaw = aim_armor_yaw;
         }
       }
-
-      const double aim_target_horizontal_dist =
-        std::sqrt(
-          aim_spinning_target_center.x()*aim_spinning_target_center.x()
-          + aim_spinning_target_center.y()*aim_spinning_target_center.y());
+      else if constexpr (ROBOT_TYPE == 1)
+      {
+        const auto [yaw_offset, pitch_offset] = getBigBulletOffset(
+          spinning_target.aim_armor_hit_state.dtheta,
+          aim_target_horizontal_dist);
+        
+        target_gimbal_orientation.yaw += yaw_offset;
+        target_gimbal_orientation.pitch += pitch_offset;
+      }
 
       const bool is_gimbal_orientation_in_allowable_range =
         isGimbalOrientationInAllowableRange(
@@ -565,10 +573,11 @@ void FireControlNode::controlGimbalCallback()
     //     deg2rad(5.0),
     //     deg2rad(5.0));
 
-    //   if (is_gimbal_orientation_in_allowable_range)
-    //   {
-    //     fire_command = FireCommand::OPEN_FIRE;
-    //   }
+    // if (is_gimbal_orientation_in_allowable_range)
+    // {
+    //   fire_command = FireCommand::OPEN_FIRE;
+    // }
+
     fire_command = FireCommand::CEASE_FIRE;
 
       send_packet.shoot_frequency = static_cast<uint8_t>(4);

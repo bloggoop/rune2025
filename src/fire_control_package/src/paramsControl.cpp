@@ -21,8 +21,8 @@ FireControlNode::updateParams()
   shoot_params_.serial_delay_time          = this->get_parameter("serial_delay_time").as_double();
   shoot_params_.gimbal_follow_target       = this->get_parameter("gimbal_follow_target").as_bool();
   shoot_params_.keep_look_time             = this->get_parameter("keep_look_time").as_double();
-  shoot_params_.yaw_allow_ratio              = this->get_parameter("yaw_allow_ratio").as_double();
-  shoot_params_.pitch_allow_ratio            = this->get_parameter("pitch_allow_ratio").as_double();
+  shoot_params_.yaw_allow_ratio            = this->get_parameter("yaw_allow_ratio").as_double();
+  shoot_params_.pitch_allow_ratio          = this->get_parameter("pitch_allow_ratio").as_double();
   shoot_params_.bullet_speed               = this->get_parameter("bullet_speed").as_double();
   shoot_params_.yaw_offset                 = this->get_parameter("yaw_offset").as_double();
   shoot_params_.pitch_offset               = this->get_parameter("pitch_offset").as_double();
@@ -54,8 +54,8 @@ FireControlNode::declareParams()
     shoot_params_.serial_delay_time          = this->declare_parameter<double>("serial_delay_time", 0.001);
     shoot_params_.gimbal_follow_target       = this->declare_parameter<bool>("gimbal_follow_target", true);
     shoot_params_.keep_look_time             = this->declare_parameter<double>("keep_look_time", 0.5);
-    shoot_params_.yaw_allow_ratio              = this->declare_parameter<double>("yaw_allow_ratio", 1.2);
-    shoot_params_.pitch_allow_ratio            = this->declare_parameter<double>("pitch_allow_ratio", 3.0);
+    shoot_params_.yaw_allow_ratio            = this->declare_parameter<double>("yaw_allow_ratio", 1.2);
+    shoot_params_.pitch_allow_ratio          = this->declare_parameter<double>("pitch_allow_ratio", 3.0);
     shoot_params_.bullet_speed               = this->declare_parameter<double>("bullet_speed", 28.0);
     shoot_params_.yaw_offset                 = this->declare_parameter<double>("yaw_offset", -0.3);
     shoot_params_.pitch_offset               = this->declare_parameter<double>("pitch_offset", -0.3);
@@ -63,6 +63,9 @@ FireControlNode::declareParams()
 
     shoot_params_.max_tracker_dist           = this->declare_parameter<double>("max_tracker_dist", 7.0);
     shoot_params_.hight_shoot_dist           = this->declare_parameter<double>("hight_shoot_dist", 5.0);
+
+    this->declare_parameter<std::vector<double>>("big_bullet_yaw_offsets", {0., 0., 0., 0.});
+    this->declare_parameter<std::vector<double>>("big_bullet_pitch_offsets", {0., 0., 0., 0.});
   }
   catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException & e)
   {
@@ -75,46 +78,36 @@ FireControlNode::checkParams()
 {
   try
   {
-    // clang-format off
-    std::vector<rclcpp::Parameter> show_params = this->get_parameters(
-      {"autoaim_mode",
-       "enemy_sentry_invincible",
-       "allow_attack_outpost",
-       "lock_mode",
-       "min_switch_time",
-       "low_shoot_freq",
-       "mid_shoot_freq",
-       "max_shoot_freq",
-       "max_bullet_flight_time",
-       "safe_bullet_flight_time",
-       "far_bullet_flight_time",
-       "shoot_delay_time",
-       "serial_delay_time",
-       "gimbal_follow_target",
-       "keep_look_time",
-       "yaw_allow_ratio",
-       "pitch_allow_ratio",
-       "bullet_speed",
-       "yaw_offset",
-       "pitch_offset",
-       "target_valid_for_fire_time",
-       "max_tracker_dist",
-       "hight_shoot_dist"});
-    // clang-format on
+    std::vector<rclcpp::Parameter> show_params = this->get_parameters({
+      "autoaim_mode",
+      "enemy_sentry_invincible",
+      "allow_attack_outpost",
+      "lock_mode",
+      "min_switch_time",
+      "low_shoot_freq",
+      "mid_shoot_freq",
+      "max_shoot_freq",
+      "max_bullet_flight_time",
+      "safe_bullet_flight_time",
+      "far_bullet_flight_time",
+      "shoot_delay_time",
+      "serial_delay_time",
+      "gimbal_follow_target",
+      "keep_look_time",
+      "yaw_allow_ratio",
+      "pitch_allow_ratio",
+      "bullet_speed",
+      "yaw_offset",
+      "pitch_offset",
+      "target_valid_for_fire_time",
+      "max_tracker_dist",
+      "hight_shoot_dist",
+      "big_bullet_yaw_offsets",
+      "big_bullet_pitch_offsets"});
+
     for (const auto & param : show_params)
     {
-      if ("double" == param.get_type_name())
-      {
-        RCLCPP_INFO(this->get_logger(), "%s = %f", param.get_name().c_str(), param.as_double());
-      }
-      else if ("bool" == param.get_type_name())
-      {
-        RCLCPP_INFO(this->get_logger(), "%s = %d", param.get_name().c_str(), param.as_bool());
-      }
-      else if ("string" == param.get_type_name())
-      {
-        RCLCPP_INFO(this->get_logger(), "%s = %s", param.get_name().c_str(), param.as_string().c_str());
-      }
+      RCLCPP_INFO(this->get_logger(), "%s = %s", param.get_name().c_str(), param.value_to_string().c_str());
     }
   }
   catch (const rclcpp::exceptions::ParameterNotDeclaredException & e)
