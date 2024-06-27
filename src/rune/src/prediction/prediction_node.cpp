@@ -59,7 +59,7 @@ void PredictionNode::fanbladeCallback(
   {
     RCLCPP_ERROR(this->get_logger(), "Get autoaim_mode error: %s", e.what());
   }
-  RCLCPP_INFO(this->get_logger(), "rune-statue: %s", rune_statue_str_.c_str());
+  // RCLCPP_INFO(this->get_logger(), "rune-statue: %s", rune_statue_str_.c_str());
   if (rune_statue_str_ == "normal" || rune_statue_str_ == "autoaim")
   {
     return;
@@ -130,8 +130,8 @@ void PredictionNode::fanbladeCallback(
     rune_rotation_statue_ = judgeRuneRotationStatue();
     if (rune_rotation_statue_ == RuneRotationStatue::NONE)
     {
-      RCLCPP_WARN(this->get_logger(), "Rune-RotationStatue: NONE, following by default.");
       //TODO: 判断不出旋转状态，默认跟随
+      // RCLCPP_WARN(this->get_logger(), "Rune-RotationStatue: NONE, following by default.");
       return;
     }
   }
