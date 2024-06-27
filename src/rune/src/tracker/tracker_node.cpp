@@ -74,18 +74,6 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
       }
       else
       {
-        Eigen::Matrix<double, 6, 1> target_state = tracker_->ekf->getS_e();
-        autoaim_sys_interfaces::msg::TrackedRune tracked_rune_msg;
-        tracked_rune_msg.header.stamp     = target_msg->header.stamp;
-        tracked_rune_msg.header.frame_id  = "odom_frame";
-        tracked_rune_msg.is_tracked       = false;
-        tracked_rune_msg.target_state.x   = 0;
-        tracked_rune_msg.target_state.y   = 0;
-        tracked_rune_msg.target_state.z   = 0;
-        tracked_rune_msg.target_state.dx  = 0;
-        tracked_rune_msg.target_state.dy  = 0;
-        tracked_rune_msg.target_state.dz  = 0;
-        pub_tracked_target_->publish(tracked_rune_msg);
         return;
       }
     }
