@@ -108,12 +108,6 @@ int FireControlNode::getLockIdForInfantry
       const auto & lsUnit = ls.tracked_units.at(unit_id);
       const auto & ssUnit = ss.tracked_units.at(unit_id);
 
-      // 信任线性模型收敛的距离
-      const auto& target_state = lsUnit.tracked_armor.target_state;
-      const auto [VT_px, VT_py, VT_pz] = odom2VT({target_state.x, target_state.y, target_state.z}, lsUnit.header.stamp);
-      const auto& target_dist = std::sqrt(
-        VT_py*VT_py + VT_pz*VT_pz);
-
       if (lsUnit.is_tracked)
       {
         const auto& s = lsUnit.tracked_armor.target_state;
