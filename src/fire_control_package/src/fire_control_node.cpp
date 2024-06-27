@@ -372,9 +372,6 @@ void FireControlNode::controlGimbalCallback()
   DownloadCMD_1 send_packet;
   drivers_interfaces::msg::SerialData serial_data;
   
-  //target status
-  double d_theta__for_addOffset_;
-  double distance_for_addOffset_;
   autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
   if (autoaim_mode_ == "normal" || autoaim_mode_ == "autoaim")
   {
@@ -394,7 +391,6 @@ void FireControlNode::controlGimbalCallback()
     {
       // TODO: 有很大问题
       const double spinSpeed = spinning_target.aim_armor_hit_state.dtheta;
-      d_theta__for_addOffset_ = spinSpeed;
       // TODO: deltaTheta 此参数应该可调
       const double deltaTheta = std::abs(spinSpeed * linear_target.bullet_flight_time);
       const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
@@ -438,7 +434,6 @@ void FireControlNode::controlGimbalCallback()
         std::sqrt(
           aim_spinning_target_center.x()*aim_spinning_target_center.x()
           + aim_spinning_target_center.y()*aim_spinning_target_center.y());
-      distance_for_addOffset_ = aim_target_horizontal_dist;
 
       if constexpr (ROBOT_TYPE == 0)
       {
