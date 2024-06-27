@@ -117,14 +117,15 @@ public:
            sigma_3,     sigma_1, sigma_5;
 
     // 状态更新
-    R = rot_camera2odom * R_c * rot_camera2odom.transpose();
-    K = P * H.transpose() * ((H * P * H.transpose() + R).inverse());
+    R_ = rot_camera2odom * R_c * rot_camera2odom.transpose();
+    K_ = P * H.transpose() * ((H * P * H.transpose() + R_).inverse());
 
     Measure z_residual = M - M_p;
-    if (ChiSquareTest(z_residual) > chi_square_threshold)
+    Chi_error=ChiSquareTest(z_residual);
+    if (Chi_error > chi_square_threshold)
     {
       ++ChiSquare_err_count_;
-      if(ChiSquare_err_count_ > 10)
+      if(ChiSquare_err_count_ > 0)
       {
         P = MatrixSS::Identity() * 10e5;
         S_e = H.transpose() * M;
@@ -135,12 +136,13 @@ public:
       else
       {
         S_e = S_p;
-        P = (MatrixSS::Identity() - K * H) * P;
         return S_e;
       }
     }
     else
     {
+      R=R_;
+      K=K_;
       ChiSquare_god_count_++;
       if(ChiSquare_god_count_>15)
       {
@@ -155,7 +157,7 @@ public:
 
   double ChiSquareTest(const Measure & errZ)
   {
-    const auto D = H * P * H.transpose() + R;
+    const auto D = H * P * H.transpose() + R_;
     return errZ.transpose() * D.inverse() * errZ;
   }
 
@@ -204,6 +206,7 @@ public:
    * @return Type: class Eigen::Matrix<double, 6, 1>  State: x dx y dy z dz 
    */
   State getS_p() const { return S_p; }  
+  double get_Chi() const { return Chi_error; }
 
   /**
    * @brief Set the state variable covariance matrix
@@ -219,12 +222,15 @@ private:
   MatrixSS A;   //状态转移矩阵
   MatrixSS Q;   //过程噪声协方差
   MatrixSS P;   //状态变量协方差
+  MatrixSM K_;   //卡尔曼增益
   MatrixSM K;   //卡尔曼增益
   MatrixMS H;   //量测矩阵
+  MatrixMM R_;   //量测噪声协方差
   MatrixMM R;   //量测噪声协方差
 
   double ChiSquare_err_count_ = 0;
   double ChiSquare_god_count_ = 0;
+  double Chi_error = 0;
 
   // params
   double sigma_s_x{};

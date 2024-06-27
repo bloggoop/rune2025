@@ -16,6 +16,9 @@ Node("TrackerNode", options)
   sync_->registerCallback(&TrackerNode::TargetCallback, this);
 
   pub_tracked_target_ = this->create_publisher<autoaim_sys_interfaces::msg::TrackedRune>(pub_odom_tracker_target_, 10);
+  pub_debug_chi_=this->create_publisher<std_msgs::msg::Float64>(
+      "debug_rune_chi",
+      10);
 
   tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
   tf_buffer_->setUsingDedicatedThread(true);
@@ -56,13 +59,44 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
       tracker_->ekf->setP(cv_model::EKF::MatrixSS::Identity() * 1e5);
       tracker_->last_rune_angle = 0;
     }
-    else if(std::fabs(tracker_->last_rune_angle-rune_angle)>deg2rad(20))
+    else if(std::fabs(tracker_->last_rune_angle-rune_angle)>deg2rad(15))
     {
-      //reset
-      tracker_->target_status = TargetStatus::LOST;
-      tracker_->ekf.reset(new cv_model::EKF());
-      tracker_->ekf->setP(cv_model::EKF::MatrixSS::Identity() * 1e5);
-      tracker_->last_rune_angle = 0;
+      angle_err_count_++;
+      if(angle_err_count_>5)
+      {
+        //reset
+        tracker_->target_status = TargetStatus::LOST;
+        tracker_->ekf.reset(new cv_model::EKF());
+        tracker_->ekf->setP(cv_model::EKF::MatrixSS::Identity() * 1e5);
+        tracker_->last_rune_angle = 0;
+        angle_god_count_=0;
+        angle_err_count_=0;
+      }
+      else
+      {
+        Eigen::Matrix<double, 6, 1> target_state = tracker_->ekf->getS_e();
+        autoaim_sys_interfaces::msg::TrackedRune tracked_rune_msg;
+        tracked_rune_msg.header.stamp     = target_msg->header.stamp;
+        tracked_rune_msg.header.frame_id  = "odom_frame";
+        tracked_rune_msg.is_tracked       = false;
+        tracked_rune_msg.target_state.x   = 0;
+        tracked_rune_msg.target_state.y   = 0;
+        tracked_rune_msg.target_state.z   = 0;
+        tracked_rune_msg.target_state.dx  = 0;
+        tracked_rune_msg.target_state.dy  = 0;
+        tracked_rune_msg.target_state.dz  = 0;
+        pub_tracked_target_->publish(tracked_rune_msg);
+        return;
+      }
+    }
+    else
+    {
+      angle_god_count_++;
+      if(angle_god_count_>10)
+      {
+        angle_god_count_=0;
+        angle_err_count_=0;
+      }
     }
   }
 
@@ -113,7 +147,12 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
                          camera2odom_quaterniond.toRotationMatrix());
     tracker_->target_status = TargetStatus::TRACK;
   }
-
+  if(debug_)
+  {
+    std_msgs::msg::Float64 msg;
+    msg.data=tracker_->ekf->get_Chi();
+    pub_debug_chi_->publish(msg);
+  }
   // normal check
   {
     if (!tracker_->ekf->isnormal())
@@ -130,7 +169,7 @@ void TrackerNode::TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
     autoaim_sys_interfaces::msg::TrackedRune tracked_rune_msg;
     tracked_rune_msg.header.stamp     = target_msg->header.stamp;
     tracked_rune_msg.header.frame_id  = "odom_frame";
-    tracked_rune_msg.is_tracked       = true;
+    tracked_rune_msg.is_tracked       = tracker_->target_status == TargetStatus::LOST ? false : true;
     tracked_rune_msg.target_state.x   = target_state[cv_model::EKF::X];
     tracked_rune_msg.target_state.y   = target_state[cv_model::EKF::Y];
     tracked_rune_msg.target_state.z   = target_state[cv_model::EKF::Z];

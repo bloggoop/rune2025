@@ -18,6 +18,7 @@
 #include "rune_sys_interfaces/msg/target.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_rune.hpp"
 #include "tracker/cv_model.hpp"
+#include <std_msgs/msg/float64.hpp>
 
 namespace rune
 {
@@ -59,6 +60,7 @@ public:
   ~TrackerNode();
 
 private:
+  bool debug_=false;
   const std::string sub_camera_target_topic_ = "/rune/target";
   const std::string sub_camera2odom_topic_   = "/rune/transform/camera2odom";
   const std::string pub_odom_tracker_target_ = "/rune/tracker/target";
@@ -77,10 +79,14 @@ private:
 
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_{nullptr};
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_chi_;
 
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedRune>::SharedPtr pub_tracked_target_{};
   rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr pub_odom_target_debug_{};
 
+  //params
+  int angle_err_count_=0;
+  int angle_god_count_=0;
   void TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
                       const TransformStamped::ConstSharedPtr &camera2odom_transform);
 
