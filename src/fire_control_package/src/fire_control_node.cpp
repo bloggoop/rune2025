@@ -434,7 +434,12 @@ void FireControlNode::controlGimbalCallback()
 
       target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
 
-      // Sentry Gimbal
+      const double aim_target_horizontal_dist =
+        std::sqrt(
+          aim_spinning_target_center.x()*aim_spinning_target_center.x()
+          + aim_spinning_target_center.y()*aim_spinning_target_center.y());
+      distance_for_addOffset_ = aim_target_horizontal_dist;
+
       if constexpr (ROBOT_TYPE == 0)
       {
         if (id_lock_ == 0 || id_lock_ == 5 || id_lock_ == 1)
@@ -442,12 +447,16 @@ void FireControlNode::controlGimbalCallback()
           target_gimbal_orientation.yaw = aim_armor_yaw;
         }
       }
+      else if constexpr (ROBOT_TYPE == 1)
+      {
+        const auto [yaw_offset, pitch_offset] = getBigBulletOffset(
+          spinning_target.aim_armor_hit_state.dtheta,
+          aim_target_horizontal_dist);
+        
+        target_gimbal_orientation.yaw += yaw_offset;
+        target_gimbal_orientation.pitch += pitch_offset;
+      }
 
-      const double aim_target_horizontal_dist =
-        std::sqrt(
-          aim_spinning_target_center.x()*aim_spinning_target_center.x()
-          + aim_spinning_target_center.y()*aim_spinning_target_center.y());
-      distance_for_addOffset_ = aim_target_horizontal_dist;
       const bool is_gimbal_orientation_in_allowable_range =
         isGimbalOrientationInAllowableRange(
           aim_target_horizontal_dist,
@@ -569,10 +578,11 @@ void FireControlNode::controlGimbalCallback()
     //     deg2rad(5.0),
     //     deg2rad(5.0));
 
-    //   if (is_gimbal_orientation_in_allowable_range)
-    //   {
-    //     fire_command = FireCommand::OPEN_FIRE;
-    //   }
+    // if (is_gimbal_orientation_in_allowable_range)
+    // {
+    //   fire_command = FireCommand::OPEN_FIRE;
+    // }
+
     fire_command = FireCommand::CEASE_FIRE;
 
       send_packet.shoot_frequency = static_cast<uint8_t>(4);
@@ -591,33 +601,9 @@ void FireControlNode::controlGimbalCallback()
     pub_debug_yaw_->publish(yaw_msg);
     pub_debug_pitch_->publish(pitch_msg);
   }
-  if constexpr (ROBOT_TYPE == 0)
-  {
-    target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-    target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
-  }
-  else if constexpr (ROBOT_TYPE == 1)
-  {
-    if(model_type == TrackerModelType::CV_MODEL)
-    {
-      target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-      target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
-    }
-    else
-    {
-      addOffsetParamsForHero(target_gimbal_orientation.yaw,target_gimbal_orientation.pitch,d_theta__for_addOffset_,distance_for_addOffset_);
-    }
-  }
-  else if constexpr (ROBOT_TYPE == 2)
-  {
-    target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-    target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
-  }
-  else
-  {
-    target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-    target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
-  }
+
+  target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+  target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
 
   if (
     !std::isnormal(target_gimbal_orientation.yaw) ||
