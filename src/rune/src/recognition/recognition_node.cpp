@@ -168,13 +168,14 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
     RCLCPP_ERROR(this->get_logger(), "Rune-FindT Error: %s", e.what());
   }
 
-  try
-  {
-    FindMoon();
-  } catch (const std::exception & e)
-  {
-    RCLCPP_ERROR(this->get_logger(), "Rune-FindMoon Error: %s", e.what());
-  }
+  //TODO: 优化代码，删除无用函数
+  // try
+  // {
+  //   FindMoon();
+  // } catch (const std::exception & e)
+  // {
+  //   RCLCPP_ERROR(this->get_logger(), "Rune-FindMoon Error: %s", e.what());
+  // }
 
   try
   {
