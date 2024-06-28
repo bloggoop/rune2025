@@ -354,7 +354,7 @@ bool RecognitionNode::FindFanBlade()
           matched_r_count--;
         }
 
-        if (matched_r_count >= R_->size() / 2.0 && matched_r_count >= 2)
+        if (matched_r_count >= R_->size() / 2.0 && matched_r_count >= rune_params_->MinWaterfallLightCount)
         {
           const R & waterfall_light_r = waterfall_light_R->at(0);
           const double dis1 = dist2D<cv::Point2d>(waterfall_light_r.center_, t1.center_);

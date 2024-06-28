@@ -165,6 +165,7 @@ public:
     double BinaryThres_Blue        = 0; /**< 适用蓝色能量机关二值化阈值*/
     double BinartThres_Red         = 0; /**< 适用红色能量机关二值化阈值*/
     double BinaryThres             = 0; /**< 平均二值化阈值*/
+    int    MinWaterfallLightCount  = 0; /**< 最小流水灯数量*/
     double RuneRadius              = 0; /**< 能量机关半径（圆心到扇叶中心 mm）*/
     double RHeight                 = 0; /**< R型标高度*/
     double RMinArea                = 0; /**< R型灯最小中心面积*/

@@ -31,6 +31,8 @@ void RecognitionNode::DeclareParams()
       this->declare_parameter<double>("BinaryThres_Red", rune_params_->BinartThres_Red);
     rune_params_->BinaryThres =
       this->declare_parameter<double>("BinaryThres", rune_params_->BinaryThres);
+    rune_params_->MinWaterfallLightCount = 
+      this->declare_parameter<int>("MinWaterfallLightCount", rune_params_->MinWaterfallLightCount);
     rune_params_->RuneRadius =
       this->declare_parameter<double>("RuneRadius", rune_params_->RuneRadius);
     rune_params_->RHeight  = this->declare_parameter<double>("RHeight", rune_params_->RHeight);
@@ -126,6 +128,7 @@ void RecognitionNode::UpdateParams()
     rune_params_->BinaryThres_Blue    = this->get_parameter("BinaryThres_Blue").as_double();
     rune_params_->BinartThres_Red     = this->get_parameter("BinaryThres_Red").as_double();
     rune_params_->BinaryThres         = this->get_parameter("BinaryThres").as_double();
+    rune_params_->MinWaterfallLightCount = this->get_parameter("MinWaterfallLightCount").as_int();
     rune_params_->RuneRadius          = this->get_parameter("RuneRadius").as_double();
     rune_params_->RHeight             = this->get_parameter("RHeight").as_double();
     rune_params_->RMinArea            = this->get_parameter("RMinArea").as_double();
