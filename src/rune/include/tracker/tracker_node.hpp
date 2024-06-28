@@ -3,20 +3,22 @@
 
 #include <message_filters/subscriber.h>
 #include <message_filters/sync_policies/approximate_time.h>
-#include <autoaim_sys_interfaces/msg/detail/tracked_rune__struct.hpp>
-#include <rclcpp/publisher.hpp>
-#include <rclcpp/rclcpp.hpp>
-#include <rclcpp/timer.hpp>
-#include <string>
-#include <geometry_msgs/msg/pose.hpp>
-#include <geometry_msgs/msg/pose_stamped.hpp>
-#include <geometry_msgs/msg/transform.hpp>
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 
-#include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
-#include "rune_sys_interfaces/msg/target.hpp"
+#include <autoaim_sys_interfaces/msg/detail/tracked_rune__struct.hpp>
+#include <geometry_msgs/msg/pose.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
+#include <geometry_msgs/msg/transform.hpp>
+#include <rclcpp/publisher.hpp>
+#include <rclcpp/rclcpp.hpp>
+#include <rclcpp/timer.hpp>
+#include <std_msgs/msg/float64.hpp>
+#include <string>
+
 #include "autoaim_sys_interfaces/msg/tracked_rune.hpp"
+#include "rune_sys_interfaces/msg/target.hpp"
+#include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 #include "tracker/cv_model.hpp"
 
 namespace rune
@@ -32,37 +34,40 @@ class TrackerNode : public rclcpp::Node
 
   struct Tracker
   {
-    using State         = Eigen::Matrix<double, cv_model::EKF::N_State, 1>;
-    using Measure       = Eigen::Matrix<double, cv_model::EKF::N_Measure, 1>;
-    using Noise_State   = Eigen::Matrix<double, cv_model::EKF::N_Measure, 1>;
+    using State = Eigen::Matrix<double, cv_model::EKF::N_State, 1>;
+    using Measure = Eigen::Matrix<double, cv_model::EKF::N_Measure, 1>;
+    using Noise_State = Eigen::Matrix<double, cv_model::EKF::N_Measure, 1>;
     using Noise_Measure = Eigen::Matrix<double, cv_model::EKF::N_Measure, 1>;
-    rclcpp::Time  stamp;
+    rclcpp::Time stamp;
     State last_state;
-    TargetStatus  target_status = TargetStatus::LOST;
-    std::shared_ptr<cv_model::EKF>  ekf = std::make_shared<cv_model::EKF>();
+    TargetStatus target_status = TargetStatus::LOST;
+    std::shared_ptr<cv_model::EKF> ekf = std::make_shared<cv_model::EKF>();
     int chi_square_error_count = 0;
+    double last_rune_angle = 0;
   };
 
   struct Params
   {
-    double sigma_s_x            = 0.0;
-    double sigma_s_y            = 0.0;
-    double sigma_s_z            = 0.0;
-    double sigma_m_x            = 0.0;
-    double sigma_m_alpha        = 0.0;
-    double sigma_m_beta         = 0.0;
+    double sigma_s_x = 0.0;
+    double sigma_s_y = 0.0;
+    double sigma_s_z = 0.0;
+    double sigma_m_x = 0.0;
+    double sigma_m_alpha = 0.0;
+    double sigma_m_beta = 0.0;
     double chi_square_threshold = 0.0;
   };
+
 public:
-  explicit TrackerNode(const rclcpp::NodeOptions &options);
+  explicit TrackerNode(const rclcpp::NodeOptions & options);
   ~TrackerNode();
 
 private:
+  bool debug_ = false;
   const std::string sub_camera_target_topic_ = "/rune/target";
-  const std::string sub_camera2odom_topic_   = "/rune/transform/camera2odom";
+  const std::string sub_camera2odom_topic_ = "/rune/transform/camera2odom";
   const std::string pub_odom_tracker_target_ = "/rune/tracker/target";
 
-  std::unique_ptr<Params> params_   = std::make_unique<Params>();
+  std::unique_ptr<Params> params_ = std::make_unique<Params>();
   std::shared_ptr<Tracker> tracker_ = std::make_shared<Tracker>();
   rclcpp::TimerBase::SharedPtr update_params_timer_{};
 
@@ -76,19 +81,25 @@ private:
 
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_{nullptr};
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_chi_;
 
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedRune>::SharedPtr pub_tracked_target_{};
   rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr pub_odom_target_debug_{};
 
-  void TargetCallback(const TargetMsg::ConstSharedPtr &target_msg,
-                      const TransformStamped::ConstSharedPtr &camera2odom_transform);
+  //params
+  int angle_err_count_ = 0;
+  int angle_god_count_ = 0;
+  void TargetCallback(
+    const TargetMsg::ConstSharedPtr & target_msg,
+    const TransformStamped::ConstSharedPtr & camera2odom_transform);
 
   void declareParams();
 
   void updateParams();
 
+  double deg2rad(const double & deg) { return deg / 180 * M_PI; }
 };
 
-} // namespace rune
+}  // namespace rune
 
-#endif // RUNE_TRACKER_HPP__
+#endif  // RUNE_TRACKER_HPP__
