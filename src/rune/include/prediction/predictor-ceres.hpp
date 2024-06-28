@@ -14,7 +14,8 @@ namespace rune
 /**
  * @brief 用于描述扇叶状态
  */
-enum class RuneStatue {
+enum class RuneStatue
+{
   NONE,  /**< 空*/
   SMALL, /**< 小符模式*/
   BIG    /**< 大符模式*/
@@ -51,9 +52,9 @@ public:
     template <typename T>
     bool operator()(const T * const params, T * residual) const
     {
-      residual[0] = angle_ -
-        (params[0] * ceres::sin(params[1] * time_) + params[2] * ceres::cos(params[1] * time_) +
-         params[3] * time_ + params[4]);
+      residual[0] =
+        angle_ - (params[0] * ceres::sin(params[1] * time_) +
+                  params[2] * ceres::cos(params[1] * time_) + params[3] * time_ + params[4]);
       return true;
     }
 
@@ -62,8 +63,9 @@ public:
     const double time_;
   };
 
-  void update(const std::array<double, queue_length> & angles,
-              const std::array<double, queue_length> & times);
+  void update(
+    const std::array<double, queue_length> & angles,
+    const std::array<double, queue_length> & times);
 
   double predict(const double time,
                  const double pre_time,
@@ -93,7 +95,7 @@ private:
     params_[2] = 0.0;
     params_[3] = 0.0;
     params_[4] = 0.0;
-    is_fixed   = false;
+    is_fixed = false;
   }
 
   double spd_small_ = static_cast<double>((M_PI) / 3.0); /**< 小符角速度*/
@@ -111,8 +113,8 @@ private:
 };
 
 template <int queue_length>
-void PredictorCeres<queue_length>::update(const std::array<double, queue_length> & angles,
-                                          const std::array<double, queue_length> & times)
+void PredictorCeres<queue_length>::update(
+  const std::array<double, queue_length> & angles, const std::array<double, queue_length> & times)
 {
   std::copy(angles.begin(), angles.end(), std::begin(angles_sequence_));
   std::copy(times.begin(), times.end(), std::begin(times_sequence_));
@@ -125,13 +127,13 @@ void PredictorCeres<queue_length>::solve()
 
   for (int i = 0; i < queue_length; ++i)
   {
-    problem_.AddResidualBlock(new ceres::AutoDiffCostFunction<CostFunctor, 1, 5>(
-                                new CostFunctor(angles_sequence_[i], times_sequence_[i])),
-                              nullptr,
-                              params_);
+    problem_.AddResidualBlock(
+      new ceres::AutoDiffCostFunction<CostFunctor, 1, 5>(
+        new CostFunctor(angles_sequence_[i], times_sequence_[i])),
+      nullptr, params_);
   }
 
-  options_.linear_solver_type           = ceres::DENSE_QR;
+  options_.linear_solver_type = ceres::DENSE_QR;
   options_.minimizer_progress_to_stdout = false;
 
   ceres::Solve(options_, &problem_, &summary_);
@@ -142,8 +144,9 @@ void PredictorCeres<queue_length>::solve()
 template <int queue_length>
 bool PredictorCeres<queue_length>::isnormal() const
 {
-  if (!std::isnormal(params_[0]) || !std::isnormal(params_[1]) || !std::isnormal(params_[2]) ||
-      !std::isnormal(params_[3]) || !std::isnormal(params_[4]))
+  if (
+    !std::isnormal(params_[0]) || !std::isnormal(params_[1]) || !std::isnormal(params_[2]) ||
+    !std::isnormal(params_[3]) || !std::isnormal(params_[4]))
   {
     return false;
   }
@@ -168,16 +171,18 @@ double PredictorCeres<queue_length>::predict(const double time,
     try
     {
       solve();
-    } catch (const std::exception & e)
+    }
+    catch (const std::exception & e)
     {
       throw std::runtime_error("Rune-Predictor-Ceres Error: solve failed.");
     }
 
     double all_time = time + pre_time + time_cost_;
 
-    double pre_angle = std::abs(params_[0] * ceres::sin(params_[1] * all_time) +
-                                params_[2] * ceres::cos(params_[1] * all_time) +
-                                params_[3] * all_time + params_[4] - init_angle);
+    double pre_angle = std::abs(
+      params_[0] * ceres::sin(params_[1] * all_time) +
+      params_[2] * ceres::cos(params_[1] * all_time) + params_[3] * all_time + params_[4] -
+      init_angle);
 
     if (!std::isnormal(pre_angle))
     {
@@ -186,10 +191,12 @@ double PredictorCeres<queue_length>::predict(const double time,
     }
 
     return pre_angle;
-  } else if (rune_statue == RuneStatue::SMALL)
+  }
+  else if (rune_statue == RuneStatue::SMALL)
   {
     return spd_small_ * pre_time * 1.0e-3;
-  } else
+  }
+  else
   {
     throw std::runtime_error("Rune-Predictor-Ceres Error: RuneStatue does not match.");
   }
@@ -213,9 +220,10 @@ double PredictorCeres<queue_length>::predictFixed(const double now_time,
     }
   }
 
-  double all_time  = now_time + pre_time + time_cost_;
+  double all_time = now_time + pre_time + time_cost_;
   double pre_angle = params_[0] * ceres::sin(params_[1] * all_time) +
-    params_[2] * ceres::cos(params_[1] * all_time) + params_[3] * all_time + params_[4];
+                     params_[2] * ceres::cos(params_[1] * all_time) + params_[3] * all_time +
+                     params_[4];
   if (!std::isnormal(pre_angle))
   {
     pre_angle = init_angle;

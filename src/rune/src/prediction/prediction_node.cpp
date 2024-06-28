@@ -1,18 +1,18 @@
 #include "prediction/prediction_node.hpp"
+
 #include <rclcpp/node_options.hpp>
 #include <rune_sys_interfaces/msg/detail/fanblade__struct.hpp>
 
 namespace rune
 {
-PredictionNode::PredictionNode(const rclcpp::NodeOptions & options) :
-rclcpp::Node("PredictionNode", options)
+PredictionNode::PredictionNode(const rclcpp::NodeOptions & options)
+: rclcpp::Node("PredictionNode", options)
 {
   RCLCPP_WARN(this->get_logger(), "Rune-PredictionNode start ...");
   RCLCPP_WARN(this->get_logger(), "Fanblades-Buffer queue length: %d", QUEUE_LENGTH);
 
   sub_fanblade_ = this->create_subscription<rune_sys_interfaces::msg::Fanblade>(
-    fanblade_sub_topic_name_,
-    10,
+    fanblade_sub_topic_name_, 10,
     std::bind(&PredictionNode::fanbladeCallback, this, std::placeholders::_1));
 
   pub_target_ =
@@ -22,16 +22,16 @@ rclcpp::Node("PredictionNode", options)
 
   if (debug_)
   {
-    pub_debug_angle_ = this->create_publisher<std_msgs::msg::Float64>(angle_debug_pub_topic_name_,
-                                                                      rclcpp::SensorDataQoS());
-    pub_debug_omega_ = this->create_publisher<std_msgs::msg::Float64>(omega_debug_pub_topic_name_,
-                                                                      rclcpp::SensorDataQoS());
-    pub_debug_pre_x_ = this->create_publisher<std_msgs::msg::Float64>(pre_x_debug_pub_name_,
-                                                                      rclcpp::SensorDataQoS());
-    pub_debug_pre_y_ = this->create_publisher<std_msgs::msg::Float64>(pre_y_debug_pub_name_,
-                                                                      rclcpp::SensorDataQoS());
-    pub_debug_pre_z_ = this->create_publisher<std_msgs::msg::Float64>(pre_z_debug_pub_name_,
-                                                                      rclcpp::SensorDataQoS());
+    pub_debug_angle_ = this->create_publisher<std_msgs::msg::Float64>(
+      angle_debug_pub_topic_name_, rclcpp::SensorDataQoS());
+    pub_debug_omega_ = this->create_publisher<std_msgs::msg::Float64>(
+      omega_debug_pub_topic_name_, rclcpp::SensorDataQoS());
+    pub_debug_pre_x_ = this->create_publisher<std_msgs::msg::Float64>(
+      pre_x_debug_pub_name_, rclcpp::SensorDataQoS());
+    pub_debug_pre_y_ = this->create_publisher<std_msgs::msg::Float64>(
+      pre_y_debug_pub_name_, rclcpp::SensorDataQoS());
+    pub_debug_pre_z_ = this->create_publisher<std_msgs::msg::Float64>(
+      pre_z_debug_pub_name_, rclcpp::SensorDataQoS());
   }
 }
 
@@ -43,30 +43,33 @@ PredictionNode::~PredictionNode()
 void PredictionNode::fanbladeCallback(
   const rune_sys_interfaces::msg::Fanblade::ConstSharedPtr & fanblade_msg)
 {
-  if(error_prediction_count_ >= 10)
+  if (error_prediction_count_ >= 10)
   {
     reset();
     error_prediction_count_ = 0;
     RCLCPP_WARN(this->get_logger(), "error prediction count >= 10, it will reset.");
     return;
   }
-  
+
   /* -------------------------------------- Judge Rune Statue ------------------------------------- */
   try
   {
     rune_statue_str_ = this->get_parameter("autoaim_mode").as_string();
-  } catch (const std::exception & e)
+  }
+  catch (const std::exception & e)
   {
     RCLCPP_ERROR(this->get_logger(), "Get autoaim_mode error: %s", e.what());
   }
-  RCLCPP_INFO(this->get_logger(), "rune-statue: %s", rune_statue_str_.c_str());
+  // RCLCPP_INFO(this->get_logger(), "rune-statue: %s", rune_statue_str_.c_str());
   if (rune_statue_str_ == "normal" || rune_statue_str_ == "autoaim")
   {
     return;
-  } else if (rune_statue_str_ == "big" || rune_statue_str_ == "small")
+  }
+  else if (rune_statue_str_ == "big" || rune_statue_str_ == "small")
   {
     rune_statue_ = rune_statue_str_ == "big" ? RuneStatue::BIG : RuneStatue::SMALL;
-  } else
+  }
+  else
   {
     RCLCPP_ERROR(this->get_logger(), "Autoaim Error!");
   }
@@ -108,11 +111,13 @@ void PredictionNode::fanbladeCallback(
     {
       angle_sequence_->emplace_back(now_angle_);
       angle_ = now_angle_;
-    } else
+    }
+    else
     {
       angle_sequence_->emplace_back(angle_);
     }
-  } else
+  }
+  else
   {
     angle_sequence_->pop_front();
     time_sequence_->pop_front();
@@ -130,8 +135,8 @@ void PredictionNode::fanbladeCallback(
     rune_rotation_statue_ = judgeRuneRotationStatue();
     if (rune_rotation_statue_ == RuneRotationStatue::NONE)
     {
-      RCLCPP_WARN(this->get_logger(), "Rune-RotationStatue: NONE, following by default.");
       //TODO: 判断不出旋转状态，默认跟随
+      // RCLCPP_WARN(this->get_logger(), "Rune-RotationStatue: NONE, following by default.");
       return;
     }
   }
@@ -145,7 +150,7 @@ void PredictionNode::fanbladeCallback(
   }
 
   last_angle_ = now_angle_;
-  last_time_  = now_time_;
+  last_time_ = now_time_;
 
   /* -------------------------------------- Start predicting -------------------------------------- */
   if (time_sequence_->size() != QUEUE_LENGTH && rune_statue_ == RuneStatue::BIG)
@@ -163,14 +168,12 @@ void PredictionNode::fanbladeCallback(
   // }
   // RCLCPP_INFO(this->get_logger(), "last time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
   predictor_ceres->update((*angle_buffer_), (*time_buffer_));
-  bullet_solve_->bulletCompensation(
-    std::sqrt(
-      fanblade_msg->fanblade_center.position.x * fanblade_msg->fanblade_center.position.x +
-      fanblade_msg->fanblade_center.position.y * fanblade_msg->fanblade_center.position.y),
-    fanblade_msg->fanblade_center.position.z,
-    0,
-    bullet_speed_,
-    bullet_fly_time_);
+  bullet_solve_->bulletCompensation(std::sqrt(fanblade_msg->fanblade_center.position.x * fanblade_msg->fanblade_center.position.x +
+                                              fanblade_msg->fanblade_center.position.y * fanblade_msg->fanblade_center.position.y),
+                                 fanblade_msg->fanblade_center.position.z,
+                                0,
+                                bullet_speed_,
+                                bullet_fly_time_);
   bullet_fly_time_ = bullet_fly_time_ * 1.0e3; /**< ms*/
   // RCLCPP_INFO(this->get_logger(), "bullet_fly_time: %lf ms", bullet_fly_time_);
   // RCLCPP_INFO(this->get_logger(), "prediction init time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
@@ -180,7 +183,7 @@ void PredictionNode::fanbladeCallback(
     pre_angle_ = predictor_ceres->predict((*time_buffer_)[QUEUE_LENGTH - 1],
                                           bullet_fly_time_,
                                           rune_statue_,
-                                          (*angle_buffer_)[QUEUE_LENGTH - 1]);
+                              (*angle_buffer_)[QUEUE_LENGTH - 1]);
     // RCLCPP_INFO(this->get_logger(), "init angle: %lf", (*angle_buffer_)[QUEUE_LENGTH - 1]);
     if (!std::isnormal(pre_angle_))
     {
@@ -188,7 +191,7 @@ void PredictionNode::fanbladeCallback(
       error_prediction_count_++;
       return;
     }
-    if(pre_angle_ > 60.0 / 180.0 * M_PI)
+    if (pre_angle_ > 60.0 / 180.0 * M_PI)
     {
       RCLCPP_WARN(this->get_logger(), "pre_angle_ is too big, it will reset!");
       error_prediction_count_++;
@@ -207,8 +210,8 @@ void PredictionNode::fanbladeCallback(
     //             params[3],
     //             params[4]);
     inferencePose(target_pose_worldframe_, pre_angle_);
-
-  } catch (const std::exception & e)
+  }
+  catch (const std::exception & e)
   {
     RCLCPP_ERROR(this->get_logger(), "Rune-PredictionNode Error: %s", e.what());
     return;
@@ -223,11 +226,9 @@ void PredictionNode::fanbladeCallback(
   Eigen::Matrix<double, 3, 1> world_point {target_pose_worldframe_.x,
                                            target_pose_worldframe_.y,
                                            target_pose_worldframe_.z};
-  const Eigen::Matrix<double, 3, 3> OpenCV_2_REP103 {
-    { 0, 0, 1},
-    {-1, 0, 0},
-    { 0,-1, 0}
-  };
+  const Eigen::Matrix<double, 3, 3> OpenCV_2_REP103 {{ 0, 0, 1},
+                                                     {-1, 0, 0},
+                                                     { 0,-1, 0}};
   world_point = OpenCV_2_REP103 * world_point;
   const Eigen::Matrix<double, 3, 1> t {world2camera_t_vec_[0],
                                        world2camera_t_vec_[1],
@@ -240,8 +241,9 @@ void PredictionNode::fanbladeCallback(
 
   /* ------------------------------------- building Target-msg ------------------------------------ */
   rune_sys_interfaces::msg::Target target_msg;
-  target_msg.header.stamp    = fanblade_msg->header.stamp;
+  target_msg.header.stamp = fanblade_msg->header.stamp;
   target_msg.header.frame_id = "camera_frame";
+  target_msg.angle = now_angle_;
   target_msg.is_tracked = true;
   target_msg.pose.position.x = target_pose_cameraframe(0);
   target_msg.pose.position.y = target_pose_cameraframe(1);
@@ -294,10 +296,10 @@ RuneRotationStatue PredictionNode::judgeRuneRotationStatue()
   /** Pearson's correlation coefficient
    *  https://en.wikipedia.org/wiki/Pearson_correlation_coefficient
    */
-  double sum_1          = 0.0;
-  double times_total    = 0.0;
-  double times_2_total  = 0.0;
-  double angles_total   = 0.0;
+  double sum_1 = 0.0;
+  double times_total = 0.0;
+  double times_2_total = 0.0;
+  double angles_total = 0.0;
   double angles_2_total = 0.0;
   for (int i = 0; i < QUEUE_LENGTH; i++)
   {
@@ -317,11 +319,13 @@ RuneRotationStatue PredictionNode::judgeRuneRotationStatue()
   {
     // RCLCPP_INFO(this->get_logger(), "Rune-RotationStatue: CCW, PCC val: %lf", pcc);
     return RuneRotationStatue::CCW;
-  } else if (pcc < 0.0)
+  }
+  else if (pcc < 0.0)
   {
     // RCLCPP_INFO(this->get_logger(), "Rune-RotationStatue: CW, PCC val: %lf", pcc);
     return RuneRotationStatue::CW;
-  } else
+  }
+  else
   {
     return RuneRotationStatue::NONE;
   }
