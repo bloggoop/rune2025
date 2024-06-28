@@ -126,7 +126,10 @@ bool RecognitionNode::FindR()
     }
 
     /* 填充率排除噪声 */
-    double rof = area / r_tem.R_Rect_.area();
+    std::vector<cv::Point> hull;
+    cv::convexHull(contours_->at(i), hull);
+    const double hull_area = cv::contourArea(hull);
+    const double rof = area / hull_area;
     if (rof < rune_params_->RMinROF || rof > rune_params_->RMaxROF)
     {
       continue;
@@ -207,7 +210,7 @@ void RecognitionNode::FindT()
     std::vector<cv::Point> hull;
     cv::convexHull(contours_->at(i), hull);
     const double hull_area = cv::contourArea(hull);
-    double t_tem_rof = area / hull_area;
+    const double t_tem_rof = area / hull_area;
     if (t_tem_rof < rune_params_->TMinROF || t_tem_rof > rune_params_->TMaxROF)
     {
       continue;
@@ -282,7 +285,7 @@ void RecognitionNode::FindMoon()
     std::vector<cv::Point> hull;
     cv::convexHull(contours_->at(i), hull);
     const double hull_area = cv::contourArea(hull);
-    double moon_tem_rof = area / hull_area;
+    const double moon_tem_rof = area / hull_area;
     if (moon_tem_rof < rune_params_->MoonMinROF || moon_tem_rof > rune_params_->MoonMaxROF)
     {
       continue;
