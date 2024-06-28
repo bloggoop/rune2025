@@ -361,6 +361,17 @@ private:
   {
     return std::sqrt(square(p1.x - p2.x) + square(p1.y - p2.y));
   }
+
+  /**
+   * @brief val < 0 -> CW (p1 to p2)
+   *        val > 0 -> CCW (p1 to p2)
+   *        val = 0 -> collineation
+   */
+  template <typename T>
+  double crossProduct(const T & p1, const T &p2) const
+  {
+    return p1.x * p2.y - p1.y * p2.x;
+  }
 };
 }  // namespace rune
 
