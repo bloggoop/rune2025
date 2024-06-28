@@ -65,12 +65,12 @@ public:
   void update(const std::array<double, queue_length> & angles,
               const std::array<double, queue_length> & times);
 
-  double predict(const double & time,
-                 const double & pre_time,
+  double predict(const double time,
+                 const double pre_time,
                  const RuneStatue & rune_statue,
-                 const double & init_angle);
+                 const double init_angle);
 
-  double predictFixed(const double & now_time, const double & pre_time, const double & init_angle);
+  double predictFixed(const double now_time, const double pre_time, const double init_angle);
 
   size_t getTimeCost() const { return time_cost_; }
 
@@ -158,10 +158,10 @@ bool PredictorCeres<queue_length>::isnormal() const
 }
 
 template <int queue_length>
-double PredictorCeres<queue_length>::predict(const double & time,
-                                             const double & pre_time,
+double PredictorCeres<queue_length>::predict(const double time,
+                                             const double pre_time,
                                              const RuneStatue & rune_statue,
-                                             const double & init_angle)
+                                             const double init_angle)
 {
   if (rune_statue == RuneStatue::BIG)
   {
@@ -196,9 +196,9 @@ double PredictorCeres<queue_length>::predict(const double & time,
 }
 
 template <int queue_length>
-double PredictorCeres<queue_length>::predictFixed(const double & now_time,
-                                                  const double & pre_time,
-                                                  const double & init_angle)
+double PredictorCeres<queue_length>::predictFixed(const double now_time,
+                                                  const double pre_time,
+                                                  const double init_angle)
 {
   if (!is_fixed)
   {

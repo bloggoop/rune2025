@@ -590,7 +590,7 @@ double RecognitionNode::getAngle(const cv::Point2f & center,
   double angle = std::acos(v1.dot(v2));
   if (!std::isnormal(angle))
   {
-    throw std::runtime_error("Rune-Recognition-Node Error: angle isnt normal!");
+    throw std::runtime_error("getAngle Error: angle isnt normal!");
   }
   return angle;
 }

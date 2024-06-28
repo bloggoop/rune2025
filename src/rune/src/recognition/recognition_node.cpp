@@ -182,7 +182,7 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
     finded_fanblade_ = FindFanBlade();
   } catch (const std::exception & e)
   {
-    RCLCPP_ERROR(this->get_logger(), "Rune-FindHitFanBlade Error: %s", e.what());
+    RCLCPP_ERROR(this->get_logger(), "Rune-FindTargetFanBlade Error: %s", e.what());
   }
 
   if (finded_fanblade_)
