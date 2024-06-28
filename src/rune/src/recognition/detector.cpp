@@ -130,7 +130,7 @@ bool RecognitionNode::FindR()
     cv::convexHull(contours_->at(i), hull);
     const double hull_area = cv::contourArea(hull);
     const double rof = area / hull_area;
-    if (rof < rune_params_->RMinROF || rof > rune_params_->RMaxROF)
+    if (rof < rune_params_->RMinROF || rof > rune_params_->RMaxROF || !std::isnormal(rof))
     {
       continue;
     }
@@ -211,7 +211,7 @@ void RecognitionNode::FindT()
     cv::convexHull(contours_->at(i), hull);
     const double hull_area = cv::contourArea(hull);
     const double t_tem_rof = area / hull_area;
-    if (t_tem_rof < rune_params_->TMinROF || t_tem_rof > rune_params_->TMaxROF)
+    if (t_tem_rof < rune_params_->TMinROF || t_tem_rof > rune_params_->TMaxROF || !std::isnormal(t_tem_rof))
     {
       continue;
     }
