@@ -126,8 +126,11 @@ bool RecognitionNode::FindR()
     }
 
     /* 填充率排除噪声 */
-    double rof = area / r_tem.R_Rect_.area();
-    if (rof < rune_params_->RMinROF || rof > rune_params_->RMaxROF)
+    std::vector<cv::Point> hull;
+    cv::convexHull(contours_->at(i), hull);
+    const double hull_area = cv::contourArea(hull);
+    const double rof = area / hull_area;
+    if (rof < rune_params_->RMinROF || rof > rune_params_->RMaxROF || !std::isnormal(rof))
     {
       continue;
     }
@@ -207,8 +210,8 @@ void RecognitionNode::FindT()
     std::vector<cv::Point> hull;
     cv::convexHull(contours_->at(i), hull);
     const double hull_area = cv::contourArea(hull);
-    double t_tem_rof = area / hull_area;
-    if (t_tem_rof < rune_params_->TMinROF || t_tem_rof > rune_params_->TMaxROF)
+    const double t_tem_rof = area / hull_area;
+    if (t_tem_rof < rune_params_->TMinROF || t_tem_rof > rune_params_->TMaxROF || !std::isnormal(t_tem_rof))
     {
       continue;
     }
@@ -282,7 +285,7 @@ void RecognitionNode::FindMoon()
     std::vector<cv::Point> hull;
     cv::convexHull(contours_->at(i), hull);
     const double hull_area = cv::contourArea(hull);
-    double moon_tem_rof = area / hull_area;
+    const double moon_tem_rof = area / hull_area;
     if (moon_tem_rof < rune_params_->MoonMinROF || moon_tem_rof > rune_params_->MoonMaxROF)
     {
       continue;
@@ -351,7 +354,7 @@ bool RecognitionNode::FindFanBlade()
           matched_r_count--;
         }
 
-        if (matched_r_count >= R_->size() / 2.0 && matched_r_count >= 2)
+        if (matched_r_count >= R_->size() / 2.0 && matched_r_count >= rune_params_->MinWaterfallLightCount)
         {
           const R & waterfall_light_r = waterfall_light_R->at(0);
           const double dis1 = dist2D<cv::Point2d>(waterfall_light_r.center_, t1.center_);
@@ -405,6 +408,66 @@ bool RecognitionNode::FindFanBlade()
     return false;
   }
 
+  std::array<cv::Point2d, 4> pnp_2D_points;
+  for(const auto & point : matched_moon.points_)
+  {
+    cv::Vec2d vec_Moon2T {matched_t.center_.x - matched_moon.center_.x,
+                          matched_t.center_.y - matched_moon.center_.y};
+    cv::Vec2d vec_Moon2Point {point.x - matched_moon.center_.x,
+                              point.y - matched_moon.center_.y};
+    vec_Moon2T = cv::normalize(vec_Moon2T);
+    vec_Moon2Point = cv::normalize(vec_Moon2Point);
+
+    const double dot_val = vec_Moon2T.dot(vec_Moon2Point);
+    if(dot_val < 0)
+    {
+      continue;
+    }
+
+    const double cross_product_val = crossProduct<cv::Point2d>(vec_Moon2T, vec_Moon2Point);
+    if(cross_product_val > 0)
+    {
+      pnp_2D_points.at(0) = point;
+    }
+    else if(cross_product_val < 0)
+    {
+      pnp_2D_points.at(1) = point;
+    }
+    else
+    {
+      throw std::runtime_error("find pnp 2D points error");
+    }
+  }
+  for(const auto & point : matched_t.points_)
+  {
+    cv::Vec2d vec_T2Moon {matched_moon.center_.x - matched_t.center_.x,
+                          matched_moon.center_.y - matched_t.center_.y};
+    cv::Vec2d vec_T2Point {point.x - matched_t.center_.x,
+                              point.y - matched_t.center_.y};
+    vec_T2Moon = cv::normalize(vec_T2Moon);
+    vec_T2Point = cv::normalize(vec_T2Point);
+
+    const double dot_val = vec_T2Moon.dot(vec_T2Point);
+    if(dot_val < 0)
+    {
+      continue;
+    }
+
+    const double cross_product_val = crossProduct<cv::Point2d>(vec_T2Moon, vec_T2Point);
+    if(cross_product_val > 0)
+    {
+      pnp_2D_points.at(2) = point;
+    }
+    else if(cross_product_val < 0)
+    {
+      pnp_2D_points.at(3) = point;
+    }
+    else
+    {
+      throw std::runtime_error("find pnp 2D points error");
+    }
+  }
+
   cv::Point2f center(matched_moon.center_.x * rune_params_->FanBladeCenter_Moon_T_1 +
                        matched_t.center_.x * rune_params_->FanBladeCenter_Moon_T_2,
                      matched_moon.center_.y * rune_params_->FanBladeCenter_Moon_T_1 +
@@ -425,34 +488,10 @@ bool RecognitionNode::FindFanBlade()
     cv::Point3f(-rune_params_->TWidth / 2, rune_params_->FanbladeCenter2Ttop, 0);
   fanblade_->pnp_detection_points_3D_[3] =
     cv::Point3f(rune_params_->TWidth / 2, rune_params_->FanbladeCenter2Ttop, 0);
-
-  if (matched_moon.center_.x > matched_t.center_.x && matched_moon.center_.y >= matched_t.center_.y)
-  {
-    fanblade_->pnp_detection_points_2D_[0] = matched_moon.points_[1];
-    fanblade_->pnp_detection_points_2D_[1] = matched_moon.points_[0];
-    fanblade_->pnp_detection_points_2D_[2] = matched_t.points_[3];
-    fanblade_->pnp_detection_points_2D_[3] = matched_t.points_[2];
-  } else if (matched_moon.center_.x >= matched_t.center_.x &&
-             matched_moon.center_.y < matched_t.center_.y)
-  {
-    fanblade_->pnp_detection_points_2D_[0] = matched_moon.points_[0];
-    fanblade_->pnp_detection_points_2D_[1] = matched_moon.points_[3];
-    fanblade_->pnp_detection_points_2D_[2] = matched_t.points_[2];
-    fanblade_->pnp_detection_points_2D_[3] = matched_t.points_[1];
-  } else if (matched_moon.center_.x < matched_t.center_.x &&
-             matched_moon.center_.y <= matched_t.center_.y)
-  {
-    fanblade_->pnp_detection_points_2D_[0] = matched_moon.points_[3];
-    fanblade_->pnp_detection_points_2D_[1] = matched_moon.points_[2];
-    fanblade_->pnp_detection_points_2D_[2] = matched_t.points_[1];
-    fanblade_->pnp_detection_points_2D_[3] = matched_t.points_[0];
-  } else
-  {
-    fanblade_->pnp_detection_points_2D_[0] = matched_moon.points_[2];
-    fanblade_->pnp_detection_points_2D_[1] = matched_moon.points_[1];
-    fanblade_->pnp_detection_points_2D_[2] = matched_t.points_[0];
-    fanblade_->pnp_detection_points_2D_[3] = matched_t.points_[3];
-  }
+  fanblade_->pnp_detection_points_2D_[0] = pnp_2D_points[0];
+  fanblade_->pnp_detection_points_2D_[1] = pnp_2D_points[1];
+  fanblade_->pnp_detection_points_2D_[2] = pnp_2D_points[2];
+  fanblade_->pnp_detection_points_2D_[3] = pnp_2D_points[3];
 
   if (!last_fanblade_->empty_)
   {
@@ -551,7 +590,7 @@ double RecognitionNode::getAngle(const cv::Point2f & center,
   double angle = std::acos(v1.dot(v2));
   if (!std::isnormal(angle))
   {
-    throw std::runtime_error("Rune-Recognition-Node Error: angle isnt normal!");
+    throw std::runtime_error("getAngle Error: angle isnt normal!");
   }
   return angle;
 }

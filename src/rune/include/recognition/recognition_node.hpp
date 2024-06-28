@@ -165,6 +165,7 @@ public:
     double BinaryThres_Blue        = 0; /**< 适用蓝色能量机关二值化阈值*/
     double BinartThres_Red         = 0; /**< 适用红色能量机关二值化阈值*/
     double BinaryThres             = 0; /**< 平均二值化阈值*/
+    int    MinWaterfallLightCount  = 0; /**< 最小流水灯数量*/
     double RuneRadius              = 0; /**< 能量机关半径（圆心到扇叶中心 mm）*/
     double RHeight                 = 0; /**< R型标高度*/
     double RMinArea                = 0; /**< R型灯最小中心面积*/
@@ -360,6 +361,17 @@ private:
   double dist2D(const T & p1, const T & p2) const
   {
     return std::sqrt(square(p1.x - p2.x) + square(p1.y - p2.y));
+  }
+
+  /**
+   * @brief val < 0 -> CW (p1 to p2)
+   *        val > 0 -> CCW (p1 to p2)
+   *        val = 0 -> collineation
+   */
+  template <typename T>
+  double crossProduct(const T & p1, const T &p2) const
+  {
+    return p1.x * p2.y - p1.y * p2.x;
   }
 };
 }  // namespace rune

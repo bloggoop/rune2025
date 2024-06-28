@@ -47,7 +47,7 @@ void PredictionNode::fanbladeCallback(
   {
     reset();
     error_prediction_count_ = 0;
-    RCLCPP_ERROR(this->get_logger(), "error prediction count >= 10, it will reset.");
+    RCLCPP_WARN(this->get_logger(), "error prediction count >= 10, it will reset.");
     return;
   }
 
@@ -76,10 +76,10 @@ void PredictionNode::fanbladeCallback(
   rune_statue_ = RuneStatue::SMALL;
 
   /* ---------------------------------- Deal with Angle and time ---------------------------------- */
-  cv::Point3d fanblade_center_odom{fanblade_msg->fanblade_center.position.x,
+  const cv::Point3d fanblade_center_odom{fanblade_msg->fanblade_center.position.x,
                                    fanblade_msg->fanblade_center.position.y,
                                    fanblade_msg->fanblade_center.position.z};
-  cv::Point3d r_center_odom{fanblade_msg->r_center.position.x,
+  const cv::Point3d r_center_odom{fanblade_msg->r_center.position.x,
                             fanblade_msg->r_center.position.y,
                             fanblade_msg->r_center.position.z};
 
@@ -93,7 +93,7 @@ void PredictionNode::fanbladeCallback(
   }
   // RCLCPP_INFO(this->get_logger(), "angle: %lf", now_angle_ / M_PI * 180.0);
 
-  double dif_angle = now_angle_ - last_angle_;
+  const double dif_angle = now_angle_ - last_angle_;
   if (std::abs(dif_angle) < 0.1)
   {
     angle_ += dif_angle;
@@ -127,7 +127,7 @@ void PredictionNode::fanbladeCallback(
     std::copy(time_sequence_->begin(), time_sequence_->end(), time_buffer_->begin());
     std::copy(angle_sequence_->begin(), angle_sequence_->end(), angle_buffer_->begin());
 
-    double time_begin = time_buffer_->at(0);
+    const double time_begin = time_buffer_->at(0);
     std::for_each(time_buffer_->begin(), time_buffer_->end(), [&time_begin](double & time) {
       time -= time_begin;
     });
@@ -218,21 +218,21 @@ void PredictionNode::fanbladeCallback(
   }
 
   /* --------------------------------- world_frame to camera_frame -------------------------------- */
-  Eigen::Quaternion world2camera(fanblade_msg->quaternion.orientation.w,
-                                 fanblade_msg->quaternion.orientation.x,
-                                 fanblade_msg->quaternion.orientation.y,
-                                 fanblade_msg->quaternion.orientation.z);
-  Eigen::Matrix3d world2camera_rotation = world2camera.toRotationMatrix();
-  Eigen::Matrix<double, 3, 1> world_point{target_pose_worldframe_.x,
-                                          target_pose_worldframe_.y,
-                                          target_pose_worldframe_.z};
-  Eigen::Matrix<double, 3, 3> OpenCV_2_REP103{{0,  0,  1},
-                                              {-1, 0,  0},
-                                              {0,  -1, 0}};
+  const Eigen::Quaternion world2camera (fanblade_msg->quaternion.orientation.w,
+                                        fanblade_msg->quaternion.orientation.x,
+                                        fanblade_msg->quaternion.orientation.y,
+                                        fanblade_msg->quaternion.orientation.z);
+  const Eigen::Matrix3d world2camera_rotation = world2camera.toRotationMatrix();
+  Eigen::Matrix<double, 3, 1> world_point {target_pose_worldframe_.x,
+                                           target_pose_worldframe_.y,
+                                           target_pose_worldframe_.z};
+  const Eigen::Matrix<double, 3, 3> OpenCV_2_REP103 {{ 0, 0, 1},
+                                                     {-1, 0, 0},
+                                                     { 0,-1, 0}};
   world_point = OpenCV_2_REP103 * world_point;
-  Eigen::Matrix<double, 3, 1> t{world2camera_t_vec_[0],
-                                world2camera_t_vec_[1],
-                                world2camera_t_vec_[2]};
+  const Eigen::Matrix<double, 3, 1> t {world2camera_t_vec_[0],
+                                       world2camera_t_vec_[1],
+                                       world2camera_t_vec_[2]};
   Eigen::Matrix<double, 3, 1> target_pose_cameraframe = world2camera_rotation * world_point + t;
 
   target_pose_cameraframe[0] /= 1.0e3;
@@ -277,9 +277,9 @@ void PredictionNode::fanbladeCallback(
 
 void PredictionNode::inferencePose(cv::Point3f & target_pose, const double dif_angle)
 {
-  double angle = std::abs(dif_angle);
-  double x = rune_radius_ * std::sin(angle);
-  double y = rune_radius_ * (1 - std::cos(angle));
+  const double angle = std::abs(dif_angle);
+  double x     = rune_radius_ * std::sin(angle);
+  double y     = rune_radius_ * (1 - std::cos(angle));
 
   if (rune_rotation_statue_ == RuneRotationStatue::CW)
   {
@@ -310,10 +310,10 @@ RuneRotationStatue PredictionNode::judgeRuneRotationStatue()
     angles_2_total += (*angle_buffer_)[i] * (*angle_buffer_)[i];
   }
   sum_1 *= QUEUE_LENGTH;
-  double sum_2 = times_total * angles_total;
-  double sum_3 = std::sqrt(QUEUE_LENGTH * times_2_total - times_total * times_total);
-  double sum_4 = std::sqrt(QUEUE_LENGTH * angles_2_total - angles_total * angles_total);
-  double pcc = std::abs((sum_1 - sum_2) / (sum_3 * sum_4));
+  const double sum_2 = times_total * angles_total;
+  const double sum_3 = std::sqrt(QUEUE_LENGTH * times_2_total - times_total * times_total);
+  const double sum_4 = std::sqrt(QUEUE_LENGTH * angles_2_total - angles_total * angles_total);
+  const double pcc   = std::abs((sum_1 - sum_2) / (sum_3 * sum_4));
 
   if (pcc > 0.0)
   {

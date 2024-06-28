@@ -10,7 +10,7 @@ SolvePose::SolvePose(const std::string config_filename)
 
   if (!fs.isOpened())
   {
-    throw std::runtime_error("Solvepose: filestorage failed to open TAML file.");
+    throw std::runtime_error("Solvepose Error: filestorage failed to open TAML file.");
   }
 
   /* 如果直接以Mat类型读取，务必注意yaml文件格式要求 */
@@ -54,12 +54,12 @@ void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
   // 检查输入
   if (object_points.empty() || image_points.empty())
   {
-    throw std::runtime_error(" SolvePose: object_points or image_points is empty.");
+    throw std::runtime_error("object_points or image_points is empty.");
   }
 
   if (camera_matrix_.empty() || dist_coeffs_.empty())
   {
-    throw std::runtime_error(" SolvePose: camera_matrix or dist_coeffs is empty.");
+    throw std::runtime_error("camera_matrix or dist_coeffs is empty.");
   }
 
   // 解算目标位姿
@@ -75,10 +75,10 @@ void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
   {
     if(rotation_vector.empty() || translation_vector.empty())
     {
-      throw std::runtime_error("cv::solvePnP(IPPE) error: r_vec or t_vec is empty.");
+      throw std::runtime_error("IPPE error: r_vec or t_vec is empty.");
     }else
     {
-      throw std::runtime_error("cv::solvePnP(IPPE) error: other moudle error.");
+      throw std::runtime_error("IPPE error: other moudle error.");
     }
   }
 #else
@@ -93,10 +93,10 @@ void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
   {
     if(rotation_vector.empty() || translation_vector.empty())
     {
-      throw std::runtime_error("cv::solvePnP(SQPNP) error: r_vec or t_vec is empty.");
+      throw std::runtime_error("SQPNP error: r_vec or t_vec is empty.");
     }else
     {
-      throw std::runtime_error("cv::solvePnP(SQPNP) error: other moudle error.");
+      throw std::runtime_error("SQPNP error: other moudle error.");
     }
   }
 #endif

@@ -13,13 +13,14 @@
     BinaryThres_Blue: 90.0 # 蓝色二值化阈值
     BinaryThres_Red: 80.0 # 红色二值化阈值
     BinaryThres: 85.0 # 红蓝二值化阈值均值
+    MinWaterfallLightCount: 2 # 最小流水灯数量
     RuneRadius: 700.0 # 能量机关半径（圆心到扇叶中心 mm）
     RHeight: 158.1 # R型标高度,(场地高度与官方高度不同)
     RMinArea: 100.0 # R型灯最小中心面积
-    RMaxArea: 800.0 # R型灯最大中心面积
-    RMinROF: 0.3 # R型灯最小填充率
-    RMaxROF: 0.6 # R型灯最大填充率
-    RMinAspectRatio: 0.6 # R型灯最小宽高比
+    RMaxArea: 450.0 # R型灯最大中心面积
+    RMinROF: 0.75 # R型灯最小填充率
+    RMaxROF: 1.0 # R型灯最大填充率
+    RMinAspectRatio: 0.7 # R型灯最小宽高比
     RMaxAspectRatio: 1.0 # R型灯最大宽高比
     TMinArea: 1000.0 # T型框最小面积
     TMaxArea: 3000.0 # T型框最大面积
