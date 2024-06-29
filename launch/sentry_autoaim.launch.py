@@ -32,20 +32,17 @@ def generate_launch_description():
         get_package_share_directory('fire_control_package'), 'config', 'fire_params.yaml')
     
 # ------------------------------------------ rune config ----------------------------------------- #
-    rune_match_reco_config = os.path.join(
+    # 比赛使用参数
+    rune_reco_config = os.path.join(
         get_package_share_directory('rune'),
         'config',
-        'match_reco.yaml'
+        'reco_config.yaml'
     )
-    rune_hometest_reco_config = os.path.join(
+    # 家里测试使用参数
+    rune_reco_hometest_config = os.path.join(
         get_package_share_directory('rune'),
         'config',
-        'hometest_reco.yaml'
-    )
-    rune_match_reco_in_home_config = os.path.join(
-        get_package_share_directory('rune'),
-        'config',
-        'match_reco_in_home.yaml'
+        'reco_home_test.yaml'
     )
     rune_control_config = os.path.join(
         get_package_share_directory('rune'),
@@ -134,7 +131,7 @@ def generate_launch_description():
                 plugin='rune::RecognitionNode',
                 name='recognition_node',
                 namespace='rune',
-                parameters=[rune_match_reco_in_home_config],
+                parameters=[rune_reco_hometest_config],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             

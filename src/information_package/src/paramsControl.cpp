@@ -24,10 +24,8 @@ void InformationNode::declareParams()
 
     this->declare_parameter<double>("autoaim_expo", 0.0);
     this->declare_parameter<double>("autoaim_gain", 0.0);
-    this->declare_parameter<double>("rune_hometest_expo", 0.0);
-    this->declare_parameter<double>("rune_hometest_gain", 0.0);
-    this->declare_parameter<double>("rune_competition_expo", 0.0);
-    this->declare_parameter<double>("rune_competition_gain", 0.0);
+    this->declare_parameter<double>("rune_expo", 0.0);
+    this->declare_parameter<double>("rune_gain", 0.0);
   }
   catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException & e)
   {
@@ -57,10 +55,8 @@ void InformationNode::checkParams()
       "gimbal2VT/rotation/w",
       "autoaim_expo",
       "autoaim_gain",
-      "rune_hometest_expo",
-      "rune_hometest_gain",
-      "rune_competition_expo",
-      "rune_competition_gain"
+      "rune_expo",
+      "rune_gain"
        });
     // clang-format on
     for (const auto & param : show_params)
