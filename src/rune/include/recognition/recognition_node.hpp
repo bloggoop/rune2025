@@ -101,36 +101,35 @@ public:
     }
   };
 
-  struct R
+  struct WaterfallLight
   {
     float radius_;
     double aspect_ratio_;
     cv::Rect2f R_Rect_;
     cv::Point2f center_;
-
-    R() :
-    radius_(0), aspect_ratio_(0), R_Rect_(cv::Rect(0, 0, 0, 0)), center_(std::move(cv::Point(0, 0)))
+  
+    WaterfallLight (float radius, double aspect_ratio, cv::Rect2f R_Rect, cv::Point2f center) :
+                   radius_(radius), aspect_ratio_(aspect_ratio), R_Rect_(R_Rect), center_(center)
     {
     }
-    ~R() {}
+    WaterfallLight () = default;
+    ~WaterfallLight () = default;
   };
 
-  struct T
+  struct MoonFrame
   {
     double aspect_ratio_;
     Statue statue_ = Statue::NO_MATCHING;
     cv::Point2f center_;
     std::array<cv::Point2f, 4> points_;
     cv::RotatedRect rotated_rect_;
-  };
 
-  struct Moon
-  {
-    double aspect_ratio_;
-    Statue statue_ = Statue::NO_MATCHING;
-    cv::Point2f center_;
-    std::array<cv::Point2f, 4> points_;
-    cv::RotatedRect rotated_rect_;
+    MoonFrame (double aspect_ratio, Statue statue, cv::Point2f center, std::array<cv::Point2f, 4> points, cv::RotatedRect rotated_rect) :
+              aspect_ratio_(aspect_ratio), statue_(statue), center_(center), points_(points), rotated_rect_(rotated_rect)
+    {
+    }
+    MoonFrame () = default;
+    ~MoonFrame () = default;
   };
 
   struct FanBlade
@@ -140,8 +139,8 @@ public:
     cv::Point3f center_3D_; /**< Three-dimensional world coordinates in ros2 camera-frame*/
     cv::Mat t_vec_;         /**< opencv solvepnp*/
     cv::Mat r_vec_;         /**< opencv solvepnp*/
-    T t_;
-    Moon moon_;
+    MoonFrame outside_frame_;
+    MoonFrame inside_frame_;
     rclcpp::Time time_stamp_;
     FanbladeStatue fanblade_statue_ = FanbladeStatue::NO_MATCHING;
     std::array<cv::Point2f, 4> pnp_detection_points_2D_;
@@ -162,36 +161,26 @@ public:
     int    MinWaterfallLightCount  = 0; /**< 最小流水灯数量*/
     double RuneRadius              = 0; /**< 能量机关半径（圆心到扇叶中心 mm）*/
     double RHeight                 = 0; /**< R型标高度*/
-    double RMinArea                = 0; /**< R型灯最小中心面积*/
-    double RMaxArea                = 0; /**< R型灯最大中心面积*/
-    double RMinROF                 = 0; /**< R型灯最小填充率*/
-    double RMaxROF                 = 0; /**< R型灯最大填充率*/
-    double RMinAspectRatio         = 0; /**< R型灯最小宽高比*/
-    double RMaxAspectRatio         = 0; /**< R型灯最大宽高比*/
-    double TMinArea                = 0; /**< T型框最小面积*/
-    double TMaxArea                = 0; /**< T型框最大面积*/
-    double TMinAspectRatio         = 0; /**< T型框最小宽高比*/
-    double TMaxAspectRatio         = 0; /**< T型框最大宽高比*/
-    double TMinROF                 = 0; /**< T型框最小填充率*/
-    double TMaxROF                 = 0; /**< T型框最大填充率*/
-    double TWidth                  = 0; /**< T型框宽度（mm）*/
-    double TLength                 = 0; /**< T型框长度（mm）*/
-    double MoonWidth               = 0; /**< 月牙型框宽度（mm）*/
-    double MoonHeight              = 0; /**< 月牙形框高度（mm）*/
-    double Moon2RDist              = 0; /**< 月牙形框宽边到R框的距离（mm）*/
-    double MoonMinArea             = 0; /**< 月牙形框最小面积*/
-    double MoonMaxArea             = 0; /**< 月牙形框最大面积*/
-    double MoonMinAspectRatio      = 0; /**< 月牙形框最小宽高比*/
-    double MoonMaxAspectRatio      = 0; /**< 月牙形框最大宽高比*/
-    double MoonMinROF              = 0; /**< 月牙形框最小填充率*/
-    double MoonMaxROF              = 0; /**< 月牙形框最大填充率*/
-    double FanbladeCenter2Ttop     = 0; /**< 扇叶中心到T型框上端的距离*/
-    double FanbladeCenter2Moontop  = 0; /**< 扇叶中心到Moon型框下端的距离*/
-    double FanBladeMinAspectRatio  = 0; /**< 扇叶最小宽高比*/
-    double FanBladeMaxAspectRatio  = 0; /**< 扇叶最大宽高比*/
-    double FanBlade2RRatio         = 0; /**< 扇叶圆心半径与R型灯半径之比*/
-    double FanBladeCenter_Moon_T_1 = 0; /**< 扇叶中心在Moon和T中心连线上的比例1*/
-    double FanBladeCenter_Moon_T_2 = 0; /**< 扇叶中心在Moon和T中心连线上的比例2*/
+    double WaterfallLightMinArea   = 0; /**< 流水灯最小面积*/
+    double WaterfallLightMaxArea   = 0; /**< 流水灯最大面积*/
+    double WaterfallLightMinROF    = 0; /**< 流水灯最小填充率*/
+    double WaterfallLightMaxROF    = 0; /**< 流水灯最大填充率*/
+    double WaterfallLightMinAspectRatio = 0; /**< 流水灯最小宽高比*/
+    double WaterfallLightMaxAspectRatio = 0; /**< 流水灯最大宽高比*/
+    double MoonFrameMinArea        = 0; /**< 半月框最小面积*/
+    double MoonFrameMaxArea        = 0; /**< 半月框最大面积*/
+    double MoonFrameMinAspectRatio = 0; /**< 半月框最小宽高比*/
+    double MoonFrameMaxAspectRatio = 0; /**< 半月框最大宽高比*/
+    double MoonFrameMinROF         = 0; /**< 半月框最小填充率*/
+    double MoonFrameMaxROF         = 0; /**< 半月框最大填充率*/
+    double InsideMoonWidth         = 0; /**< 内半月框宽度（mm）*/
+    double InsideMoonLength        = 0; /**< 内半月框长度（mm）*/
+    double OutsideMoonWidth        = 0; /**< 外半月框宽度（mm）*/
+    double OutsideMoonHeight       = 0; /**< 外半月框高度（mm）*/
+    double FanbladeCenter2InsideMoontop  = 0; /**< 扇叶中心到内半月框上端的距离*/
+    double FanbladeCenter2OutsideMoontop = 0; /**< 扇叶中心到外半月框下端的距离*/
+    double FanBladeCenter_Outside_Inside_1 = 0; /**< 扇叶中心在外半月框和内半月框中心连线上的比例1*/
+    double FanBladeCenter_Outside_Inside_2 = 0; /**< 扇叶中心在外半月框和内半月框中心连线上的比例2*/
   };
 
   struct TimeCost
@@ -240,109 +229,42 @@ private:
   std::shared_ptr<std::array<cv::Mat, 3>> image_channels_ =
     std::make_shared<std::array<cv::Mat, 3>>();
 
-  using Hierarchies = std::vector<cv::Vec4i>;
-  using Contours    = std::vector<std::vector<cv::Point>>;
-  using Rs          = std::vector<R>;
-  using Ts          = std::vector<T>;
-  using Moons       = std::vector<Moon>;
+  using Hierarchies     = std::vector<cv::Vec4i>;
+  using Contours        = std::vector<std::vector<cv::Point>>;
+  using WaterfallLights = std::vector<WaterfallLight>;
+  using MoonFrames      = std::vector<MoonFrame>;
 
-  std::shared_ptr<Hierarchies> hierarchy_    = std::make_shared<Hierarchies>();
-  std::shared_ptr<Contours> contours_        = std::make_shared<Contours>();
-  std::shared_ptr<Rs> R_                     = std::make_shared<Rs>();
-  std::shared_ptr<Ts> Ts_                    = std::make_shared<Ts>();
-  std::shared_ptr<Moons> moons_              = std::make_shared<Moons>();
-  std::shared_ptr<cv::Mat> img_raw_          = std::make_shared<cv::Mat>();
-  std::shared_ptr<cv::Mat> img_bin_          = std::make_shared<cv::Mat>();
-  std::shared_ptr<cv::Mat> img_con_          = std::make_shared<cv::Mat>();
-  std::shared_ptr<cv::Mat> img_rec_          = std::make_shared<cv::Mat>();
-  std::shared_ptr<cv::VideoWriter> recorder_ = std::make_shared<cv::VideoWriter>();
-  std::shared_ptr<SolvePose> solvepose_      = std::make_shared<SolvePose>();
+  std::shared_ptr<Hierarchies> hierarchy_            = std::make_shared<Hierarchies>();
+  std::shared_ptr<Contours> contours_                = std::make_shared<Contours>();
+  std::shared_ptr<WaterfallLights> waterfall_lights_ = std::make_shared<WaterfallLights>();
+  std::shared_ptr<MoonFrames> moonframes_            = std::make_shared<MoonFrames>();
+  std::shared_ptr<cv::Mat> img_raw_                  = std::make_shared<cv::Mat>();
+  std::shared_ptr<cv::Mat> img_bin_                  = std::make_shared<cv::Mat>();
+  std::shared_ptr<cv::Mat> img_con_                  = std::make_shared<cv::Mat>();
+  std::shared_ptr<cv::Mat> img_rec_                  = std::make_shared<cv::Mat>();
+  std::shared_ptr<cv::VideoWriter> recorder_         = std::make_shared<cv::VideoWriter>();
+  std::shared_ptr<SolvePose> solvepose_              = std::make_shared<SolvePose>();
 
-  /**
-   * @brief Image callback
-   * 
-   * @param img_msg 
-   */
   void ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr & img_msg);
 
-  /**
-   * @brief camera-info callback
-   * 
-   * @param camera_info_msg 
-   */
   void CameraInfoCallback(const sensor_msgs::msg::CameraInfo::ConstSharedPtr & camera_info_msg);
 
-  /**
-   * @brief declare params
-   */
-  void DeclareParams();
+  void declareParams();
 
-  /**
-   * @brief update params
-   */
-  void UpdateParams();
+  void updateParams();
 
-  /**
-   * @brief update node status
-   */
-  void UpdateNodeStatus();
+  void updateNodeStatus();
 
-  /**
-   * @brief The image is preprocessed
-   * 
-   * @param img original image
-   */
-  void Preprocess(const std::shared_ptr<cv::Mat> & rgb_img);
+  void preprocess(const std::shared_ptr<cv::Mat> & rgb_img);
 
-  /**
-   * @brief It is used to separate the large fan blade flow lamp and the center R frame to avoid the connection between them affecting the contour search
-   * 
-   * @param img the binarized image
-   * @return cv::Mat separated image
-   */
-  void Separate(const std::shared_ptr<cv::Mat> & img);
+  bool findWaterfallLight();
 
-  /**
-   * @brief find image contours
-   * 
-   * @param img the binarized image
-   */
-  void FindContours(const std::shared_ptr<cv::Mat> & img);
+  LightColor judgeColor(const std::array<cv::Mat, 3> image_channels, const cv::Rect2f & rect);
 
-  /**
-   * @brief Look for the central R sign, as the central recognition point of the whole symbol, and return whether found, not found, can not be predicted
-   * 
-   * @return bool true：finded  false：dont finded
-   */
-  bool FindR();
+  void findMoonFrame();
 
-  /**
-   * @brief judge the energy organ color
-   * 
-   * @param image_channels rgb channels image
-   * @param rect ROI area
-   * @return LightColor judged color
-   */
-  LightColor JudgeColor(const std::array<cv::Mat, 3> image_channels, const cv::Rect2f & rect);
+  bool matchFanBlade();
 
-  /**
-   * @brief find T
-   */
-  void FindT();
-
-  /**
-   * @brief find Moon
-   */
-  void FindMoon();
-
-  /**
-   * @brief find fan blade
-   */
-  bool FindFanBlade();
-
-  /**
-   * @brief Get the Angle of two points relative to the center point
-   */
   double getAngle(const cv::Point2f & center, const cv::Point2f & p1, const cv::Point2f & p2);
 
   template <typename T>
@@ -358,8 +280,9 @@ private:
   }
 
   /**
-   * @brief val < 0 -> CW (p1 to p2)
-   *        val > 0 -> CCW (p1 to p2)
+   * @brief Used to compute the dot product of vector cross products
+   *        val < 0 -> CW (p1 to p2)
+   *        val > 0 -> CCW (p1 to p2)0
    *        val = 0 -> collineation
    */
   template <typename T>

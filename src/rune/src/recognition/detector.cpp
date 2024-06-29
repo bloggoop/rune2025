@@ -18,52 +18,36 @@
 namespace rune
 {
 
-void RecognitionNode::Preprocess(const std::shared_ptr<cv::Mat> & img)
+void RecognitionNode::preprocess(const std::shared_ptr<cv::Mat> & img)
 {
   if (img->empty())
   {
-    throw std::runtime_error("The image is empty !");
+    throw std::runtime_error("The raw-img is empty !");
   }
   if (img->type() != CV_8UC3)
   {
-    throw std::runtime_error("The image is not CV_8UC3 !");
+    throw std::runtime_error("The raw-img is not CV_8UC3 !");
   }
+
   cv::split(*img, *image_channels_);
   cv::cvtColor(*img, *img_bin_, cv::COLOR_RGB2GRAY);
+
+  if (img_bin_->type() != CV_8UC1)
+  {
+    throw std::runtime_error("The bin-img is not CV_8UC1 !");
+  }
+
   cv::threshold(*img_bin_,
                 *img_bin_,
                 (rune_color_ == LightColor::RED ? rune_params_->BinartThres_Red
                                                 : rune_params_->BinaryThres_Blue),
                 255,
                 cv::THRESH_BINARY);
-}
 
-void RecognitionNode::Separate(const std::shared_ptr<cv::Mat> & img)
-{
-  if (img->empty())
-  {
-    throw std::runtime_error("The image is empty !");
-  }
-  if (img->type() != CV_8UC1)
-  {
-    throw std::runtime_error("The image is not CV_8UC1 !");
-  }
+  const cv::Mat structuring_element = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 3));
+  cv::morphologyEx(*img_bin_, *img_bin_, cv::MORPH_OPEN, structuring_element, cv::Point(-1, -1), 1);
+  cv::morphologyEx(*img_bin_, *img_bin_, cv::MORPH_CLOSE, structuring_element, cv::Point(-1, -1), 1);
 
-  cv::Mat structuring_element = cv::getStructuringElement(cv::MORPH_RECT, cv::Size(3, 3));
-  cv::morphologyEx(*img, *img, cv::MORPH_OPEN, structuring_element, cv::Point(-1, -1), 1);
-  cv::morphologyEx(*img, *img, cv::MORPH_CLOSE, structuring_element, cv::Point(-1, -1), 1);
-}
-
-void RecognitionNode::FindContours(const std::shared_ptr<cv::Mat> & img)
-{
-  if (img->empty())
-  {
-    throw std::runtime_error("The image is empty !");
-  }
-  if (img->type() != CV_8UC1)
-  {
-    throw std::runtime_error("The image is not CV_8UC1 !");
-  }
   if (!contours_->empty())
   {
     contours_->clear();
@@ -73,7 +57,7 @@ void RecognitionNode::FindContours(const std::shared_ptr<cv::Mat> & img)
     hierarchy_->clear();
   }
 
-  cv::findContours(*img, *contours_, *hierarchy_, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
+  cv::findContours(*img_bin_, *contours_, *hierarchy_, cv::RETR_EXTERNAL, cv::CHAIN_APPROX_SIMPLE);
 
   if (debug_ && debug_params_->con_img_)
   {
@@ -81,25 +65,19 @@ void RecognitionNode::FindContours(const std::shared_ptr<cv::Mat> & img)
   }
 }
 
-bool RecognitionNode::FindR()
+bool RecognitionNode::findWaterfallLight()
 {
-  if (contours_->empty())
+  if (contours_->empty() || hierarchy_->empty())
   {
-    // RCLCPP_WARN(this->get_logger(), "Contours are empty!");
     return false;
   }
-  if (hierarchy_->empty())
+  if (!waterfall_lights_->empty())
   {
-    // RCLCPP_WARN(this->get_logger(), "Hierarchies are empty!");
-    return false;
+    waterfall_lights_->clear();
   }
-
-  R_->clear();
 
   for (size_t i = 0; i < contours_->size(); i++)
   {
-    R r_tem;
-
     /* 寻找没有父轮廓和子轮廓的轮廓 */
     if ((*hierarchy_)[i][3] != -1 || (*hierarchy_)[i][2] != -1)
     {
@@ -107,18 +85,20 @@ bool RecognitionNode::FindR()
     }
 
     /* 面积排除噪声 */
-    double area = cv::contourArea((*contours_)[i]);
-    if (area < rune_params_->RMinArea || area > rune_params_->RMaxArea)
+    const double area = cv::contourArea(contours_->at(i));
+    if (area < rune_params_->WaterfallLightMinArea ||
+        area > rune_params_->WaterfallLightMaxArea)
     {
       continue;
     }
 
     /* 外接矩形宽高比排除噪声 */
-    r_tem.R_Rect_       = cv::boundingRect((*contours_)[i]);
-    r_tem.aspect_ratio_ = static_cast<double>(std::min(r_tem.R_Rect_.width, r_tem.R_Rect_.height)) /
-      static_cast<double>(std::max(r_tem.R_Rect_.width, r_tem.R_Rect_.height));
-    if (r_tem.aspect_ratio_ < rune_params_->RMinAspectRatio ||
-        r_tem.aspect_ratio_ > rune_params_->RMaxAspectRatio)
+    const cv::Rect boundingRect = cv::boundingRect(contours_->at(i));
+    const double aspect_ratio   = static_cast<double>(std::min(boundingRect.width, boundingRect.height)) /
+                                  static_cast<double>(std::max(boundingRect.width, boundingRect.height));
+    if (aspect_ratio < rune_params_->WaterfallLightMinAspectRatio ||
+        aspect_ratio > rune_params_->WaterfallLightMaxAspectRatio ||
+        !std::isnormal(aspect_ratio))
     {
       continue;
     }
@@ -128,20 +108,24 @@ bool RecognitionNode::FindR()
     cv::convexHull(contours_->at(i), hull);
     const double hull_area = cv::contourArea(hull);
     const double rof = area / hull_area;
-    if (rof < rune_params_->RMinROF || rof > rune_params_->RMaxROF || !std::isnormal(rof))
+    if (rof < rune_params_->WaterfallLightMinROF ||
+        rof > rune_params_->WaterfallLightMaxROF ||
+        !std::isnormal(rof))
     {
       continue;
     }
 
     /* 寻找R型圆框 */
-    cv::minEnclosingCircle((*contours_)[i], r_tem.center_, r_tem.radius_);
+    cv::Point2f center;
+    float radius;
+    cv::minEnclosingCircle(contours_->at(i), center, radius);
 
-    R_->emplace_back(r_tem);
+    waterfall_lights_->emplace_back(radius, aspect_ratio, boundingRect, center);
   }
 
   if (debug_ && debug_params_->rec_img_)
   {
-    for (const auto & r : (*R_))
+    for (const auto & r : (*waterfall_lights_))
     {
       cv::circle(*img_rec_, r.center_, r.radius_, cv::Scalar(26, 196, 82), 2);
       cv::circle(*img_rec_, r.center_, 3, cv::Scalar(0, 255, 0), -1);
@@ -155,28 +139,29 @@ bool RecognitionNode::FindR()
     }
   }
 
-  if (R_->empty())
+  if (waterfall_lights_->empty())
   {
     return false;
-  } else
+  }
+  else
   {
     return true;
   }
 }
 
-void RecognitionNode::FindT()
+void RecognitionNode::findMoonFrame()
 {
   if (!finded_R_)
   {
     return;
   }
-
-  Ts_->clear();
+  if (!moonframes_->empty())
+  {
+    moonframes_->clear();
+  }
 
   for (size_t i = 0; i < contours_->size(); i++)
   {
-    T t_tem;
-
     /* 寻找没有父轮廓和子轮廓的轮廓 */
     if ((*hierarchy_)[i][3] != -1 || (*hierarchy_)[i][2] != -1)
     {
@@ -184,22 +169,23 @@ void RecognitionNode::FindT()
     }
 
     /* 面积排除噪声 */
-    double area = cv::contourArea((*contours_)[i]);
-    if (area < rune_params_->TMinArea || area > rune_params_->TMaxArea)
+    const double area = cv::contourArea(contours_->at(i));
+    if (area < rune_params_->MoonFrameMinArea ||
+        area > rune_params_->MoonFrameMaxArea)
     {
       continue;
     }
 
     /* 外接矩形宽高比排除噪声 */
-    t_tem.rotated_rect_ = cv::minAreaRect((*contours_)[i]);
-    t_tem.rotated_rect_.points(t_tem.points_.data());
-    t_tem.center_       = t_tem.rotated_rect_.center;
-    t_tem.aspect_ratio_ = static_cast<double>(std::min(t_tem.rotated_rect_.size.width,
-                                                       t_tem.rotated_rect_.size.height)) /
-      static_cast<double>(std::max(t_tem.rotated_rect_.size.width,
-                                   t_tem.rotated_rect_.size.height));
-    if (t_tem.aspect_ratio_ < rune_params_->TMinAspectRatio ||
-        t_tem.aspect_ratio_ > rune_params_->TMaxAspectRatio)
+    const cv::RotatedRect rotated_rect = cv::minAreaRect(contours_->at(i));
+    const cv::Point2f center = rotated_rect.center;
+    const double aspect_ratio = static_cast<double>(std::min(rotated_rect.size.width,
+                                                             rotated_rect.size.height)) /
+                                static_cast<double>(std::max(rotated_rect.size.width,
+                                                             rotated_rect.size.height));
+    if (aspect_ratio < rune_params_->MoonFrameMinAspectRatio ||
+        aspect_ratio > rune_params_->MoonFrameMaxAspectRatio ||
+        !std::isnormal(aspect_ratio))
     {
       continue;
     }
@@ -209,18 +195,21 @@ void RecognitionNode::FindT()
     cv::convexHull(contours_->at(i), hull);
     const double hull_area = cv::contourArea(hull);
     const double t_tem_rof = area / hull_area;
-    if (t_tem_rof < rune_params_->TMinROF || t_tem_rof > rune_params_->TMaxROF || !std::isnormal(t_tem_rof))
+    if (t_tem_rof < rune_params_->MoonFrameMinROF ||
+        t_tem_rof > rune_params_->MoonFrameMaxROF ||
+        !std::isnormal(t_tem_rof))
     {
       continue;
     }
 
-    t_tem.rotated_rect_.points(t_tem.points_.data());
-    Ts_->emplace_back(t_tem);
+    std::array<cv::Point2f, 4> points;
+    rotated_rect.points(points.data());
+    moonframes_->emplace_back(aspect_ratio, Statue::NO_MATCHING, center, points, rotated_rect);
   }
 
   if (debug_ && debug_params_->rec_img_)
   {
-    for (const auto & t : (*Ts_))
+    for (const auto & t : (*moonframes_))
     {
       for (int i = 0; i < 4; i++)
       {
@@ -238,138 +227,65 @@ void RecognitionNode::FindT()
   }
 }
 
-// 飞行中的弹丸会影响Moon的识别（暂时无法处理）
-void RecognitionNode::FindMoon()
-{
-  if (!finded_R_)
-  {
-    return;
-  }
-
-  moons_->clear();
-
-  for (size_t i = 0; i < contours_->size(); i++)
-  {
-    Moon moon_tem;
-
-    /* 寻找没有父轮廓和子轮廓的轮廓 */
-    if ((*hierarchy_)[i][3] != -1 || (*hierarchy_)[i][2] != -1)
-    {
-      continue;
-    }
-
-    /* 面积排除噪声 */
-    double area = cv::contourArea((*contours_)[i]);
-    if (area < rune_params_->MoonMinArea || area > rune_params_->MoonMaxArea)
-    {
-      continue;
-    }
-
-    /* 外接矩形宽高比排除噪声 */
-    moon_tem.rotated_rect_ = cv::minAreaRect((*contours_)[i]);
-    moon_tem.rotated_rect_.points(moon_tem.points_.data());
-    moon_tem.center_       = moon_tem.rotated_rect_.center;
-    moon_tem.aspect_ratio_ = static_cast<double>(std::min(moon_tem.rotated_rect_.size.width,
-                                                          moon_tem.rotated_rect_.size.height)) /
-      static_cast<double>(std::max(moon_tem.rotated_rect_.size.width,
-                                   moon_tem.rotated_rect_.size.height));
-    if (moon_tem.aspect_ratio_ < rune_params_->MoonMinAspectRatio ||
-        moon_tem.aspect_ratio_ > rune_params_->MoonMaxAspectRatio)
-    {
-      continue;
-    }
-
-    /* 填充率排除噪声 */
-    std::vector<cv::Point> hull;
-    cv::convexHull(contours_->at(i), hull);
-    const double hull_area = cv::contourArea(hull);
-    const double moon_tem_rof = area / hull_area;
-    if (moon_tem_rof < rune_params_->MoonMinROF || moon_tem_rof > rune_params_->MoonMaxROF)
-    {
-      continue;
-    }
-
-    moons_->emplace_back(moon_tem);
-  }
-
-  if (debug_ && debug_params_->rec_img_)
-  {
-    for (const auto & moon : (*moons_))
-    {
-      for (int i = 0; i < 4; i++)
-      {
-        cv::line(*img_rec_, moon.points_[i], moon.points_[(i + 1) % 4], cv::Scalar(26, 196, 82), 2);
-        cv::circle(*img_rec_, moon.points_[i], i + 1, cv::Scalar(0, 0, 255), 2);
-      }
-      cv::circle(*img_rec_, moon.center_, 3, cv::Scalar(102, 245, 255), -1);
-      cv::putText(*img_rec_,
-                  "Moon",
-                  moon.center_ + cv::Point2f(-20, -20),
-                  cv::FONT_HERSHEY_TRIPLEX,
-                  0.8,
-                  cv::Scalar(255, 0, 255));
-    }
-  }
-}
-
-bool RecognitionNode::FindFanBlade()
+bool RecognitionNode::matchFanBlade()
 {
   if (!fanblade_.use_count())
   {
     fanblade_ = std::make_shared<FanBlade>();
   }
 
-  if (!finded_R_ || Ts_->empty())
+  if (!finded_R_ || moonframes_->empty())
   {
     return false;
   }
 
-  std::shared_ptr<std::vector<R>> waterfall_light_R = std::make_shared<std::vector<R>>();
-  Moon matched_moon{};
-  T matched_t{};
-  int matched_r_count = 0;
+  std::shared_ptr<WaterfallLights> waterfall_lights = std::make_shared<WaterfallLights>();
+  MoonFrame outside_moon{};
+  MoonFrame inside_moon{};
+  int waterfall_light_count = 0;
   bool is_matched = false;
 
-  for (auto & t1 : *Ts_)
+  for (auto & t1 : *moonframes_)
   {
-    for (auto & t2 : *Ts_)
+    for (auto & t2 : *moonframes_)
     {
       if (t1.center_ == t2.center_ || is_matched)
       {
         continue;
       }
 
-      for (const auto & r : *R_)
+      for (const auto & r : *waterfall_lights_)
       {
         const double angle = getAngle(r.center_, t1.center_, t2.center_);
         if (std::abs(angle) < 2.0 / 180.0 * M_PI)
         {
-          matched_r_count++;
-          waterfall_light_R->emplace_back(r);
+          waterfall_light_count++;
+          waterfall_lights->emplace_back(r);
         }
         else
         {
-          matched_r_count--;
+          waterfall_light_count--;
         }
 
-        if (matched_r_count >= R_->size() / 2.0 && matched_r_count >= rune_params_->MinWaterfallLightCount)
+        if (waterfall_light_count >= waterfall_lights_->size() / 2.0 &&
+            waterfall_light_count >= rune_params_->MinWaterfallLightCount)
         {
-          const R & waterfall_light_r = waterfall_light_R->at(0);
-          const double dis1 = dist2D<cv::Point2d>(waterfall_light_r.center_, t1.center_);
-          const double dis2 = dist2D<cv::Point2d>(waterfall_light_r.center_, t2.center_);
+          const WaterfallLight & waterfall_light = waterfall_lights->at(0);
+          const double dis1 = dist2D<cv::Point2d>(waterfall_light.center_, t1.center_);
+          const double dis2 = dist2D<cv::Point2d>(waterfall_light.center_, t2.center_);
           if (dis1 < dis2)
           {
-            matched_t = t1;
-            matched_moon.center_ = t2.center_;
-            matched_moon.points_ = t2.points_;
-            matched_moon.rotated_rect_ = t2.rotated_rect_;
+            inside_moon = t1;
+            outside_moon.center_ = t2.center_;
+            outside_moon.points_ = t2.points_;
+            outside_moon.rotated_rect_ = t2.rotated_rect_;
           }
           else
           {
-            matched_t = t2;
-            matched_moon.center_ = t1.center_;
-            matched_moon.points_ = t1.points_;
-            matched_moon.rotated_rect_ = t1.rotated_rect_;
+            inside_moon = t2;
+            outside_moon.center_ = t1.center_;
+            outside_moon.points_ = t1.points_;
+            outside_moon.rotated_rect_ = t1.rotated_rect_;
           }
           is_matched = true;
         }
@@ -377,7 +293,7 @@ bool RecognitionNode::FindFanBlade()
 
       if (!is_matched)
       {
-        matched_r_count = 0;
+        waterfall_light_count = 0;
       }
     }
   }
@@ -389,9 +305,9 @@ bool RecognitionNode::FindFanBlade()
 
   // judge rune color
   int color_count = 0;
-  for(const auto & r_tem : *waterfall_light_R)
+  for(const auto & r_tem : *waterfall_lights)
   {
-    bool is_my_rune = JudgeColor(*image_channels_, r_tem.R_Rect_) == rune_color_ ? true : false;
+    bool is_my_rune = judgeColor(*image_channels_, r_tem.R_Rect_) == rune_color_ ? true : false;
     if (is_my_rune)
     {
       color_count++;
@@ -400,29 +316,29 @@ bool RecognitionNode::FindFanBlade()
       color_count--;
     } 
   }
-  if(color_count < waterfall_light_R->size() / 2.0 && !waterfall_light_R->empty())
+  if(color_count < waterfall_lights->size() / 2.0 && !waterfall_lights->empty())
   {
     RCLCPP_WARN(this->get_logger(), "dont match rune color!");
     return false;
   }
 
   std::array<cv::Point2d, 4> pnp_2D_points;
-  for(const auto & point : matched_moon.points_)
+  for(const auto & point : outside_moon.points_)
   {
-    cv::Vec2d vec_Moon2T {matched_t.center_.x - matched_moon.center_.x,
-                          matched_t.center_.y - matched_moon.center_.y};
-    cv::Vec2d vec_Moon2Point {point.x - matched_moon.center_.x,
-                              point.y - matched_moon.center_.y};
-    vec_Moon2T = cv::normalize(vec_Moon2T);
+    cv::Vec2d vec_Outside2Inside {inside_moon.center_.x - outside_moon.center_.x,
+                                  inside_moon.center_.y - outside_moon.center_.y};
+    cv::Vec2d vec_Moon2Point {point.x - outside_moon.center_.x,
+                              point.y - outside_moon.center_.y};
+    vec_Outside2Inside = cv::normalize(vec_Outside2Inside);
     vec_Moon2Point = cv::normalize(vec_Moon2Point);
 
-    const double dot_val = vec_Moon2T.dot(vec_Moon2Point);
+    const double dot_val = vec_Outside2Inside.dot(vec_Moon2Point);
     if(dot_val < 0)
     {
       continue;
     }
 
-    const double cross_product_val = crossProduct<cv::Point2d>(vec_Moon2T, vec_Moon2Point);
+    const double cross_product_val = crossProduct<cv::Point2d>(vec_Outside2Inside, vec_Moon2Point);
     if(cross_product_val > 0)
     {
       pnp_2D_points.at(0) = point;
@@ -436,22 +352,22 @@ bool RecognitionNode::FindFanBlade()
       throw std::runtime_error("find pnp 2D points error");
     }
   }
-  for(const auto & point : matched_t.points_)
+  for(const auto & point : inside_moon.points_)
   {
-    cv::Vec2d vec_T2Moon {matched_moon.center_.x - matched_t.center_.x,
-                          matched_moon.center_.y - matched_t.center_.y};
-    cv::Vec2d vec_T2Point {point.x - matched_t.center_.x,
-                              point.y - matched_t.center_.y};
-    vec_T2Moon = cv::normalize(vec_T2Moon);
-    vec_T2Point = cv::normalize(vec_T2Point);
+    cv::Vec2d vec_Inside2Outside {outside_moon.center_.x - inside_moon.center_.x,
+                                  outside_moon.center_.y - inside_moon.center_.y};
+    cv::Vec2d vec_Moon2Point {point.x - inside_moon.center_.x,
+                              point.y - inside_moon.center_.y};
+    vec_Inside2Outside = cv::normalize(vec_Inside2Outside);
+    vec_Moon2Point = cv::normalize(vec_Moon2Point);
 
-    const double dot_val = vec_T2Moon.dot(vec_T2Point);
+    const double dot_val = vec_Inside2Outside.dot(vec_Moon2Point);
     if(dot_val < 0)
     {
       continue;
     }
 
-    const double cross_product_val = crossProduct<cv::Point2d>(vec_T2Moon, vec_T2Point);
+    const double cross_product_val = crossProduct<cv::Point2d>(vec_Inside2Outside, vec_Moon2Point);
     if(cross_product_val > 0)
     {
       pnp_2D_points.at(2) = point;
@@ -466,26 +382,26 @@ bool RecognitionNode::FindFanBlade()
     }
   }
 
-  cv::Point2f center(matched_moon.center_.x * rune_params_->FanBladeCenter_Moon_T_1 +
-                       matched_t.center_.x * rune_params_->FanBladeCenter_Moon_T_2,
-                     matched_moon.center_.y * rune_params_->FanBladeCenter_Moon_T_1 +
-                       matched_t.center_.y * rune_params_->FanBladeCenter_Moon_T_2);
+  const cv::Point2f center(outside_moon.center_.x * rune_params_->FanBladeCenter_Outside_Inside_1 +
+                           inside_moon.center_.x * rune_params_->FanBladeCenter_Outside_Inside_2,
+                           outside_moon.center_.y * rune_params_->FanBladeCenter_Outside_Inside_1 +
+                           inside_moon.center_.y * rune_params_->FanBladeCenter_Outside_Inside_2);
 
   /* build fanblade */
-  fanblade_->empty_      = false;
-  fanblade_->time_stamp_ = this->now(); /**< init*/
-  fanblade_->t_          = matched_t;
-  fanblade_->moon_       = matched_moon;
-  fanblade_->center_     = center;               /**< assignment*/
-  fanblade_->center_3D_  = cv::Point3f(0, 0, 0); /**< init*/
+  fanblade_->empty_         = false;
+  fanblade_->time_stamp_    = this->now(); /**< init*/
+  fanblade_->inside_frame_  = inside_moon;
+  fanblade_->outside_frame_ = outside_moon;
+  fanblade_->center_        = center;               /**< assignment*/
+  fanblade_->center_3D_     = cv::Point3f(0, 0, 0); /**< init*/
   fanblade_->pnp_detection_points_3D_[0] =
-    cv::Point3f(rune_params_->MoonWidth / 2, -rune_params_->FanbladeCenter2Moontop, 0);
+    cv::Point3f(rune_params_->OutsideMoonWidth / 2, -rune_params_->FanbladeCenter2OutsideMoontop, 0);
   fanblade_->pnp_detection_points_3D_[1] =
-    cv::Point3f(-rune_params_->MoonWidth / 2, -rune_params_->FanbladeCenter2Moontop, 0);
+    cv::Point3f(-rune_params_->OutsideMoonWidth / 2, -rune_params_->FanbladeCenter2OutsideMoontop, 0);
   fanblade_->pnp_detection_points_3D_[2] =
-    cv::Point3f(-rune_params_->TWidth / 2, rune_params_->FanbladeCenter2Ttop, 0);
+    cv::Point3f(-rune_params_->InsideMoonWidth / 2, rune_params_->FanbladeCenter2OutsideMoontop, 0);
   fanblade_->pnp_detection_points_3D_[3] =
-    cv::Point3f(rune_params_->TWidth / 2, rune_params_->FanbladeCenter2Ttop, 0);
+    cv::Point3f(rune_params_->InsideMoonWidth / 2, rune_params_->FanbladeCenter2OutsideMoontop, 0);
   fanblade_->pnp_detection_points_2D_[0] = pnp_2D_points[0];
   fanblade_->pnp_detection_points_2D_[1] = pnp_2D_points[1];
   fanblade_->pnp_detection_points_2D_[2] = pnp_2D_points[2];
@@ -493,8 +409,8 @@ bool RecognitionNode::FindFanBlade()
 
   if (!last_fanblade_->empty_)
   {
-    cv::Rect2f now_rect       = fanblade_->moon_.rotated_rect_.boundingRect2f();
-    cv::Rect2f last_rect      = last_fanblade_->moon_.rotated_rect_.boundingRect2f();
+    cv::Rect2f now_rect       = fanblade_->outside_frame_.rotated_rect_.boundingRect2f();
+    cv::Rect2f last_rect      = last_fanblade_->outside_frame_.rotated_rect_.boundingRect2f();
     cv::Rect2f rect_and       = now_rect | last_rect; /**< 矩形并集*/
     cv::Rect2f rect_intersect = now_rect & last_rect; /**< 矩形交集*/
     double iou = static_cast<double>(rect_intersect.area()) / static_cast<double>(rect_and.area());
@@ -521,45 +437,45 @@ bool RecognitionNode::FindFanBlade()
     for (int i = 0; i < 4; i++)
     {
       cv::line(*img_rec_, 
-           matched_t.points_[i], 
-           matched_t.points_[(i + 1) % 4],
+           inside_moon.points_[i], 
+           inside_moon.points_[(i + 1) % 4],
            cv::Scalar(0, 97, 255),
            4);
       cv::circle(*img_rec_,
-                 matched_t.points_[i],
+                 inside_moon.points_[i],
                  i + 1,
                  cv::Scalar(0, 0, 255),
                  2);
       cv::line(*img_rec_, 
-           matched_moon.points_[i], 
-           matched_moon.points_[(i + 1) % 4],
+           outside_moon.points_[i], 
+           outside_moon.points_[(i + 1) % 4],
            cv::Scalar(0, 97, 255),
            2);
       cv::circle(*img_rec_,
-                 matched_moon.points_[i],
+                 outside_moon.points_[i],
                  i + 1,
                  cv::Scalar(0, 0, 255),
                  4);
     }
     cv::circle(*img_rec_,
-               matched_t.center_,
+               inside_moon.center_,
                3,
                cv::Scalar(102, 245, 255),
                -1);
     cv::putText(*img_rec_,
                 "T",
-                matched_t.center_ + cv::Point2f(-20, -20),
+                inside_moon.center_ + cv::Point2f(-20, -20),
                 cv::FONT_HERSHEY_TRIPLEX,
                 0.8,
                 cv::Scalar(255, 0, 255));
     cv::circle(*img_rec_,
-               matched_moon.center_,
+               outside_moon.center_,
                3,
                cv::Scalar(102, 245, 255),
                -1);
     cv::putText(*img_rec_,
                 "moon",
-                matched_moon.center_ + cv::Point2f(-20, -20),
+                outside_moon.center_ + cv::Point2f(-20, -20),
                 cv::FONT_HERSHEY_TRIPLEX,
                 0.8,
                 cv::Scalar(255, 0, 255));
@@ -568,7 +484,7 @@ bool RecognitionNode::FindFanBlade()
   return true;
 }
 
-RecognitionNode::LightColor RecognitionNode::JudgeColor(const std::array<cv::Mat, 3> image_channels,
+RecognitionNode::LightColor RecognitionNode::judgeColor(const std::array<cv::Mat, 3> image_channels,
                                                         const cv::Rect2f & rect)
 {
   const cv::Scalar scalar_red  = cv::mean(image_channels[2](rect));
