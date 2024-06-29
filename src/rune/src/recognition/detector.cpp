@@ -303,84 +303,13 @@ bool RecognitionNode::matchFanBlade()
     return false;
   }
 
-  // judge rune color
-  int color_count = 0;
-  for(const auto & r_tem : *waterfall_lights)
-  {
-    bool is_my_rune = judgeColor(*image_channels_, r_tem.R_Rect_) == rune_color_ ? true : false;
-    if (is_my_rune)
-    {
-      color_count++;
-    } else
-    {
-      color_count--;
-    } 
-  }
-  if(color_count < waterfall_lights->size() / 2.0 && !waterfall_lights->empty())
+  if (!judgeRuneColor(waterfall_lights))
   {
     RCLCPP_WARN(this->get_logger(), "dont match rune color!");
     return false;
   }
 
-  std::array<cv::Point2d, 4> pnp_2D_points;
-  for(const auto & point : outside_moon.points_)
-  {
-    cv::Vec2d vec_Outside2Inside {inside_moon.center_.x - outside_moon.center_.x,
-                                  inside_moon.center_.y - outside_moon.center_.y};
-    cv::Vec2d vec_Moon2Point {point.x - outside_moon.center_.x,
-                              point.y - outside_moon.center_.y};
-    vec_Outside2Inside = cv::normalize(vec_Outside2Inside);
-    vec_Moon2Point = cv::normalize(vec_Moon2Point);
-
-    const double dot_val = vec_Outside2Inside.dot(vec_Moon2Point);
-    if(dot_val < 0)
-    {
-      continue;
-    }
-
-    const double cross_product_val = crossProduct<cv::Point2d>(vec_Outside2Inside, vec_Moon2Point);
-    if(cross_product_val > 0)
-    {
-      pnp_2D_points.at(0) = point;
-    }
-    else if(cross_product_val < 0)
-    {
-      pnp_2D_points.at(1) = point;
-    }
-    else
-    {
-      throw std::runtime_error("find pnp 2D points error");
-    }
-  }
-  for(const auto & point : inside_moon.points_)
-  {
-    cv::Vec2d vec_Inside2Outside {outside_moon.center_.x - inside_moon.center_.x,
-                                  outside_moon.center_.y - inside_moon.center_.y};
-    cv::Vec2d vec_Moon2Point {point.x - inside_moon.center_.x,
-                              point.y - inside_moon.center_.y};
-    vec_Inside2Outside = cv::normalize(vec_Inside2Outside);
-    vec_Moon2Point = cv::normalize(vec_Moon2Point);
-
-    const double dot_val = vec_Inside2Outside.dot(vec_Moon2Point);
-    if(dot_val < 0)
-    {
-      continue;
-    }
-
-    const double cross_product_val = crossProduct<cv::Point2d>(vec_Inside2Outside, vec_Moon2Point);
-    if(cross_product_val > 0)
-    {
-      pnp_2D_points.at(2) = point;
-    }
-    else if(cross_product_val < 0)
-    {
-      pnp_2D_points.at(3) = point;
-    }
-    else
-    {
-      throw std::runtime_error("find pnp 2D points error");
-    }
-  }
+  std::array<cv::Point2d, 4> pnp_2D_points = findPnp2DPoints(inside_moon, outside_moon);
 
   const cv::Point2f center(outside_moon.center_.x * rune_params_->FanBladeCenter_Outside_Inside_1 +
                            inside_moon.center_.x * rune_params_->FanBladeCenter_Outside_Inside_2,
@@ -491,6 +420,94 @@ RecognitionNode::LightColor RecognitionNode::judgeColor(const std::array<cv::Mat
   const cv::Scalar scalar_blue = cv::mean(image_channels[0](rect));
 
   return (scalar_red[0] > scalar_blue[0]) ? LightColor::RED : LightColor::BLUE;
+}
+
+std::array<cv::Point2d, 4> RecognitionNode::findPnp2DPoints (const MoonFrame & inside_moon, const MoonFrame & outside_moon)
+{
+  std::array<cv::Point2d, 4> pnp_2D_points;
+  for(const auto & point : outside_moon.points_)
+  {
+    cv::Vec2d vec_Outside2Inside {inside_moon.center_.x - outside_moon.center_.x,
+                                  inside_moon.center_.y - outside_moon.center_.y};
+    cv::Vec2d vec_Moon2Point {point.x - outside_moon.center_.x,
+                              point.y - outside_moon.center_.y};
+    vec_Outside2Inside = cv::normalize(vec_Outside2Inside);
+    vec_Moon2Point = cv::normalize(vec_Moon2Point);
+
+    const double dot_val = vec_Outside2Inside.dot(vec_Moon2Point);
+    if(dot_val < 0)
+    {
+      continue;
+    }
+
+    const double cross_product_val = crossProduct<cv::Point2d>(vec_Outside2Inside, vec_Moon2Point);
+    if(cross_product_val > 0)
+    {
+      pnp_2D_points.at(0) = point;
+    }
+    else if(cross_product_val < 0)
+    {
+      pnp_2D_points.at(1) = point;
+    }
+    else
+    {
+      throw std::runtime_error("find pnp 2D points error");
+    }
+  }
+  for(const auto & point : inside_moon.points_)
+  {
+    cv::Vec2d vec_Inside2Outside {outside_moon.center_.x - inside_moon.center_.x,
+                                  outside_moon.center_.y - inside_moon.center_.y};
+    cv::Vec2d vec_Moon2Point {point.x - inside_moon.center_.x,
+                              point.y - inside_moon.center_.y};
+    vec_Inside2Outside = cv::normalize(vec_Inside2Outside);
+    vec_Moon2Point = cv::normalize(vec_Moon2Point);
+
+    const double dot_val = vec_Inside2Outside.dot(vec_Moon2Point);
+    if(dot_val < 0)
+    {
+      continue;
+    }
+
+    const double cross_product_val = crossProduct<cv::Point2d>(vec_Inside2Outside, vec_Moon2Point);
+    if(cross_product_val > 0)
+    {
+      pnp_2D_points.at(2) = point;
+    }
+    else if(cross_product_val < 0)
+    {
+      pnp_2D_points.at(3) = point;
+    }
+    else
+    {
+      throw std::runtime_error("find pnp 2D points error");
+    }
+  }
+  return pnp_2D_points;
+}
+
+bool RecognitionNode::judgeRuneColor(const std::shared_ptr<WaterfallLights> & waterfall_lights)
+{
+  int color_count = 0;
+  for (const auto & waterfall_light : *waterfall_lights)
+  {
+    bool is_my_rune = judgeColor(*image_channels_, waterfall_light.R_Rect_) == rune_color_ ? true : false;
+    if (is_my_rune)
+    {
+      color_count++;
+    } else
+    {
+      color_count--;
+    } 
+  }
+  if (color_count < waterfall_lights->size() / 2.0 && !waterfall_lights->empty())
+  {
+    return false;
+  }
+  else
+  {
+    return true;
+  }
 }
 
 double RecognitionNode::getAngle(const cv::Point2f & center,

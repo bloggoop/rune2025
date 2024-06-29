@@ -261,9 +261,13 @@ private:
 
   LightColor judgeColor(const std::array<cv::Mat, 3> image_channels, const cv::Rect2f & rect);
 
+  bool judgeRuneColor(const std::shared_ptr<WaterfallLights> & waterfall_lights);
+
   void findMoonFrame();
 
   bool matchFanBlade();
+
+  std::array<cv::Point2d, 4> findPnp2DPoints (const MoonFrame & inside_moon, const MoonFrame & outside_moon);
 
   double getAngle(const cv::Point2f & center, const cv::Point2f & p1, const cv::Point2f & p2);
 
