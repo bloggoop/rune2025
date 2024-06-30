@@ -239,7 +239,7 @@ bool RecognitionNode::matchFanBlade()
     return false;
   }
 
-  std::shared_ptr<WaterfallLights> waterfall_lights = std::make_shared<WaterfallLights>();
+  WaterfallLights waterfall_lights{};
   MoonFrame outside_moon{};
   MoonFrame inside_moon{};
   int waterfall_light_count = 0;
@@ -260,7 +260,7 @@ bool RecognitionNode::matchFanBlade()
         if (std::abs(angle) < 2.0 / 180.0 * M_PI)
         {
           waterfall_light_count++;
-          waterfall_lights->emplace_back(r);
+          waterfall_lights.emplace_back(r);
         }
         else
         {
@@ -270,7 +270,7 @@ bool RecognitionNode::matchFanBlade()
         if (waterfall_light_count >= waterfall_lights_->size() / 2.0 &&
             waterfall_light_count >= rune_params_->MinWaterfallLightCount)
         {
-          const WaterfallLight & waterfall_light = waterfall_lights->at(0);
+          const WaterfallLight & waterfall_light = waterfall_lights.at(0);
           const double dis1 = dist2D<cv::Point2d>(waterfall_light.center_, t1.center_);
           const double dis2 = dist2D<cv::Point2d>(waterfall_light.center_, t2.center_);
           if (dis1 < dis2)
@@ -309,7 +309,7 @@ bool RecognitionNode::matchFanBlade()
     return false;
   }
 
-  std::array<cv::Point2d, 4> pnp_2D_points = findPnp2DPoints(inside_moon, outside_moon);
+  const std::array<cv::Point2d, 4> pnp_2D_points = findPnp2DPoints(inside_moon, outside_moon);
 
   const cv::Point2f center(outside_moon.center_.x * rune_params_->FanBladeCenter_Outside_Inside_1 +
                            inside_moon.center_.x * rune_params_->FanBladeCenter_Outside_Inside_2,
@@ -435,17 +435,17 @@ std::array<cv::Point2d, 4> RecognitionNode::findPnp2DPoints (const MoonFrame & i
     vec_Moon2Point = cv::normalize(vec_Moon2Point);
 
     const double dot_val = vec_Outside2Inside.dot(vec_Moon2Point);
-    if(dot_val < 0)
+    if (dot_val < 0)
     {
       continue;
     }
 
     const double cross_product_val = crossProduct<cv::Point2d>(vec_Outside2Inside, vec_Moon2Point);
-    if(cross_product_val > 0)
+    if (cross_product_val > 0)
     {
       pnp_2D_points.at(0) = point;
     }
-    else if(cross_product_val < 0)
+    else if (cross_product_val < 0)
     {
       pnp_2D_points.at(1) = point;
     }
@@ -464,17 +464,17 @@ std::array<cv::Point2d, 4> RecognitionNode::findPnp2DPoints (const MoonFrame & i
     vec_Moon2Point = cv::normalize(vec_Moon2Point);
 
     const double dot_val = vec_Inside2Outside.dot(vec_Moon2Point);
-    if(dot_val < 0)
+    if (dot_val < 0)
     {
       continue;
     }
 
     const double cross_product_val = crossProduct<cv::Point2d>(vec_Inside2Outside, vec_Moon2Point);
-    if(cross_product_val > 0)
+    if (cross_product_val > 0)
     {
       pnp_2D_points.at(2) = point;
     }
-    else if(cross_product_val < 0)
+    else if (cross_product_val < 0)
     {
       pnp_2D_points.at(3) = point;
     }
@@ -486,21 +486,22 @@ std::array<cv::Point2d, 4> RecognitionNode::findPnp2DPoints (const MoonFrame & i
   return pnp_2D_points;
 }
 
-bool RecognitionNode::judgeRuneColor(const std::shared_ptr<WaterfallLights> & waterfall_lights)
+bool RecognitionNode::judgeRuneColor(const WaterfallLights & waterfall_lights)
 {
   int color_count = 0;
-  for (const auto & waterfall_light : *waterfall_lights)
+  for (const auto & waterfall_light : waterfall_lights)
   {
-    bool is_my_rune = judgeColor(*image_channels_, waterfall_light.R_Rect_) == rune_color_ ? true : false;
+    bool is_my_rune = judgeColor(*image_channels_, waterfall_light.R_Rect_) == rune_color_;
     if (is_my_rune)
     {
       color_count++;
-    } else
+    }
+    else
     {
       color_count--;
     } 
   }
-  if (color_count < waterfall_lights->size() / 2.0 && !waterfall_lights->empty())
+  if (color_count < waterfall_lights.size() / 2.0 && !waterfall_lights.empty())
   {
     return false;
   }

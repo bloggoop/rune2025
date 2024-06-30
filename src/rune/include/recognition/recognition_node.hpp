@@ -261,7 +261,7 @@ private:
 
   LightColor judgeColor(const std::array<cv::Mat, 3> image_channels, const cv::Rect2f & rect);
 
-  bool judgeRuneColor(const std::shared_ptr<WaterfallLights> & waterfall_lights);
+  bool judgeRuneColor(const WaterfallLights & waterfall_lights);
 
   void findMoonFrame();
 
