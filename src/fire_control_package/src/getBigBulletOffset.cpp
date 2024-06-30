@@ -4,7 +4,7 @@ namespace rm
 {
 std::pair<double, double> FireControlNode::getBigBulletOffset(double dtheta, double distance)
 {
-  distance = std::clamp(distance, 4, 7);
+  distance = std::clamp(distance, 4.0, 7.0);
 
   double yaw_offset = 0.0;
   double pitch_offset = 0.0;
