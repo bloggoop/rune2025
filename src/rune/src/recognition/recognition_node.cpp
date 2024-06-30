@@ -234,7 +234,6 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
     const auto end_img_callback = this->now();
     timecost_->ImgCallback_cost =
       (end_img_callback - start_img_callback).to_chrono<std::chrono::milliseconds>();
-    fanblade_msg.reco_timecost = static_cast<double>(timecost_->ImgCallback_cost.count());
 
     /* send rune-fanblade msg */
     ros_topic_channels_->fanblade_pub_->publish(fanblade_msg);
