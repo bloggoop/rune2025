@@ -134,7 +134,7 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
 
   try
   {
-    finded_R_ = findWaterfallLight();
+    finded_waterfall_light_ = findWaterfallLight();
   } catch (const std::exception & e)
   {
     RCLCPP_ERROR(this->get_logger(), "Rune-FindR Error: %s", e.what());
@@ -150,13 +150,13 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
 
   try
   {
-    finded_fanblade_ = matchFanBlade();
+    matched_fanblade_ = matchFanBlade();
   } catch (const std::exception & e)
   {
     RCLCPP_ERROR(this->get_logger(), "Rune-FindTargetFanBlade Error: %s", e.what());
   }
 
-  if (finded_fanblade_)
+  if (matched_fanblade_)
   {
     fanblade_->time_stamp_ = img_msg->header.stamp;
 
@@ -263,7 +263,7 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
       ros_topic_channels_->debug_con_img_pub_.publish(
         cv_bridge::CvImage(img_msg->header, "bgr8", *img_con_).toImageMsg());
     }
-    if (debug_params_->show_pnp && finded_fanblade_)
+    if (debug_params_->show_pnp && matched_fanblade_)
     {
       std_msgs::msg::Float64 pnp_x_msg;
       pnp_x_msg.data = fanblade_->center_3D_.x;

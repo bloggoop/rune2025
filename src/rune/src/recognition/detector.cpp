@@ -151,7 +151,7 @@ bool RecognitionNode::findWaterfallLight()
 
 void RecognitionNode::findMoonFrame()
 {
-  if (!finded_R_)
+  if (!finded_waterfall_light_)
   {
     return;
   }
@@ -234,7 +234,7 @@ bool RecognitionNode::matchFanBlade()
     fanblade_ = std::make_shared<FanBlade>();
   }
 
-  if (!finded_R_ || moonframes_->empty())
+  if (!finded_waterfall_light_ || moonframes_->empty())
   {
     return false;
   }

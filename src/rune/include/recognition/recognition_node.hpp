@@ -210,8 +210,8 @@ private:
   const double IOU_thre_ = 0.5;
 
   bool debug_    = true;  /**< 总调试开关，只有将其开启后调试启动参数才有效*/
-  bool finded_R_ = false; /**< 标记是否找到R，若未找到则无法进行下一步识别*/
-  bool finded_fanblade_ = false; /**< 判断当前帧下是否查找到扇叶*/
+  bool finded_waterfall_light_ = false; /**< 标记是否找到R，若未找到则无法进行下一步识别*/
+  bool matched_fanblade_ = false; /**< 判断当前帧下是否查找到扇叶*/
   LightColor rune_color_;        /**< 能量机关颜色*/
   NodeStatus node_status_;
   std::shared_ptr<FanBlade> fanblade_ = std::make_shared<FanBlade>(); /**< 记录当前帧查找到的扇叶*/
