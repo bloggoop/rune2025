@@ -5,6 +5,7 @@
     debug_bin_img: true
     debug_con_img: false
     debug_rec_img: true
+    show_err_contours: true
     record_rec_img: false
     debug_show_pnp: true
 

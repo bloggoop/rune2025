@@ -89,6 +89,12 @@ bool RecognitionNode::findWaterfallLight()
     if (area < rune_params_->WaterfallLightMinArea ||
         area > rune_params_->WaterfallLightMaxArea)
     {
+      // drawWrongContours(debug_params_->show_err_contours_,
+      //                   *img_rec_,
+      //                   contours_->at(i),
+      //                   contours_->at(i).at(0),
+      //                   "area",
+      //                   area);
       continue;
     }
 
@@ -100,6 +106,12 @@ bool RecognitionNode::findWaterfallLight()
         aspect_ratio > rune_params_->WaterfallLightMaxAspectRatio ||
         !std::isnormal(aspect_ratio))
     {
+      drawWrongContours(debug_params_->show_err_contours_,
+                        *img_rec_,
+                        contours_->at(i),
+                        contours_->at(i).at(0),
+                        "asp",
+                        aspect_ratio);
       continue;
     }
 
@@ -112,6 +124,12 @@ bool RecognitionNode::findWaterfallLight()
         rof > rune_params_->WaterfallLightMaxROF ||
         !std::isnormal(rof))
     {
+      drawWrongContours(debug_params_->show_err_contours_,
+                        *img_rec_,
+                        contours_->at(i),
+                        contours_->at(i).at(0),
+                        "rof",
+                        rof);
       continue;
     }
 
@@ -169,6 +187,12 @@ void RecognitionNode::findMoonFrame()
     if (area < rune_params_->MoonFrameMinArea ||
         area > rune_params_->MoonFrameMaxArea)
     {
+      // drawWrongContours(debug_params_->show_err_contours_,
+      //                   *img_rec_,
+      //                   contours_->at(i),
+      //                   contours_->at(i).at(0),
+      //                   "area",
+      //                   area);
       continue;
     }
 
@@ -183,6 +207,12 @@ void RecognitionNode::findMoonFrame()
         aspect_ratio > rune_params_->MoonFrameMaxAspectRatio ||
         !std::isnormal(aspect_ratio))
     {
+      drawWrongContours(debug_params_->show_err_contours_,
+                        *img_rec_,
+                        contours_->at(i),
+                        contours_->at(i).at(0),
+                        "asp",
+                        aspect_ratio);
       continue;
     }
 
@@ -195,6 +225,12 @@ void RecognitionNode::findMoonFrame()
         t_tem_rof > rune_params_->MoonFrameMaxROF ||
         !std::isnormal(t_tem_rof))
     {
+      drawWrongContours(debug_params_->show_err_contours_,
+                        *img_rec_,
+                        contours_->at(i),
+                        contours_->at(i).at(0),
+                        "rof",
+                        t_tem_rof);
       continue;
     }
 
