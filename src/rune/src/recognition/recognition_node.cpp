@@ -17,7 +17,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options) :
 rclcpp::Node("RecognitionNode", options)
 {
   RCLCPP_INFO(this->get_logger(), "Rune-RecognitionNode start ...");
-  DeclareParams();
+  declareParams();
 
   ros_topic_channels_->img_sub_ = this->create_subscription<sensor_msgs::msg::Image>(
     ros_topic_name_->SubImgTopicName,
@@ -34,7 +34,7 @@ rclcpp::Node("RecognitionNode", options)
 
   using std::chrono_literals::operator""ms;
   status_timer_ =
-    this->create_wall_timer(200ms, std::bind(&RecognitionNode::UpdateNodeStatus, this));
+    this->create_wall_timer(200ms, std::bind(&RecognitionNode::updateNodeStatus, this));
   const int node_status = this->declare_parameter<int>("NodeStatus", 1);
   node_status_          = (node_status == 1) ? NodeStatus::ON_ACTIVATE : NodeStatus::ON_DEACTIVATE;
 
@@ -65,7 +65,7 @@ rclcpp::Node("RecognitionNode", options)
     }
     RCLCPP_INFO(this->get_logger(), "End of Initializing debug-pub channels");
     using std::chrono_literals::operator""ms;
-    time_ = this->create_wall_timer(100ms, std::bind(&RecognitionNode::UpdateParams, this));
+    time_ = this->create_wall_timer(100ms, std::bind(&RecognitionNode::updateParams, this));
   } else
   {
     RCLCPP_WARN(this->get_logger(), "Release Mode");
@@ -78,7 +78,7 @@ RecognitionNode::~RecognitionNode()
   RCLCPP_WARN(this->get_logger(), "Rune-RecognitionNode ended ...");
 }
 
-void RecognitionNode::UpdateNodeStatus()
+void RecognitionNode::updateNodeStatus()
 {
   const int node_status = this->get_parameter("NodeStatus").as_int();
   const NodeStatus next_node_status =
@@ -114,10 +114,6 @@ void RecognitionNode::UpdateNodeStatus()
 
 void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr & img_msg)
 {
-  // RCLCPP_INFO(this->get_logger(), "start img-callback.");
-  // RCLCPP_INFO(
-  //   this->get_logger(), "Rune-Color: %s", rune_color_ == LightColor::BLUE ? "Blue" : "Red");
-
   const auto start_img_callback = this->now();
 
   *img_raw_ = cv_bridge::toCvShare(img_msg, "bgr8")->image;
@@ -130,7 +126,7 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
 
   try
   {
-    Preprocess(img_raw_);
+    preprocess(img_raw_);
   } catch (const std::exception & e)
   {
     RCLCPP_ERROR(this->get_logger(), "Rune-Preprocess Error: %s", e.what());
@@ -138,23 +134,7 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
 
   try
   {
-    Separate(img_bin_);
-  } catch (const std::exception & e)
-  {
-    RCLCPP_ERROR(this->get_logger(), "Rune-Separate Error: %s", e.what());
-  }
-
-  try
-  {
-    FindContours(img_bin_);
-  } catch (const std::exception & e)
-  {
-    RCLCPP_ERROR(this->get_logger(), "Rune-FindContours Error: %s", e.what());
-  }
-
-  try
-  {
-    finded_R_ = FindR();
+    finded_waterfall_light_ = findWaterfallLight();
   } catch (const std::exception & e)
   {
     RCLCPP_ERROR(this->get_logger(), "Rune-FindR Error: %s", e.what());
@@ -162,30 +142,21 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
 
   try
   {
-    FindT();
+    findMoonFrame();
   } catch (const std::exception & e)
   {
     RCLCPP_ERROR(this->get_logger(), "Rune-FindT Error: %s", e.what());
   }
 
-  //TODO: 优化代码，删除无用函数
-  // try
-  // {
-  //   FindMoon();
-  // } catch (const std::exception & e)
-  // {
-  //   RCLCPP_ERROR(this->get_logger(), "Rune-FindMoon Error: %s", e.what());
-  // }
-
   try
   {
-    finded_fanblade_ = FindFanBlade();
+    matched_fanblade_ = matchFanBlade();
   } catch (const std::exception & e)
   {
     RCLCPP_ERROR(this->get_logger(), "Rune-FindTargetFanBlade Error: %s", e.what());
   }
 
-  if (finded_fanblade_)
+  if (matched_fanblade_)
   {
     fanblade_->time_stamp_ = img_msg->header.stamp;
 
@@ -263,7 +234,6 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
     const auto end_img_callback = this->now();
     timecost_->ImgCallback_cost =
       (end_img_callback - start_img_callback).to_chrono<std::chrono::milliseconds>();
-    fanblade_msg.reco_timecost = static_cast<double>(timecost_->ImgCallback_cost.count());
 
     /* send rune-fanblade msg */
     ros_topic_channels_->fanblade_pub_->publish(fanblade_msg);
@@ -293,7 +263,7 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
       ros_topic_channels_->debug_con_img_pub_.publish(
         cv_bridge::CvImage(img_msg->header, "bgr8", *img_con_).toImageMsg());
     }
-    if (debug_params_->show_pnp && finded_fanblade_)
+    if (debug_params_->show_pnp && matched_fanblade_)
     {
       std_msgs::msg::Float64 pnp_x_msg;
       pnp_x_msg.data = fanblade_->center_3D_.x;

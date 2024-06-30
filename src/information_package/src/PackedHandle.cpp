@@ -198,13 +198,8 @@ void InformationNode::modifyParameters(uint8_t autoaim_status, uint8_t my_team)
 
   const double autoaim_expo = this->get_parameter("autoaim_expo").as_double();
   const double autoaim_gain = this->get_parameter("autoaim_gain").as_double();
-#if RuneCompetitionMode
-  const double rune_expo = this->get_parameter("rune_competition_expo").as_double();
-  const double rune_gain = this->get_parameter("rune_competition_gain").as_double();
-#else
-  const double rune_expo = this->get_parameter("rune_hometest_expo").as_double();
-  const double rune_gain = this->get_parameter("rune_hometest_gain").as_double();
-#endif
+  const double rune_expo = this->get_parameter("rune_expo").as_double();
+  const double rune_gain = this->get_parameter("rune_gain").as_double();
   camera_param_client_modify_->set_parameters({
     rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo : rune_expo),
     rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain : rune_gain)});

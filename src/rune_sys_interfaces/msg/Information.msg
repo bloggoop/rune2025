@@ -1,3 +1,0 @@
-std_msgs/Header header
-geometry_msgs/Pose fanblade_center
-geometry_msgs/Pose r_center

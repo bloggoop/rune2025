@@ -45,8 +45,6 @@
 // Protocol
 #include "information_package/protocol.hpp"
 
-#define RuneCompetitionMode 1
-
 namespace rm
 {
 class InformationNode : public rclcpp::Node

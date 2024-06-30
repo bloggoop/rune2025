@@ -2,7 +2,7 @@
 
 namespace rune
 {
-void RecognitionNode::DeclareParams()
+void RecognitionNode::declareParams()
 {
   try
   {
@@ -36,55 +36,35 @@ void RecognitionNode::DeclareParams()
     rune_params_->RuneRadius =
       this->declare_parameter<double>("RuneRadius", rune_params_->RuneRadius);
     rune_params_->RHeight  = this->declare_parameter<double>("RHeight", rune_params_->RHeight);
-    rune_params_->RMinArea = this->declare_parameter<double>("RMinArea", rune_params_->RMinArea);
-    rune_params_->RMaxArea = this->declare_parameter<double>("RMaxArea", rune_params_->RMaxArea);
-    rune_params_->RMinROF  = this->declare_parameter<double>("RMinROF", rune_params_->RMinROF);
-    rune_params_->RMaxROF  = this->declare_parameter<double>("RMaxROF", rune_params_->RMaxROF);
-    rune_params_->RMinAspectRatio =
-      this->declare_parameter<double>("RMinAspectRatio", rune_params_->RMinAspectRatio);
-    rune_params_->RMaxAspectRatio =
-      this->declare_parameter<double>("RMaxAspectRatio", rune_params_->RMaxAspectRatio);
-    rune_params_->TMinArea = this->declare_parameter<double>("TMinArea", rune_params_->TMinArea);
-    rune_params_->TMaxArea = this->declare_parameter<double>("TMaxArea", rune_params_->TMaxArea);
-    rune_params_->TMinAspectRatio =
-      this->declare_parameter<double>("TMinAspectRatio", rune_params_->TMinAspectRatio);
-    rune_params_->TMaxAspectRatio =
-      this->declare_parameter<double>("TMaxAspectRatio", rune_params_->TMaxAspectRatio);
-    rune_params_->TMinROF   = this->declare_parameter<double>("TMinROF", rune_params_->TMinROF);
-    rune_params_->TMaxROF   = this->declare_parameter<double>("TMaxROF", rune_params_->TMaxROF);
-    rune_params_->TWidth    = this->declare_parameter<double>("TWidth", rune_params_->TWidth);
-    rune_params_->TLength   = this->declare_parameter<double>("TLength", rune_params_->TLength);
-    rune_params_->MoonWidth = this->declare_parameter<double>("MoonWidth", rune_params_->MoonWidth);
-    rune_params_->MoonHeight =
-      this->declare_parameter<double>("MoonHeight", rune_params_->MoonHeight);
-    rune_params_->Moon2RDist =
-      this->declare_parameter<double>("Moon2RDist", rune_params_->Moon2RDist);
-    rune_params_->MoonMinArea =
-      this->declare_parameter<double>("MoonMinArea", rune_params_->MoonMinArea);
-    rune_params_->MoonMaxArea =
-      this->declare_parameter<double>("MoonMaxArea", rune_params_->MoonMaxArea);
-    rune_params_->MoonMinAspectRatio =
-      this->declare_parameter<double>("MoonMinAspectRatio", rune_params_->MoonMinAspectRatio);
-    rune_params_->MoonMaxAspectRatio =
-      this->declare_parameter<double>("MoonMaxAspectRatio", rune_params_->MoonMaxAspectRatio);
-    rune_params_->MoonMinROF =
-      this->declare_parameter<double>("MoonMinROF", rune_params_->MoonMinROF);
-    rune_params_->MoonMaxROF =
-      this->declare_parameter<double>("MoonMaxROF", rune_params_->MoonMaxROF);
-    rune_params_->FanbladeCenter2Ttop =
-      this->declare_parameter<double>("FanbladeCenter2Ttop", rune_params_->FanbladeCenter2Ttop);
-    rune_params_->FanbladeCenter2Moontop = this->declare_parameter<double>(
-      "FanbladeCenter2Moontop", rune_params_->FanbladeCenter2Moontop);
-    rune_params_->FanBladeMinAspectRatio = this->declare_parameter<double>(
-      "FanBladeMinAspectRatio", rune_params_->FanBladeMinAspectRatio);
-    rune_params_->FanBladeMaxAspectRatio = this->declare_parameter<double>(
-      "FanBladeMaxAspectRatio", rune_params_->FanBladeMaxAspectRatio);
-    rune_params_->FanBlade2RRatio =
-      this->declare_parameter<double>("FanBlade2RRatio", rune_params_->FanBlade2RRatio);
-    rune_params_->FanBladeCenter_Moon_T_1 = this->declare_parameter<double>(
-      "FanBladeCenter_Moon_T_1", rune_params_->FanBladeCenter_Moon_T_1);
-    rune_params_->FanBladeCenter_Moon_T_2 = this->declare_parameter<double>(
-      "FanBladeCenter_Moon_T_2", rune_params_->FanBladeCenter_Moon_T_2);
+    rune_params_->WaterfallLightMinArea = this->declare_parameter<double>("WaterfallLightMinArea", rune_params_->WaterfallLightMinArea);
+    rune_params_->WaterfallLightMaxArea = this->declare_parameter<double>("WaterfallLightMaxArea", rune_params_->WaterfallLightMaxArea);
+    rune_params_->WaterfallLightMinROF  = this->declare_parameter<double>("WaterfallLightMinROF", rune_params_->WaterfallLightMinROF);
+    rune_params_->WaterfallLightMaxROF  = this->declare_parameter<double>("WaterfallLightMaxROF", rune_params_->WaterfallLightMaxROF);
+    rune_params_->WaterfallLightMinAspectRatio =
+      this->declare_parameter<double>("WaterfallLightMinAspectRatio", rune_params_->WaterfallLightMinAspectRatio);
+    rune_params_->WaterfallLightMaxAspectRatio =
+      this->declare_parameter<double>("WaterfallLightMaxAspectRatio", rune_params_->WaterfallLightMaxAspectRatio);
+    rune_params_->MoonFrameMinArea = this->declare_parameter<double>("MoonFrameMinArea", rune_params_->MoonFrameMinArea);
+    rune_params_->MoonFrameMaxArea = this->declare_parameter<double>("MoonFrameMaxArea", rune_params_->MoonFrameMaxArea);
+    rune_params_->MoonFrameMinAspectRatio =
+      this->declare_parameter<double>("MoonFrameMinAspectRatio", rune_params_->MoonFrameMinAspectRatio);
+    rune_params_->MoonFrameMaxAspectRatio =
+      this->declare_parameter<double>("MoonFrameMaxAspectRatio", rune_params_->MoonFrameMaxAspectRatio);
+    rune_params_->MoonFrameMinROF   = this->declare_parameter<double>("MoonFrameMinROF", rune_params_->MoonFrameMinROF);
+    rune_params_->MoonFrameMaxROF   = this->declare_parameter<double>("MoonFrameMaxROF", rune_params_->MoonFrameMaxROF);
+    rune_params_->InsideMoonWidth    = this->declare_parameter<double>("InsideMoonWidth", rune_params_->InsideMoonWidth);
+    rune_params_->InsideMoonLength   = this->declare_parameter<double>("InsideMoonLength", rune_params_->InsideMoonLength);
+    rune_params_->OutsideMoonWidth = this->declare_parameter<double>("OutsideMoonWidth", rune_params_->OutsideMoonWidth);
+    rune_params_->OutsideMoonHeight =
+      this->declare_parameter<double>("OutsideMoonHeight", rune_params_->OutsideMoonHeight);
+    rune_params_->FanbladeCenter2InsideMoontop =
+      this->declare_parameter<double>("FanbladeCenter2InsideMoontop", rune_params_->FanbladeCenter2InsideMoontop);
+    rune_params_->FanbladeCenter2OutsideMoontop = this->declare_parameter<double>(
+      "FanbladeCenter2OutsideMoontop", rune_params_->FanbladeCenter2OutsideMoontop);
+    rune_params_->FanBladeCenter_Outside_Inside_1 = this->declare_parameter<double>(
+      "FanBladeCenter_Outside_Inside_1", rune_params_->FanBladeCenter_Outside_Inside_1);
+    rune_params_->FanBladeCenter_Outside_Inside_2 = this->declare_parameter<double>(
+      "FanBladeCenter_Outside_Inside_2", rune_params_->FanBladeCenter_Outside_Inside_2);
 
     /* ros topic name */
     ros_topic_name_->SubImgTopicName =
@@ -107,7 +87,7 @@ void RecognitionNode::DeclareParams()
   }
 }
 
-void RecognitionNode::UpdateParams()
+void RecognitionNode::updateParams()
 {
   try
   {
@@ -131,41 +111,29 @@ void RecognitionNode::UpdateParams()
     rune_params_->MinWaterfallLightCount = this->get_parameter("MinWaterfallLightCount").as_int();
     rune_params_->RuneRadius          = this->get_parameter("RuneRadius").as_double();
     rune_params_->RHeight             = this->get_parameter("RHeight").as_double();
-    rune_params_->RMinArea            = this->get_parameter("RMinArea").as_double();
-    rune_params_->RMaxArea            = this->get_parameter("RMaxArea").as_double();
-    rune_params_->RMinROF             = this->get_parameter("RMinROF").as_double();
-    rune_params_->RMaxROF             = this->get_parameter("RMaxROF").as_double();
-    rune_params_->RMinAspectRatio     = this->get_parameter("RMinAspectRatio").as_double();
-    rune_params_->RMaxAspectRatio     = this->get_parameter("RMaxAspectRatio").as_double();
-    rune_params_->TMinArea            = this->get_parameter("TMinArea").as_double();
-    rune_params_->TMaxArea            = this->get_parameter("TMaxArea").as_double();
-    rune_params_->TMinAspectRatio     = this->get_parameter("TMinAspectRatio").as_double();
-    rune_params_->TMaxAspectRatio     = this->get_parameter("TMaxAspectRatio").as_double();
-    rune_params_->TMinROF             = this->get_parameter("TMinROF").as_double();
-    rune_params_->TMaxROF             = this->get_parameter("TMaxROF").as_double();
-    rune_params_->TWidth              = this->get_parameter("TWidth").as_double();
-    rune_params_->TLength             = this->get_parameter("TLength").as_double();
-    rune_params_->MoonWidth           = this->get_parameter("MoonWidth").as_double();
-    rune_params_->MoonHeight          = this->get_parameter("MoonHeight").as_double();
-    rune_params_->Moon2RDist          = this->get_parameter("Moon2RDist").as_double();
-    rune_params_->MoonMinArea         = this->get_parameter("MoonMinArea").as_double();
-    rune_params_->MoonMaxArea         = this->get_parameter("MoonMaxArea").as_double();
-    rune_params_->MoonMinAspectRatio  = this->get_parameter("MoonMinAspectRatio").as_double();
-    rune_params_->MoonMaxAspectRatio  = this->get_parameter("MoonMaxAspectRatio").as_double();
-    rune_params_->MoonMinROF          = this->get_parameter("MoonMinROF").as_double();
-    rune_params_->MoonMaxROF          = this->get_parameter("MoonMaxROF").as_double();
-    rune_params_->FanbladeCenter2Ttop = this->get_parameter("FanbladeCenter2Ttop").as_double();
-    rune_params_->FanbladeCenter2Moontop =
-      this->get_parameter("FanbladeCenter2Moontop").as_double();
-    rune_params_->FanBladeMinAspectRatio =
-      this->get_parameter("FanBladeMinAspectRatio").as_double();
-    rune_params_->FanBladeMaxAspectRatio =
-      this->get_parameter("FanBladeMaxAspectRatio").as_double();
-    rune_params_->FanBlade2RRatio = this->get_parameter("FanBlade2RRatio").as_double();
-    rune_params_->FanBladeCenter_Moon_T_1 =
-      this->get_parameter("FanBladeCenter_Moon_T_1").as_double();
-    rune_params_->FanBladeCenter_Moon_T_2 =
-      this->get_parameter("FanBladeCenter_Moon_T_2").as_double();
+    rune_params_->WaterfallLightMinArea            = this->get_parameter("WaterfallLightMinArea").as_double();
+    rune_params_->WaterfallLightMaxArea            = this->get_parameter("WaterfallLightMaxArea").as_double();
+    rune_params_->WaterfallLightMinROF             = this->get_parameter("WaterfallLightMinROF").as_double();
+    rune_params_->WaterfallLightMaxROF             = this->get_parameter("WaterfallLightMaxROF").as_double();
+    rune_params_->WaterfallLightMinAspectRatio     = this->get_parameter("WaterfallLightMinAspectRatio").as_double();
+    rune_params_->WaterfallLightMaxAspectRatio     = this->get_parameter("WaterfallLightMaxAspectRatio").as_double();
+    rune_params_->MoonFrameMinArea            = this->get_parameter("MoonFrameMinArea").as_double();
+    rune_params_->MoonFrameMaxArea            = this->get_parameter("MoonFrameMaxArea").as_double();
+    rune_params_->MoonFrameMinAspectRatio     = this->get_parameter("MoonFrameMinAspectRatio").as_double();
+    rune_params_->MoonFrameMaxAspectRatio     = this->get_parameter("MoonFrameMaxAspectRatio").as_double();
+    rune_params_->MoonFrameMinROF             = this->get_parameter("MoonFrameMinROF").as_double();
+    rune_params_->MoonFrameMaxROF             = this->get_parameter("MoonFrameMaxROF").as_double();
+    rune_params_->InsideMoonWidth              = this->get_parameter("InsideMoonWidth").as_double();
+    rune_params_->InsideMoonLength             = this->get_parameter("InsideMoonLength").as_double();
+    rune_params_->OutsideMoonWidth           = this->get_parameter("OutsideMoonWidth").as_double();
+    rune_params_->OutsideMoonHeight          = this->get_parameter("OutsideMoonHeight").as_double();
+    rune_params_->FanbladeCenter2InsideMoontop = this->get_parameter("FanbladeCenter2InsideMoontop").as_double();
+    rune_params_->FanbladeCenter2OutsideMoontop =
+      this->get_parameter("FanbladeCenter2OutsideMoontop").as_double();
+    rune_params_->FanBladeCenter_Outside_Inside_1 =
+      this->get_parameter("FanBladeCenter_Outside_Inside_1").as_double();
+    rune_params_->FanBladeCenter_Outside_Inside_2 =
+      this->get_parameter("FanBladeCenter_Outside_Inside_2").as_double();
 
     /* ros topic name */
     ros_topic_name_->SubImgTopicName      = this->get_parameter("SubImgTopicName").as_string();

@@ -63,7 +63,6 @@ void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
   }
 
   // 解算目标位姿
-#if CompetitionMode
   if (cv::solvePnP(object_points,
                    image_points,
                    camera_matrix_,
@@ -81,24 +80,5 @@ void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
       throw std::runtime_error("IPPE error: other moudle error.");
     }
   }
-#else
-  if (cv::solvePnP(object_points,
-                   image_points,
-                   camera_matrix_,
-                   dist_coeffs_,
-                   rotation_vector,
-                   translation_vector,
-                   false,
-                   cv::SOLVEPNP_SQPNP) == false)
-  {
-    if(rotation_vector.empty() || translation_vector.empty())
-    {
-      throw std::runtime_error("SQPNP error: r_vec or t_vec is empty.");
-    }else
-    {
-      throw std::runtime_error("SQPNP error: other moudle error.");
-    }
-  }
-#endif
 }
 }  // namespace rune
