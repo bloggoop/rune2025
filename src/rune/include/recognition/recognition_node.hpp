@@ -286,13 +286,18 @@ private:
   /**
    * @brief Used to compute the dot product of vector cross products
    *        val < 0 -> CW (p1 to p2)
-   *        val > 0 -> CCW (p1 to p2)0
+   *        val > 0 -> CCW (p1 to p2)
    *        val = 0 -> collineation
+   * 
+   * @tparam T cv::Vec2f or cv::Vec2d
+   * @param p1 vector_1
+   * @param p2 vector_2
+   * @return double: The dot product of the cross product
    */
   template <typename T>
   double crossProduct(const T & p1, const T &p2) const
   {
-    return p1.x * p2.y - p1.y * p2.x;
+    return p1[0] * p2[1] - p1[1] * p2[0];
   }
 };
 }  // namespace rune

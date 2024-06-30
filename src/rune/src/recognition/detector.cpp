@@ -151,10 +151,6 @@ bool RecognitionNode::findWaterfallLight()
 
 void RecognitionNode::findMoonFrame()
 {
-  if (!finded_waterfall_light_)
-  {
-    return;
-  }
   if (!moonframes_->empty())
   {
     moonframes_->clear();
@@ -440,7 +436,7 @@ std::array<cv::Point2d, 4> RecognitionNode::findPnp2DPoints (const MoonFrame & i
       continue;
     }
 
-    const double cross_product_val = crossProduct<cv::Point2d>(vec_Outside2Inside, vec_Moon2Point);
+    const double cross_product_val = crossProduct<cv::Vec2d>(vec_Outside2Inside, vec_Moon2Point);
     if (cross_product_val > 0)
     {
       pnp_2D_points.at(0) = point;
@@ -469,7 +465,7 @@ std::array<cv::Point2d, 4> RecognitionNode::findPnp2DPoints (const MoonFrame & i
       continue;
     }
 
-    const double cross_product_val = crossProduct<cv::Point2d>(vec_Inside2Outside, vec_Moon2Point);
+    const double cross_product_val = crossProduct<cv::Vec2d>(vec_Inside2Outside, vec_Moon2Point);
     if (cross_product_val > 0)
     {
       pnp_2D_points.at(2) = point;
