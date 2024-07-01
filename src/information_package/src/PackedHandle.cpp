@@ -189,6 +189,7 @@ void InformationNode::modifyParameters(uint8_t autoaim_status, uint8_t my_team)
   // RCLCPP_INFO(this->get_logger(), "Autoaim mode: %s", autoaim_mode.c_str());
   using namespace std::chrono_literals;
   fc_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode)});
+  rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode)});
   reco_param_client_modify_->set_parameters({
     rclcpp::Parameter("lightbar_color", lightbar_color),
     rclcpp::Parameter("NodeStatus", reco_status)});
