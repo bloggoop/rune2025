@@ -32,30 +32,10 @@ void InformationNode::HandleUploadCMD_1(const rclcpp::Time& receive_stamp, const
   std_msgs::msg::Float64 dt;
   dt.data = receive_packet.INSTimeCost;
   debug_dt_->publish(dt);
-
-#if !USE_DOUBLE_PACKET_HANDLE
-  modifyParameters(receive_packet.autoaim_status, receive_packet.my_team);
-#endif
 }
 
-void InformationNode::HandleUploadCMD_2([[maybe_unused]]const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
+void InformationNode::HandleUploadCMD_2(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
 {
-#if USE_DOUBLE_PACKET_HANDLE
-  UploadCMD_2 receive_packet;
-  if (data.size() != sizeof(receive_packet))
-  {
-    RCLCPP_ERROR(
-      this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(2)",
-      data.size(), sizeof(receive_packet));
-    return;
-  }
-  std::copy(
-    data.begin(),
-    data.end(),
-    reinterpret_cast<uint8_t *>(&receive_packet));
-  
-  modifyParameters(receive_packet.autoaim_status, receive_packet.my_team);
-#else
   UploadCMD_2 receive_packet;
   if (data.size() != sizeof(receive_packet))
   {
@@ -72,7 +52,7 @@ void InformationNode::HandleUploadCMD_2([[maybe_unused]]const rclcpp::Time& rece
     // TF2 Publish
     geometry_msgs::msg::TransformStamped t;
     t.header.stamp = receive_stamp
-    - rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1.0e-3);
+    - rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1e-3);
     t.header.frame_id = "odom_frame";
     t.child_frame_id = "gimbal_frame";
     tf2::Quaternion q(
@@ -94,10 +74,12 @@ void InformationNode::HandleUploadCMD_2([[maybe_unused]]const rclcpp::Time& rece
     debug_dt_->publish(_dt);
 
     imu_msg.header.frame_id = "IMU";
-    imu_msg.header.stamp = receive_stamp -
+    imu_msg.header.stamp =
+      receive_stamp -
       rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1e-3);
+
     tf2::Quaternion q(
-      receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, -receive_packet.q_w);
+      receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
     q.normalize();
 
     imu_msg.orientation = tf2::toMsg(q);
@@ -110,14 +92,10 @@ void InformationNode::HandleUploadCMD_2([[maybe_unused]]const rclcpp::Time& rece
 
     pub_imu_->publish(imu_msg);
   }
-
-  modifyParameters(receive_packet.autoaim_status, receive_packet.my_team);
-#endif
 }
 
-void InformationNode::HandleUploadCMD_3(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
+void InformationNode::HandleUploadCMD_3([[maybe_unused]]const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
 {
-#if USE_DOUBLE_PACKET_HANDLE
   UploadCMD_3 receive_packet;
   if (data.size() != sizeof(receive_packet))
   {
@@ -127,57 +105,11 @@ void InformationNode::HandleUploadCMD_3(const rclcpp::Time& receive_stamp, const
     return;
   }
   std::copy(
-    data.begin(), data.end(),
+    data.begin(),
+    data.end(),
     reinterpret_cast<uint8_t *>(&receive_packet));
-
-  {
-    // TF2 Publish
-    geometry_msgs::msg::TransformStamped t;
-    t.header.stamp = receive_stamp
-    - rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1.0e-3);
-    t.header.frame_id = "odom_frame";
-    t.child_frame_id = "gimbal_frame";
-    tf2::Quaternion q(
-      receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
-    q.normalize();
-    t.transform.rotation = tf2::toMsg(q);
-    tf2_broadcaster_->sendTransform(t);
-
-    std_msgs::msg::Float64 dt;
-    dt.data = receive_packet.INSTimeCost;
-    debug_dt_->publish(dt);
-  }
-
-  {
-    sensor_msgs::msg::Imu imu_msg;
-
-    std_msgs::msg::Float64 _dt;
-    _dt.data = receive_packet.INSTimeCost;
-    debug_dt_->publish(_dt);
-
-    imu_msg.header.frame_id = "IMU";
-    imu_msg.header.stamp = receive_stamp -
-      rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1e-3);
-    tf2::Quaternion q(
-      receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, -receive_packet.q_w);
-    q.normalize();
-
-    imu_msg.orientation = tf2::toMsg(q);
-    imu_msg.linear_acceleration.x = receive_packet.accel[0];
-    imu_msg.linear_acceleration.y = receive_packet.accel[1];
-    imu_msg.linear_acceleration.z = receive_packet.accel[2];
-    imu_msg.angular_velocity.x = receive_packet.gyro[0];
-    imu_msg.angular_velocity.y = receive_packet.gyro[1];
-    imu_msg.angular_velocity.z = receive_packet.gyro[2];
-
-    pub_imu_->publish(imu_msg);
-  }
-
-  modifyParameters(receive_packet.autoaim_status, receive_packet.my_team);
-#else
-  RCL_UNUSED(receive_stamp);
-  RCL_UNUSED(data);
-#endif
+  
+  modifyParameters(receive_packet.autoaim_mode, receive_packet.my_team);
 }
 
 void InformationNode::modifyParameters(uint8_t autoaim_status, uint8_t my_team)
@@ -203,11 +135,5 @@ void InformationNode::modifyParameters(uint8_t autoaim_status, uint8_t my_team)
   camera_param_client_modify_->set_parameters({
     rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo : rune_expo),
     rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain : rune_gain)});
-
-  // const bool enemy_sentry_invincible = receive_packet.IsEnemySentryInvincible == 1U ? true : false;
-  // const bool allow_attack_outpost = receive_packet.AllowToAttackOutpost == 1U ? true : false;
-  // fc_param_client_modify_->set_parameters({
-  //   rclcpp::Parameter("enemy_sentry_invincible", enemy_sentry_invincible),
-  //   rclcpp::Parameter("allow_attack_outpost", allow_attack_outpost)});
 }
 } // namespace rm
