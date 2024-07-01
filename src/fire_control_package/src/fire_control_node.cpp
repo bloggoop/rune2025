@@ -647,7 +647,7 @@ void FireControlNode::controlGimbalCallback()
   send_packet.pitch = static_cast<float>(target_gimbal_orientation.pitch);
   send_packet.health_check = 1;
   send_packet.target_state = 1;
-
+  send_packet.target_label = id_lock_ + 1U;
   serial_data.cmd = 1;
   serial_data.data.resize(sizeof(send_packet));
   std::copy(
@@ -661,6 +661,7 @@ void FireControlNode::sendHealthCheck()
   DownloadCMD_1 send_packet{};
   drivers_interfaces::msg::SerialData serial_data;
   send_packet.target_state = 0;
+  send_packet.target_label = 0;
   send_packet.health_check = 1;
   serial_data.cmd = 1;
   serial_data.data.resize(sizeof(send_packet));

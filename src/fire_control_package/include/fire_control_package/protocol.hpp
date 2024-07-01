@@ -80,6 +80,7 @@ struct UploadCMD_3
  * @brief 自瞄信息上传协议
  *
  * @param target_state 0: 没有捕获目标, 1: 捕获目标
+ * @param target_label 锁定的目标
  * @param allow_shoot 0: 停火, 1: 开火
  * @param shoot_frequency 射击频率(不一定是真的)
  * @param yaw 单位: rad
@@ -89,6 +90,7 @@ struct UploadCMD_3
 struct DownloadCMD_1
 {
   uint8_t target_state;    // 0: 没有捕获目标， 1: 捕获目标
+  uint8_t target_label;    // 锁定的目标
   uint8_t allow_shoot;     // 0: 停火， 1: 开火
   uint8_t shoot_frequency; // 射击频率(不一定是真的)
   float yaw;               // rad
