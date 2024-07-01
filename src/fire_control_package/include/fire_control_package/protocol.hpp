@@ -1,6 +1,6 @@
 /*
  * @Author: Vergissmeinnicht zjz0@outlook.com
- * @Date: 2024-00-19 22:36:05
+ * @Date: 2024-07-01 22:36:05
  * @LastEditors: Vergissmeinnicht zjz0@outlook.com
  * @FilePath: src/fire_control_package/include/fire_control_package/protocol.hpp
  * @Description: Serial Protocol.
@@ -13,52 +13,88 @@
 
 namespace rm
 {
-  struct UploadCMD_1
-  {
-    float INSTimeCost{};
-    float q_w{};
-    float q_x{};
-    float q_y{};
-    float q_z{};
-    uint8_t autoaim_status{};
-    uint8_t my_team{};
-    uint8_t AllowToAttackOutpost{};
-    uint8_t IsEnemySentryInvincible{};
-  } __attribute__((__packed__));
+// Serial Communication Protocol
+/**
+ * @author Zheng Junzhe
+ * @version 1.0.0
+ * @brief 基础下传协议，仅包含需要高FPS发送的信息
+ * @warning 禁止更改
+ *
+ * @param INSTimeCost from BMI088_Read to CDC_Send2miniPC_Data Time cost, in milliseconds
+ * @param q_w Quaternion w
+ * @param q_x Quaternion x
+ * @param q_y Quaternion y
+ * @param q_z Quaternion z
+ */
+struct UploadCMD_1
+{
+  float INSTimeCost; // from BMI088_Read to CDC_Send2miniPC_Data Time cost, in milliseconds
+  float q_w;         // Quaternion w
+  float q_x;         // Quaternion x
+  float q_y;         // Quaternion y
+  float q_z;         // Quaternion z
+} __attribute__((__packed__));
 
-  struct UploadCMD_2
-  {
-    float INSTimeCost{};
-    float q_w{};
-    float q_x{};
-    float q_y{};
-    float q_z{};
-    float accel[3]{};
-    float gyro[3]{};
-    float cov_meas[9]{};
-  } __attribute__((__packed__));
+/**
+ * @author Zheng Junzhe
+ * @version 1.0.0
+ * @brief 标定下传协议，仅在标定时使用，不应上场
+ * @warning 禁止更改
+ *
+ * @param INSTimeCost from BMI088_Read to CDC_Send2miniPC_Data Time cost, in milliseconds
+ * @param q_w Quaternion w
+ * @param q_x Quaternion x
+ * @param q_y Quaternion y
+ * @param q_z Quaternion z
+ * @param accel INS accel
+ * @param gyro INS gyro
+ */
+struct UploadCMD_2
+{
+  float INSTimeCost; // from BMI088_Read to CDC_Send2miniPC_CI_Cali_Data Time cost, in milliseconds
+  float q_w;         // Quaternion w
+  float q_x;         // Quaternion x
+  float q_y;         // Quaternion y
+  float q_z;         // Quaternion z
+  float accel[3];    // INS accel
+  float gyro[3];     // INS gyro
+} __attribute__((__packed__));
 
-  struct DownloadCMD_1
-  {
-    uint8_t target_status = 0;
-    uint8_t allow_shoot = 0;  // 0: not allowed, 1: allowed
-    uint8_t shoot_frequency{}; // p.s. 限幅使用
-    float   yaw{};
-    float   pitch{};
-    uint8_t health_check{};
-  } __attribute__((__packed__));
-
-  struct DownloadCMD_2
-  {
-    uint8_t TgtStatus{};
-    uint16_t PH1{};
-    float Yaw{};
-    float Pitch{};
-    uint32_t posPredictTrackingCount{};
-    uint16_t PH2{};
-    uint8_t PH3{};
-  } __attribute__((__packed__));
+/**
+ * @author Zheng Junzhe
+ * @version 1.0.0
+ * @brief 裁判系统信息下传协议
+ *
+ * @param autoaim_mode 自瞄模式 (normal: 0x00, autoaim: 0x01, small_rune: 0x02, big_rune: 0x03)
+ * @param my_team 我方队伍颜色 (Red: 0x1F, Blue: 0xF1)
+ */
+struct UploadCMD_3
+{
+  uint8_t autoaim_mode; // 自瞄模式
+  uint8_t my_team;      // 我方队伍颜色
+} __attribute__((__packed__));
+  
+/**
+ * @author Zheng Junzhe
+ * @version 1.0.0
+ * @brief 自瞄信息上传协议
+ *
+ * @param target_state 0: 没有捕获目标, 1: 捕获目标
+ * @param allow_shoot 0: 停火, 1: 开火
+ * @param shoot_frequency 射击频率(不一定是真的)
+ * @param yaw 单位: rad
+ * @param pitch 单位: rad
+ * @param health_check 健康检测
+ */
+struct DownloadCMD_1
+{
+  uint8_t target_state;    // 0: 没有捕获目标， 1: 捕获目标
+  uint8_t allow_shoot;     // 0: 停火， 1: 开火
+  uint8_t shoot_frequency; // 射击频率(不一定是真的)
+  float yaw;               // rad
+  float pitch;             // rad
+  uint8_t health_check;    // 健康检测
+} __attribute__((__packed__));
 }
 
-
-#endif //PROTOCOL_HPP
+#endif // PROTOCOL_HPP
