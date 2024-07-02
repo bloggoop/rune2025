@@ -366,7 +366,7 @@ void FireControlNode::controlGimbalCallback()
   EulerAngle target_gimbal_orientation = now_gimbal_orientation; // 云台的目标姿态
   
   // 使用的Tracker模型
-  TrackerModelType model_type = TrackerModelType::CV_MODEL;
+  // TrackerModelType model_type = TrackerModelType::CV_MODEL;
 
   // Send DownLoad
   DownloadCMD_1 send_packet;
@@ -382,6 +382,7 @@ void FireControlNode::controlGimbalCallback()
     if (spinning_target.is_ok == false && linear_target.is_ok == false) // 两个滤波器都没有对应编号的装甲板数据
     {
       id_lock_ = -1;
+      model_type = TrackerModelType::CV_MODEL;
       sendHealthCheck();
       return;
     }
@@ -395,7 +396,7 @@ void FireControlNode::controlGimbalCallback()
       const double deltaTheta = std::abs(spinSpeed * linear_target.bullet_flight_time);
       const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
       if (
-        recentLinearChangeCnt >= 16 ||
+        recentLinearChangeCnt >= ((use_tracker_model == TrackerModel::CV_MODEL)? 12 : 4)  ||
         deltaTheta > deg2rad(40) ||
         (deltaTheta > deg2rad(20) && id_lock_ == 6))
       {
@@ -591,10 +592,14 @@ void FireControlNode::controlGimbalCallback()
   {  // debug
     std_msgs::msg::Float64 yaw_msg;
     yaw_msg.data = rad2deg(target_gimbal_orientation.yaw);
+    std_msgs::msg::Float64 use_which_msg;
+    int use_which = static_cast<int>(use_tracker_model);
+    use_which_msg.data = static_cast<double>(use_which);
     std_msgs::msg::Float64 pitch_msg;
     pitch_msg.data = rad2deg(target_gimbal_orientation.pitch);
     pub_debug_yaw_->publish(yaw_msg);
     pub_debug_pitch_->publish(pitch_msg);
+    pub_debug_use_which_->publish(use_which_msg);
   }
 
   target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
