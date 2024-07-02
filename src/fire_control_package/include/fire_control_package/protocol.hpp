@@ -76,8 +76,8 @@ struct UploadCMD_3
   
 /**
  * @author Zheng Junzhe
- * @version 1.0.0
- * @brief 自瞄信息上传协议
+ * @version 1.1.0
+ * @brief 自瞄信息下载协议
  *
  * @param target_state 0: 没有捕获目标, 1: 捕获目标
  * @param target_label 锁定的目标
@@ -85,17 +85,19 @@ struct UploadCMD_3
  * @param shoot_frequency 射击频率(不一定是真的)
  * @param yaw 单位: rad
  * @param pitch 单位: rad
+ * @param autoaim_debug_show 自瞄调试信息
  * @param health_check 健康检测
  */
 struct DownloadCMD_1
 {
-  uint8_t target_state;    // 0: 没有捕获目标， 1: 捕获目标
-  uint8_t target_label;    // 锁定的目标
-  uint8_t allow_shoot;     // 0: 停火， 1: 开火
-  uint8_t shoot_frequency; // 射击频率(不一定是真的)
-  float yaw;               // rad
-  float pitch;             // rad
-  uint8_t health_check;    // 健康检测
+  uint8_t target_state;        // 0: 没有捕获目标， 1: 捕获目标
+  uint8_t target_label;        // 锁定的目标
+  uint8_t allow_shoot;         // 0: 停火， 1: 开火
+  uint8_t shoot_frequency;     // 射击频率(不一定是真的)
+  float yaw;                   // rad
+  float pitch;                 // rad
+  uint16_t autoaim_debug_show; // 自瞄调试信息
+  uint8_t health_check;        // 健康检测
 } __attribute__((__packed__));
 }
 
