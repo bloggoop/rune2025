@@ -593,7 +593,7 @@ void FireControlNode::controlGimbalCallback()
     std_msgs::msg::Float64 yaw_msg;
     yaw_msg.data = rad2deg(target_gimbal_orientation.yaw);
     std_msgs::msg::Float64 use_which_msg;
-    int use_which = static_cast<int>(use_tracker_model);
+    int use_which = static_cast<int>(model_type);
     use_which_msg.data = static_cast<double>(use_which);
     std_msgs::msg::Float64 pitch_msg;
     pitch_msg.data = rad2deg(target_gimbal_orientation.pitch);
