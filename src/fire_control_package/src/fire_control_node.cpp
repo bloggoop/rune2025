@@ -396,7 +396,7 @@ void FireControlNode::controlGimbalCallback()
       const double deltaTheta = std::abs(spinSpeed * linear_target.bullet_flight_time);
       const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
       if (
-        recentLinearChangeCnt >= ((model_type == TrackerModel::CV_MODEL)? 12 : 4)  ||
+        recentLinearChangeCnt >= ((model_type == TrackerModelType::CV_MODEL)? 12 : 4)  ||
         deltaTheta > deg2rad(40) ||
         (deltaTheta > deg2rad(20) && id_lock_ == 6))
       {
