@@ -81,7 +81,8 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
     this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimYaw", 10);
   pub_debug_spin_shootid_ =
     this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimShootId", 10);
-
+  pub_debug_use_which_ =  
+    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/useWhich", 10);
   // TF2
   tf2_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
   tf2_buffer_->setUsingDedicatedThread(true);
@@ -389,15 +390,11 @@ void FireControlNode::controlGimbalCallback()
     if (spinning_target.is_ok == false && linear_target.is_ok == true) model_type = TrackerModelType::CV_MODEL;
     if (spinning_target.is_ok == true && linear_target.is_ok == true) // 两个滤波器都有对应编号的装甲板数据
     {
-      // TODO: 有很大问题
-      const double spinSpeed = spinning_target.aim_armor_hit_state.dtheta;
-      // TODO: deltaTheta 此参数应该可调
-      const double deltaTheta = std::abs(spinSpeed * linear_target.bullet_flight_time);
+      const double spinSpeed = std::abs(spinning_target.aim_armor_hit_state.dtheta);
       const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
       if (
-        recentLinearChangeCnt >= 16 ||
-        deltaTheta > deg2rad(40) ||
-        (deltaTheta > deg2rad(20) && id_lock_ == 6))
+        recentLinearChangeCnt >= 3 &&
+        spinSpeed >= ((model_type == TrackerModelType::CV_MODEL)?  deg2rad(100) :  deg2rad(30)))
       {
         model_type = TrackerModelType::SPINNING_MODEL;
       }
@@ -595,6 +592,9 @@ void FireControlNode::controlGimbalCallback()
     pitch_msg.data = rad2deg(target_gimbal_orientation.pitch);
     pub_debug_yaw_->publish(yaw_msg);
     pub_debug_pitch_->publish(pitch_msg);
+    std_msgs::msg::Float64 use_which_msg;
+    use_which_msg.data = static_cast<double>(model_type);
+    pub_debug_use_which_->publish(use_which_msg);
   }
 
   target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
