@@ -7,7 +7,6 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
 : Node("information_node", options)
 {
   RCLCPP_INFO(this->get_logger(), "Information Node start...");
-  RCLCPP_WARN_EXPRESSION(this->get_logger(), USE_DOUBLE_PACKET_HANDLE, "Use Double Packet Handle.");
   RCLCPP_INFO(this->get_logger(), "Update Params...");
   declareParams();
   checkParams();
@@ -70,7 +69,7 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
     std::make_shared<AsyncParametersClientModify>(this, "fire_control_package");
   rune_reco_param_client_modify_ =
     std::make_shared<AsyncParametersClientModify>(this, "/rune/recognition_node");
-  rune_fc_param_client_modify_ =
+  rune_pre_param_client_modify_ =
     std::make_shared<AsyncParametersClientModify>(this, "/rune/prediction_node");
   camera_param_client_modify_ =
     std::make_shared<AsyncParametersClientModify>(this, "hk_camera");

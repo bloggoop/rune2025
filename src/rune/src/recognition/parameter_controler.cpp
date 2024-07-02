@@ -19,6 +19,8 @@ void RecognitionNode::declareParams()
       this->declare_parameter<bool>("debug_con_img", debug_params_->con_img_);
     debug_params_->rec_img_ =
       this->declare_parameter<bool>("debug_rec_img", debug_params_->rec_img_);
+    debug_params_->show_err_contours_ = 
+      this->declare_parameter<bool>("show_err_contours", debug_params_->show_err_contours_);
     debug_params_->record_rec_img_ =
       this->declare_parameter<bool>("record_rec_img", debug_params_->record_rec_img_);
     debug_params_->show_pnp =
@@ -103,6 +105,7 @@ void RecognitionNode::updateParams()
     debug_params_->rec_img_        = this->get_parameter("debug_rec_img").as_bool();
     debug_params_->record_rec_img_ = this->get_parameter("record_rec_img").as_bool();
     debug_params_->show_pnp        = this->get_parameter("debug_show_pnp").as_bool();
+    debug_params_->show_err_contours_ = this->get_parameter("show_err_contours").as_bool();
 
     /* rune params */
     rune_params_->BinaryThres_Blue    = this->get_parameter("BinaryThres_Blue").as_double();

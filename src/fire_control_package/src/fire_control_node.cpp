@@ -366,7 +366,7 @@ void FireControlNode::controlGimbalCallback()
   EulerAngle target_gimbal_orientation = now_gimbal_orientation; // 云台的目标姿态
   
   // 使用的Tracker模型
-  // TrackerModelType model_type = TrackerModelType::CV_MODEL;
+  TrackerModelType model_type = TrackerModelType::CV_MODEL;
 
   // Send DownLoad
   DownloadCMD_1 send_packet;
@@ -382,7 +382,6 @@ void FireControlNode::controlGimbalCallback()
     if (spinning_target.is_ok == false && linear_target.is_ok == false) // 两个滤波器都没有对应编号的装甲板数据
     {
       id_lock_ = -1;
-      model_type = TrackerModelType::CV_MODEL;
       sendHealthCheck();
       return;
     }
@@ -595,11 +594,11 @@ void FireControlNode::controlGimbalCallback()
     std_msgs::msg::Float64 use_which_msg;
     int use_which = static_cast<int>(model_type);
     use_which_msg.data = static_cast<double>(use_which);
+
     std_msgs::msg::Float64 pitch_msg;
     pitch_msg.data = rad2deg(target_gimbal_orientation.pitch);
     pub_debug_yaw_->publish(yaw_msg);
     pub_debug_pitch_->publish(pitch_msg);
-    pub_debug_use_which_->publish(use_which_msg);
   }
 
   target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
@@ -651,8 +650,8 @@ void FireControlNode::controlGimbalCallback()
   send_packet.yaw = static_cast<float>(target_gimbal_orientation.yaw);
   send_packet.pitch = static_cast<float>(target_gimbal_orientation.pitch);
   send_packet.health_check = 1;
-  send_packet.target_status = 1;
-
+  send_packet.target_state = 1;
+  send_packet.target_label = id_lock_ + 1U;
   serial_data.cmd = 1;
   serial_data.data.resize(sizeof(send_packet));
   std::copy(
@@ -665,7 +664,8 @@ void FireControlNode::sendHealthCheck()
 {
   DownloadCMD_1 send_packet{};
   drivers_interfaces::msg::SerialData serial_data;
-  send_packet.target_status = 0;
+  send_packet.target_state = 0;
+  send_packet.target_label = 0;
   send_packet.health_check = 1;
   serial_data.cmd = 1;
   serial_data.data.resize(sizeof(send_packet));

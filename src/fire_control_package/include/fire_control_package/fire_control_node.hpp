@@ -225,7 +225,7 @@ private:
   bool enemy_sentry_invincible_ = true;
   // Allow to Attack Outpost
   bool allow_attack_outpost_ = true;
-  TrackerModelType model_type = TrackerModelType::CV_MODEL;
+
   ShootEvaluationParams shoot_params_;
   ShootFrequency shoot_freq_;
 
@@ -323,7 +323,7 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimz_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimyaw_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_shootid_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_use_which_;
+
   constexpr inline double rad2deg(double rad) { return rad / M_PI * 180.0; }
   constexpr inline double deg2rad(double deg) { return deg / 180.0 * M_PI; }
   static inline double std_rad(double angle)
