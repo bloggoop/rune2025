@@ -204,6 +204,7 @@ public:
     bool rec_img_        = true;  /**< 是否显示识别图*/
     bool record_rec_img_ = false; /**< 录制识别图*/
     bool show_pnp        = true;  /**< 是否显示pnp解算目标坐标轴*/
+    bool show_err_contours_ = true;  /**< 是否显示错误轮廓*/
   };
 
 private:
@@ -271,6 +272,42 @@ private:
 
   double getAngle(const cv::Point2f & center, const cv::Point2f & p1, const cv::Point2f & p2);
 
+  /**
+   * @brief 在图像上绘制识别错误的轮廓和相关参数
+   *
+   * @param img 输入的图像，轮廓将在此图像上绘制
+   * @param Contour 要绘制的轮廓点集
+   * @param TextLeftCenter 文本左上角中心点坐标，用于确定文本位置
+   * @param param_name 错误参数名
+   * @param value 相关参数值
+   */
+  static inline void
+  drawWrongContours(
+    bool                           is_draw,
+    cv::Mat                      & img,
+    const std::vector<cv::Point> & Contour,
+    const cv::Point2f            & TextLeftCenter,
+    const std::string            & param_name,
+    const double                   value)
+  {
+    if (is_draw)
+    {
+      std::vector<std::vector<cv::Point>> wrongContours;
+      wrongContours.push_back(Contour);
+      cv::drawContours(img, wrongContours, -1, cv::Scalar(144, 238, 144), 1);
+      cv::putText(
+        img,
+        param_name + ": " + std::to_string(value),
+        cv::Point2f(TextLeftCenter.x - 40, TextLeftCenter.y - 5),
+        cv::FONT_HERSHEY_SIMPLEX,
+        0.6,
+        cv::Scalar(255, 255, 255),
+        1,
+        4);
+      wrongContours.pop_back();
+    }
+  }
+
   template <typename T>
   double square(const T & p) const
   {
@@ -286,13 +323,18 @@ private:
   /**
    * @brief Used to compute the dot product of vector cross products
    *        val < 0 -> CW (p1 to p2)
-   *        val > 0 -> CCW (p1 to p2)0
+   *        val > 0 -> CCW (p1 to p2)
    *        val = 0 -> collineation
+   * 
+   * @tparam T cv::Vec2f or cv::Vec2d
+   * @param p1 vector_1
+   * @param p2 vector_2
+   * @return double: The dot product of the cross product
    */
   template <typename T>
   double crossProduct(const T & p1, const T &p2) const
   {
-    return p1.x * p2.y - p1.y * p2.x;
+    return p1[0] * p2[1] - p1[1] * p2[0];
   }
 };
 }  // namespace rune
