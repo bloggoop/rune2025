@@ -656,6 +656,10 @@ void FireControlNode::controlGimbalCallback()
     autoaim_debug.set(0, fire_command == FireCommand::OPEN_FIRE);
     autoaim_debug.set(1, autoaim_mode_ == "autoaim");
     autoaim_debug.set(2, model_type == TrackerModelType::CV_MODEL);
+    for (int unit_id = 0; unit_id < 8; ++unit_id)
+    {
+      autoaim_debug.set(3 + unit_id, spinning_target_status_.tracked_units.at(unit_id).is_tracked);
+    }
     send_packet.autoaim_debug_show = static_cast<std::uint16_t>(autoaim_debug.to_ulong());
   }
 
@@ -679,6 +683,10 @@ void FireControlNode::sendHealthCheck()
     std::bitset<16> autoaim_debug;
     autoaim_debug.reset();
     autoaim_debug.set(1, autoaim_mode_ == "autoaim");
+    for (int unit_id = 0; unit_id < 8; ++unit_id)
+    {
+      autoaim_debug.set(3 + unit_id, spinning_target_status_.tracked_units.at(unit_id).is_tracked);
+    }
     send_packet.autoaim_debug_show = static_cast<std::uint16_t>(autoaim_debug.to_ulong());
   }
   serial_data.cmd = 1;
