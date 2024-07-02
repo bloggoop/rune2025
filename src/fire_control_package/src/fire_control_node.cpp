@@ -674,6 +674,13 @@ void FireControlNode::sendHealthCheck()
   send_packet.target_state = 0;
   send_packet.target_label = 0;
   send_packet.health_check = 1;
+  // debug show on 操作手客户端
+  {
+    std::bitset<16> autoaim_debug;
+    autoaim_debug.reset();
+    autoaim_debug.set(1, autoaim_mode_ == "autoaim");
+    send_packet.autoaim_debug_show = static_cast<std::uint16_t>(autoaim_debug.to_ulong());
+  }
   serial_data.cmd = 1;
   serial_data.data.resize(sizeof(send_packet));
   std::copy(
