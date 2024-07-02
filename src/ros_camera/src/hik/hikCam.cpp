@@ -48,7 +48,13 @@ public:
   using TimeP          = rclcpp::Time;
   explicit HKCam(const rclcpp::NodeOptions & options);
   ~HKCam();
-
+  //=========================record===========================
+  std::mutex mtx;
+  std::thread record_thread_;
+  std::condition_variable cv_for_record;
+  std::string getCurrentDate();
+  cv::Mat transBuf;
+  bool record_flag_=true;
 private:
 
   std::ofstream debug_out_time_file_;
@@ -73,7 +79,6 @@ private:
   OnSetParametersCallbackHandle::SharedPtr params_callback_handle_;
   std::thread catpure_thread_;
   rmw_qos_profile_t qos;
-
   SetRes parametersCallback(const std::vector<rclcpp::Parameter> & parameters);
   void declareParams();
 
@@ -96,6 +101,7 @@ private:
   MV_FRAME_OUT out_frame_;
   MV_CC_PIXEL_CONVERT_PARAM convertParam;
   void captureFunc();
+  void recordFunc();
   int64 computeDif(const int cnt = 3);
   SetRes setExpo(const double expo_us);
   SetRes setGain(const double gain_db);
@@ -147,7 +153,10 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
   RCLCPP_INFO(this->get_logger(), "Openning HK Camera.");
   pkg_path_ = ament_index_cpp::get_package_share_directory("ros_camera");
   declareParams();  // noexcept
-
+  //======================record=================
+  {
+    if(record_flag_)transBuf=cv::Mat(cv::Size(width_,height_),CV_8UC3);
+  }
   //====================== list cameras =======================
   {
     MV_CC_DEVICE_INFO_LIST deviceList;
@@ -295,10 +304,13 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
     std::bind(&HKCam::parametersCallback, this, std::placeholders::_1));
 
   catpure_thread_ = std::thread(&HKCam::captureFunc, this);
+  if(record_flag_)record_thread_ =std::thread(&HKCam::recordFunc,this);
 }
 void HKCam::captureFunc()
 {
   static time_t pret = time(NULL);
+  static time_t pret_for_record = time(NULL);
+
   static int tmpCnt  = 0;
   static int imgCnt  = 0;
 
@@ -359,6 +371,16 @@ void HKCam::captureFunc()
       auto t4 = std::chrono::high_resolution_clock::now();
       camera_pub_.publish(img_, camera_info_msg_);
       auto t5 = std::chrono::high_resolution_clock::now();
+      
+      if(record_flag_)
+      {
+        time_t nowt_for_record = time(NULL);
+        if(nowt_for_record-pret_for_record>=1/60)
+        {
+          memcpy(transBuf.data, img_.data.data(), width_ * height_ * 3);
+          cv_for_record.notify_one();
+        }
+      }
       // const double now_time =
       //   img_.header.stamp.sec * 1.0e3 + img_.header.stamp.nanosec * 1.0e-6; /**< ms*/
       // RCLCPP_INFO(this->get_logger(), "camera time stamp: %lf ms", now_time);
@@ -404,7 +426,48 @@ void HKCam::captureFunc()
     }
   }
 }
+void HKCam::recordFunc()
+{
+  std::this_thread::sleep_for(std::chrono::milliseconds(5000));
+  std::string file_path="/workspace/AutoAim/"+getCurrentDate();
+  cv::VideoWriter recorder;
+  // cv::Mat recordBuf=cv::Mat(cv::Size(width_,height_),CV_8UC3);
+  recorder.open(file_path,
+                cv::CAP_ANY,
+                cv::VideoWriter::fourcc('M','J','P','G'), //'D', 'I', 'V', 'X' 也比较小
+                60,
+                cv::Size(width_,height_),
+                true);
+  std::unique_lock<std::mutex> waitLock(mtx);
+  while (rclcpp::ok())
+  {
+    if(cv_for_record.wait_for(waitLock,std::chrono::milliseconds(300))==std::cv_status::timeout)
+    {
+      recorder.release();
+      return;
+    }
+    if(waitLock.owns_lock())waitLock.unlock();
 
+    recorder<<transBuf;
+  }
+}
+std::string HKCam::getCurrentDate()
+{
+    // 获取当前时间点
+    auto now = std::chrono::system_clock::now();
+
+    // 转换为 time_t 类型，以便使用 std::localtime 进行格式化
+    std::time_t now_time_t = std::chrono::system_clock::to_time_t(now);
+
+    // 使用 std::localtime 将 time_t 转换为 tm 结构体
+    std::tm now_tm = *std::localtime(&now_time_t);
+
+    // 使用 stringstream 格式化日期
+    std::ostringstream oss;
+    oss << std::put_time(&now_tm, "%Y-%m-%d"); // 格式为 YYYY-MM-DD
+
+    return oss.str();
+}
 HKCam::SetRes HKCam::setExpo(const double expo_us)
 {
   rcl_interfaces::msg::SetParametersResult result;
