@@ -445,8 +445,8 @@ void FireControlNode::controlGimbalCallback()
           spinning_target.aim_armor_hit_state.dtheta,
           aim_target_horizontal_dist);
         
-        target_gimbal_orientation.yaw += yaw_offset;
-        target_gimbal_orientation.pitch += pitch_offset;
+        target_gimbal_orientation.yaw += deg2rad(yaw_offset);
+        target_gimbal_orientation.pitch += deg2rad(pitch_offset);
       }
 
       const bool is_gimbal_orientation_in_allowable_range =
