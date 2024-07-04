@@ -53,8 +53,7 @@ public:
   std::thread record_thread_;
   std::condition_variable cv_for_record;
   std::string getCurrentDate();
-  cv::Mat transBuf;
-  static constexpr bool record_flag_=false;
+  static constexpr bool record_flag_=true;
 private:
 
   std::ofstream debug_out_time_file_;
@@ -154,10 +153,6 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
   pkg_path_ = ament_index_cpp::get_package_share_directory("ros_camera");
   declareParams();  // noexcept
   img_ptr_=std::make_shared<sensor_msgs::msg::Image>();
-  //======================record=================
-  {
-    if constexpr (record_flag_)transBuf=cv::Mat(cv::Size(1440,1080),CV_8UC3);
-  }
   //====================== list cameras =======================
   {
     MV_CC_DEVICE_INFO_LIST deviceList;
@@ -388,16 +383,6 @@ void HKCam::captureFunc()
       camera_pub_.publish((*img_ptr_), camera_info_msg_);
       // auto t5 = std::chrono::high_resolution_clock::now();
 
-      // if constexpr (record_flag_)
-      // {
-      //   time_t nowt_for_record = time(NULL);
-      //   if(nowt_for_record-pret_for_record>=1/RECORD_FPS_)
-      //   {
-      //     memcpy(transBuf.data, img_.data.data(), width_ * height_ * 3);
-      //     cv_for_record.notify_one();
-      //   }
-      //   pret_for_record = nowt_for_record;
-      // }
       // const double now_time =
       //   img_.header.stamp.sec * 1.0e3 + img_.header.stamp.nanosec * 1.0e-6; /**< ms*/
       // RCLCPP_INFO(this->get_logger(), "camera time stamp: %lf ms", now_time);
@@ -446,12 +431,12 @@ void HKCam::captureFunc()
 void HKCam::recordFunc()
 {
   std::this_thread::sleep_for(std::chrono::milliseconds(5000));
-  std::string file_path="/workspace/Sentry_AutoSystem/record/"+getCurrentDate()+".mp4";
+  std::string file_path="/workspace/AutoAim/record/"+getCurrentDate()+".mp4";
   cv::VideoWriter recorder;
   // cv::Mat recordBuf=cv::Mat(cv::Size(width_,height_),CV_8UC3);
   recorder.open(file_path,
                 cv::CAP_ANY,
-                cv::VideoWriter::fourcc('M','P','4','V'),
+                cv::VideoWriter::fourcc('m','p','4','v'),
                 RECORD_FPS_,
                 cv::Size(1440,1080),
                 true);
@@ -487,7 +472,7 @@ std::string HKCam::getCurrentDate()
 
     // 使用 stringstream 格式化日期
     std::ostringstream oss;
-    oss << std::put_time(&now_tm, "%Y-%m-%d"); // 格式为 YYYY-MM-DD
+    oss << std::put_time(&now_tm, "%Y-%m-%d_%H-%M"); // 格式为 YYYY-MM-DD_HH-MM
 
     return oss.str();
 }
@@ -549,6 +534,10 @@ HKCam::~HKCam()
   if (catpure_thread_.joinable())
   {
     catpure_thread_.join();
+  }
+  if (record_thread_.joinable())
+  {
+    record_thread_.join();
   }
   if (hCamera != nullptr)
   {
