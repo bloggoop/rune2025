@@ -430,7 +430,7 @@ void HKCam::captureFunc()
 void HKCam::recordFunc()
 {
   std::this_thread::sleep_for(std::chrono::milliseconds(5000));
-  std::string file_path="/home/phieluh/workspace/AutoAim/record/"+getCurrentDate()+".mp4";
+  std::string file_path="/workspace/AutoAim/record/"+getCurrentDate()+".mp4";
   cv::VideoWriter recorder;
   // cv::Mat recordBuf=cv::Mat(cv::Size(width_,height_),CV_8UC3);
   recorder.open(file_path,
