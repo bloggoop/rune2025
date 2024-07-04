@@ -19,7 +19,7 @@
 
 //HK api
 #include "MvCameraControl.h"
-
+#define RECORD_FPS_ 30
 namespace Pname
 {
 // Parameters' Name
@@ -54,7 +54,7 @@ public:
   std::condition_variable cv_for_record;
   std::string getCurrentDate();
   cv::Mat transBuf;
-  bool record_flag_=true;
+  static constexpr bool record_flag_=true;
 private:
 
   std::ofstream debug_out_time_file_;
@@ -155,7 +155,7 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
   declareParams();  // noexcept
   //======================record=================
   {
-    if(record_flag_)transBuf=cv::Mat(cv::Size(width_,height_),CV_8UC3);
+    if constexpr (record_flag_)transBuf=cv::Mat(cv::Size(1440,1080),CV_8UC3);
   }
   //====================== list cameras =======================
   {
@@ -304,7 +304,7 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
     std::bind(&HKCam::parametersCallback, this, std::placeholders::_1));
 
   catpure_thread_ = std::thread(&HKCam::captureFunc, this);
-  if(record_flag_)record_thread_ =std::thread(&HKCam::recordFunc,this);
+  if constexpr (record_flag_)record_thread_ =std::thread(&HKCam::recordFunc,this);
 }
 void HKCam::captureFunc()
 {
@@ -371,15 +371,16 @@ void HKCam::captureFunc()
       auto t4 = std::chrono::high_resolution_clock::now();
       camera_pub_.publish(img_, camera_info_msg_);
       auto t5 = std::chrono::high_resolution_clock::now();
-      
-      if(record_flag_)
+
+      if constexpr (record_flag_)
       {
         time_t nowt_for_record = time(NULL);
-        if(nowt_for_record-pret_for_record>=1/60)
+        if(nowt_for_record-pret_for_record>=1/RECORD_FPS_)
         {
           memcpy(transBuf.data, img_.data.data(), width_ * height_ * 3);
           cv_for_record.notify_one();
         }
+        pret_for_record = nowt_for_record;
       }
       // const double now_time =
       //   img_.header.stamp.sec * 1.0e3 + img_.header.stamp.nanosec * 1.0e-6; /**< ms*/
@@ -429,15 +430,20 @@ void HKCam::captureFunc()
 void HKCam::recordFunc()
 {
   std::this_thread::sleep_for(std::chrono::milliseconds(5000));
-  std::string file_path="/workspace/AutoAim/"+getCurrentDate();
+  std::string file_path="/home/phieluh/workspace/AutoAim/record/"+getCurrentDate()+".mp4";
   cv::VideoWriter recorder;
   // cv::Mat recordBuf=cv::Mat(cv::Size(width_,height_),CV_8UC3);
   recorder.open(file_path,
                 cv::CAP_ANY,
                 cv::VideoWriter::fourcc('M','J','P','G'), //'D', 'I', 'V', 'X' 也比较小
-                60,
-                cv::Size(width_,height_),
+                RECORD_FPS_,
+                cv::Size(1440,1080),
                 true);
+  if (!recorder.isOpened())
+  {
+    RCLCPP_ERROR(this->get_logger(), "Failed to open video file for recording.");
+    return;
+  }
   std::unique_lock<std::mutex> waitLock(mtx);
   while (rclcpp::ok())
   {
@@ -446,7 +452,7 @@ void HKCam::recordFunc()
       recorder.release();
       return;
     }
-    if(waitLock.owns_lock())waitLock.unlock();
+    // if(waitLock.owns_lock())waitLock.unlock();
 
     recorder<<transBuf;
   }
