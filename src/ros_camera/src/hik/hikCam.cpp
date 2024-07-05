@@ -54,6 +54,8 @@ public:
   std::condition_variable cv_for_record;
   std::string getCurrentDate();
   static constexpr bool record_flag_=true;
+  cv::Mat transBuf;
+  bool unique_flag_=true;
 private:
 
   std::ofstream debug_out_time_file_;
@@ -153,6 +155,10 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
   pkg_path_ = ament_index_cpp::get_package_share_directory("ros_camera");
   declareParams();  // noexcept
   img_ptr_=std::make_shared<sensor_msgs::msg::Image>();
+  //======================record=================
+  {
+    if constexpr (record_flag_)transBuf=cv::Mat(cv::Size(1440,1080),CV_8UC3);
+  }
   //====================== list cameras =======================
   {
     MV_CC_DEVICE_INFO_LIST deviceList;
@@ -327,17 +333,19 @@ void HKCam::captureFunc()
       fail_count_ = 0;
       frame_info_ = out_frame_.stFrameInfo;
 
-      std::lock_guard<std::mutex> g(mtx);
-      
-      if(!img_ptr_.unique())
+      if constexpr (record_flag_)
       {
-        //0.2ms
         // auto t6 = std::chrono::high_resolution_clock::now();
-        img_ptr_.reset(new sensor_msgs::msg::Image());
-        (*img_ptr_).data.resize(height_ * width_ * 3);
-        (*img_ptr_).header.frame_id      = "camera";
-        (*img_ptr_).header.stamp.nanosec = 0;
-        (*img_ptr_).encoding             = "bgr8";
+        std::lock_guard<std::mutex> g(mtx);
+        
+        {
+          //0.2-0.3ms
+          img_ptr_.reset(new sensor_msgs::msg::Image());
+          (*img_ptr_).data.resize(height_ * width_ * 3);
+          (*img_ptr_).header.frame_id      = "camera";
+          (*img_ptr_).header.stamp.nanosec = 0;
+          (*img_ptr_).encoding             = "bgr8";
+        }
         // auto t7 = std::chrono::high_resolution_clock::now();
         // RCLCPP_INFO(this->get_logger(),"%f",(t7-t6).count()*1e-6);
       }
@@ -389,6 +397,7 @@ void HKCam::captureFunc()
       // if(imgCnt % 20 == 0)
       //   RCLCPP_INFO(this->get_logger(), "%.3f %.3f %.3f",
       //   (t1-t0).count()*1e-6, (t3-t2).count()*1e-6, (t5-t4).count()*1e-6);
+      // RCLCPP_INFO(this->get_logger(),"%f",(t0-t4).count()*1e-6);
 
       imgCnt++;
       tmpCnt++;
@@ -445,18 +454,27 @@ void HKCam::recordFunc()
     RCLCPP_ERROR(this->get_logger(), "Failed to open video file for recording.");
     return;
   }
+  double RATE=1/RECORD_FPS_*1e3;
+  auto pret = std::chrono::high_resolution_clock::now();
   while (rclcpp::ok())
   {
-    std::shared_ptr<sensor_msgs::msg::Image> record_ptr_;
+    auto nowt = std::chrono::high_resolution_clock::now();
+    if((nowt-pret).count()*1e-6>=RATE)
     {
-    std::lock_guard<std::mutex> g(mtx);
-    record_ptr_=img_ptr_;
+      pret=nowt;
+      std::shared_ptr<sensor_msgs::msg::Image> record_ptr_;
+      {
+        std::lock_guard<std::mutex> g(mtx);
+        // unique_flag_=false;
+        record_ptr_=img_ptr_;
+        transBuf.data=(*record_ptr_).data.data();
+      }
+      // auto t0 = std::chrono::high_resolution_clock::now();
+      recorder<<transBuf;
+      // unique_flag_=true;
+      // auto t1 = std::chrono::high_resolution_clock::now();
+      // RCLCPP_INFO(this->get_logger(),"%f",(t1-t0).count()*1e-6);
     }
-    //稳定11-12ms
-    // auto t0 = std::chrono::high_resolution_clock::now();
-    recorder<<cv_bridge::toCvShare(record_ptr_, "bgr8")->image;
-    // auto t1 = std::chrono::high_resolution_clock::now();
-    // RCLCPP_INFO(this->get_logger(),"%f",(t1-t0).count()*1e-6);
   }
 }
 std::string HKCam::getCurrentDate()
