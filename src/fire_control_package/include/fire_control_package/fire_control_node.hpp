@@ -45,6 +45,7 @@
 #include "autoaim_sys_interfaces/msg/tracked_spinning_units.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_unit.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_units.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_rune.hpp"
 #include "drivers_interfaces/msg/serial_data.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 
@@ -73,6 +74,12 @@ using namespace drivers_interfaces::msg;
 
 class FireControlNode : public rclcpp::Node
 {
+  /*
+    Sentry: 0
+    Hero: 1
+    Infantry: 2
+  */
+  static constexpr int ROBOT_TYPE = 2;
   struct EulerAngle
   {
     double roll;
@@ -99,61 +106,109 @@ class FireControlNode : public rclcpp::Node
     {"Sentry",  6},
     {"Base",    7},
   };
-  enum ShootFrequency : int8_t
-  {
-    LOW_SHOOT_FREQ = 16,
-    MEDIUM_SHOOT_FREQ = 20,
-    MAX_SHOOT_FREQ = 28
-  };
 
   struct LinearResultUnit
   {
-    bool ok = false;
-    autoaim_sys_interfaces::msg::TargetState status;
-    rclcpp::Time nowStamp;
-    double yaw, pitch, flightTime;
+    bool is_ok = false;
+    rclcpp::Time observe_stamp{};
+    rclcpp::Time now_stamp{};
+    rclcpp::Time hit_stamp{};
+    autoaim_sys_interfaces::msg::TargetState observe_state{};
+    autoaim_sys_interfaces::msg::TargetState now_state{};
+    autoaim_sys_interfaces::msg::TargetState hit_state{};
+    double aim_yaw{};
+    double aim_pitch{};
+    double bullet_flight_time{};
   };
   struct SpinResultUnit
   {
-    bool ok = false;
-    autoaim_sys_interfaces::msg::SpinningState status;
-    rclcpp::Time nowStamp;
-    double yaw, pitch, flightTime;
+    bool is_ok = false;
+    std::string unit_type;
+    autoaim_sys_interfaces::msg::SpinningState observe_state{};
+    autoaim_sys_interfaces::msg::SpinningState now_state{};
+    autoaim_sys_interfaces::msg::SpinningState hit_state{};
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state{}; // 瞄准的装甲板当前时刻的状态
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state{}; // 瞄准的装甲板击中时刻的状态
+    rclcpp::Time observe_stamp{};
+    rclcpp::Time now_stamp{};
+    rclcpp::Time hit_stamp{};
     double relativeAngle;
+    double aim_yaw{};
+    double aim_pitch{};
+    double bullet_flight_time{};
   };
+
+  struct RuneResultUnit
+  {
+    bool is_ok = false;
+    std::string rune_type;
+    [[maybe_unused]] autoaim_sys_interfaces::msg::TargetState observe_state{};
+    [[maybe_unused]] autoaim_sys_interfaces::msg::TargetState now_state{};
+    autoaim_sys_interfaces::msg::TargetState hit_state{};
+    [[maybe_unused]] rclcpp::Time observe_stamp{};
+    [[maybe_unused]] rclcpp::Time now_stamp{};
+    rclcpp::Time hit_stamp{};
+
+    double aim_yaw{};
+    double aim_pitch{};
+    double bullet_flight_time{};
+  };
+  
+
+  struct ShootFrequency
+  {
+    uint8_t low  = 16;
+    uint8_t mid  = 20;
+    uint8_t max = 28;
+  };
+  
 
   struct ShootEvaluationParams
   {
     // 最大弹丸飞行时间, 超过此值则认为难以击中不进行射击
-    const double max_bullet_flight_time = 0.5;
+    double max_bullet_flight_time = 0.5;
     // 安全弹丸飞行时间, 低于此值则认为有极高命中率
-    const double safe_bullet_flight_time = 0.12;
+    double safe_bullet_flight_time = 0.12;
     // 中远距离弹丸飞行时间
-    const double far_bullet_flight_time = 0.35;
+    double far_bullet_flight_time = 0.35;
     // 发弹延迟时间, 单位s
-    const double shoot_delay_time = 0.075;
+    double shoot_delay_time = 0.075;
     // 通讯延迟, 单位s
-    const double serial_delay_time = 0.001;
+    double serial_delay_time = 0.001;
     // 云台跟随目标, 还是瞄中间, 只用于反陀螺
-    const bool gimbal_follow_target = true;
+    bool gimbal_follow_target = true;
     // 当滤波器丢失锁定的目标后, 持续跟踪多久目标
-    const double keep_look_time = 0.5;
+    double keep_look_time = 0.5;
     // 火控, 可接受的yaw偏差百分比
-    const double yaw_allow_dif = 1.2;
+    double yaw_allow_ratio = 1.2;
     // 火控, 可接受的pitch偏差百分比
-    const double pitch_allow_dif = 3.0;
-    const double bullet_speed = 28.0;
+    double pitch_allow_ratio = 3.0;
+    double bullet_speed = 28.0;
     // 调整弹道
-    const double yaw_offset = -0.3;
+    double yaw_offset = -0.3;
     // 调整弹道
-    const double pitch_offset = -0.3;
+    double pitch_offset = -0.3;
 
     // 丢识别后允许一段时间内提供开火选择
-    const double target_valid_for_fire_time = 2;
+    double target_valid_for_fire_time = 2;
 
-    const double max_tracker_dist = 7.0;
-    const double hight_shoot_dist = 5.0;
-  } PARAM;
+    double max_tracker_dist = 7.0;
+    double hight_shoot_dist = 5.0;
+  };
+
+  enum class FireCommand
+  {
+    OPEN_FIRE, // 开火
+    CEASE_FIRE, // 停火
+    PRE_AIM, // 预瞄准
+    WAIT_COMMAND // 等待指令
+  };
+
+  enum class TrackerModelType
+  {
+    CV_MODEL,
+    SPINNING_MODEL
+  };
 
 public:
   explicit FireControlNode(const rclcpp::NodeOptions & options);
@@ -171,6 +226,9 @@ private:
   // Allow to Attack Outpost
   bool allow_attack_outpost_ = true;
 
+  ShootEvaluationParams shoot_params_;
+  ShootFrequency shoot_freq_;
+
   rclcpp::CallbackGroup::SharedPtr send_serial_group_ =
     create_callback_group(rclcpp::CallbackGroupType::Reentrant);
 
@@ -178,6 +236,7 @@ private:
   rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_spinning_units_;
   rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_balance_spinning_units_;
   rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_outpost_spinning_units_;
+  rclcpp::Subscription<rm_msg::TrackedRune>::SharedPtr          sub_tracker_rune_units_;
   rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr send_serial_data_;
   rclcpp::TimerBase::SharedPtr control_gimbal_timer_;
   rclcpp::TimerBase::SharedPtr update_param_timer_;
@@ -188,25 +247,65 @@ private:
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf2_broadcaster_;
   std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
 
-  rm_msg::TrackedUnits linear_target_status_;
+  rm_msg::TrackedUnits                    linear_target_status_;
   std::array<std::deque<rclcpp::Time>, 8> linear_chi_change_time_;
-  rm_msg::TrackedSpinningUnits spinning_target_status_;
-  std::shared_ptr<BulletSolve> bullet_solve_;
+  rm_msg::TrackedSpinningUnits            spinning_target_status_;
+  rm_msg::TrackedRune                     rune_target_status_;
+  std::shared_ptr<BulletSolve>            bullet_solve_;
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
   void tracked_balance_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units);
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
+  void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
   void updateLockId();
-  void updateParams();
+  int getLockIdForSentry
+  (int last_lock_id,
+   const rclcpp::Time& now_stamp,
+   const rm_msg::TrackedUnits& ls,
+   const rm_msg::TrackedSpinningUnits& ss);
+  int getLockIdForHero
+  (int last_lock_id,
+   const rclcpp::Time& now_stamp,
+   const rm_msg::TrackedUnits& ls,
+   const rm_msg::TrackedSpinningUnits& ss);
+  int getLockIdForInfantry
+  (int last_lock_id,
+   const rclcpp::Time& now_stamp,
+   const rm_msg::TrackedUnits& ls,
+   const rm_msg::TrackedSpinningUnits& ss);
+
+  std::pair<double, double> getBigBulletOffset(double dtheta, double distance);
   LinearResultUnit computeLinearAim();
   SpinResultUnit computeSpinningAim();
+  RuneResultUnit computeRuneAim();
   void controlGimbalCallback();
+  void sendHealthCheck();
+  /**
+   * @brief 从ROS2参数服务器定义参数
+   */
+  void declareParams();
+  /**
+   * @brief 从ROS2参数服务器更新参数
+   */
+  void updateParams();
+  /**
+   * @brief 从ROS2参数服务器检查参数
+   */
+  void checkParams();
+
 
   // 根据云台角度, 计算和目标的偏差, 得出是否可以开火
-  int distanceEvaluate(
-    double armor_distance, const EulerAngle & shoot_euler_angle,
-    const EulerAngle & gimbal_eular_angle, ArmorSize armor_size);
+  bool isGimbalOrientationInAllowableRange(
+    double aim_target_distance,
+    EulerAngle expect_orientation,
+    EulerAngle gimbal_orientation,
+    ArmorSize armor_size);
+  bool isGimbalOrientationInAllowableRange(
+    EulerAngle expect_orientation,
+    EulerAngle gimbal_orientation,
+    double yaw_range,
+    double pitch_range);
 
   EulerAngle getGimbalEulerAngle();
   EulerAngle Quaterniond2EulerAngle(const Eigen::Quaterniond & q);
@@ -224,7 +323,7 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimz_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimyaw_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_shootid_;
-
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_use_which_;
   constexpr inline double rad2deg(double rad) { return rad / M_PI * 180.0; }
   constexpr inline double deg2rad(double deg) { return deg / 180.0 * M_PI; }
   static inline double std_rad(double angle)
