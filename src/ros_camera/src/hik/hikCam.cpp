@@ -440,40 +440,52 @@ void HKCam::captureFunc()
 void HKCam::recordFunc()
 {
   std::this_thread::sleep_for(std::chrono::milliseconds(5000));
-  std::string file_path="/workspace/AutoAim/record/"+getCurrentDate()+".mp4";
-  cv::VideoWriter recorder;
-  // cv::Mat recordBuf=cv::Mat(cv::Size(width_,height_),CV_8UC3);
-  recorder.open(file_path,
-                cv::CAP_ANY,
-                cv::VideoWriter::fourcc('m','p','4','v'),
-                RECORD_FPS_,
-                cv::Size(1440,1080),
-                true);
-  if (!recorder.isOpened())
-  {
-    RCLCPP_ERROR(this->get_logger(), "Failed to open video file for recording.");
-    return;
-  }
   double RATE=1/RECORD_FPS_*1e3;
-  auto pret = std::chrono::high_resolution_clock::now();
-  while (rclcpp::ok())
+  time_t pre_time = time(NULL);
+  while(rclcpp::ok())
   {
-    auto nowt = std::chrono::high_resolution_clock::now();
-    if((nowt-pret).count()*1e-6>=RATE)
+    std::string file_path="/home/phieluh/workspace/AutoAim/record/"+getCurrentDate()+".mp4";
+    cv::VideoWriter recorder;
+    // cv::Mat recordBuf=cv::Mat(cv::Size(width_,height_),CV_8UC3);
+    recorder.open(file_path,
+                  cv::CAP_ANY,
+                  cv::VideoWriter::fourcc('m','p','4','v'),
+                  RECORD_FPS_,
+                  cv::Size(1440,1080),
+                  true);
+    if (!recorder.isOpened())
     {
-      pret=nowt;
-      std::shared_ptr<sensor_msgs::msg::Image> record_ptr_;
+      RCLCPP_ERROR(this->get_logger(), "Failed to open video file for recording.");
+      return;
+    }
+
+    auto pret = std::chrono::high_resolution_clock::now();
+    while (rclcpp::ok())
+    {
+      time_t now_time = time(NULL);
+      if(now_time-pre_time>120)
       {
-        std::lock_guard<std::mutex> g(mtx);
-        // unique_flag_=false;
-        record_ptr_=img_ptr_;
-        transBuf.data=(*record_ptr_).data.data();
+        pre_time=now_time;
+        recorder.release();
+        break;
       }
-      // auto t0 = std::chrono::high_resolution_clock::now();
-      recorder<<transBuf;
-      // unique_flag_=true;
-      // auto t1 = std::chrono::high_resolution_clock::now();
-      // RCLCPP_INFO(this->get_logger(),"%f",(t1-t0).count()*1e-6);
+      auto nowt = std::chrono::high_resolution_clock::now();
+      if((nowt-pret).count()*1e-6>=RATE)
+      {
+        pret=nowt;
+        std::shared_ptr<sensor_msgs::msg::Image> record_ptr_;
+        {
+          std::lock_guard<std::mutex> g(mtx);
+          // unique_flag_=false;
+          record_ptr_=img_ptr_;
+          transBuf.data=(*record_ptr_).data.data();
+        }
+        // auto t0 = std::chrono::high_resolution_clock::now();
+        recorder<<transBuf;
+        // unique_flag_=true;
+        // auto t1 = std::chrono::high_resolution_clock::now();
+        // RCLCPP_INFO(this->get_logger(),"%f",(t1-t0).count()*1e-6);
+      }
     }
   }
 }
