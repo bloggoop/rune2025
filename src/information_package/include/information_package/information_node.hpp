@@ -180,7 +180,8 @@ private:
     {2U, std::bind(&InformationNode::HandleUploadCMD_2, this, std::placeholders::_1, std::placeholders::_2)},
     {3U, std::bind(&InformationNode::HandleUploadCMD_3, this, std::placeholders::_1, std::placeholders::_2)}};
 
-  void modifyParameters(uint8_t autoaim_status, uint8_t my_team);
+  void modifyAutoAimMode(uint8_t autoaim_mode);
+  void modifyParameters(uint8_t my_team);
 
   // TF2
   std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
