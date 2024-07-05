@@ -49,6 +49,9 @@
 #include "drivers_interfaces/msg/serial_data.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 
+// Debug Message
+#include "autoaim_sys_interfaces/msg/fire_control_debug.hpp"
+
 // TF2
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/create_timer_ros.h>
@@ -316,14 +319,9 @@ private:
   [[maybe_unused]]double getGimbalForwardDist(const rm_msg::TrackedUnit & tracked_unit);
 
   // debug
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimx_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimy_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimz_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimyaw_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_shootid_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_use_which_;
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::FireControlDebug>::SharedPtr pub_debug_msg_;
+  autoaim_sys_interfaces::msg::FireControlDebug debug_msg_;
+  
   constexpr inline double rad2deg(double rad) { return rad / M_PI * 180.0; }
   constexpr inline double deg2rad(double deg) { return deg / 180.0 * M_PI; }
   static inline double std_rad(double angle)
