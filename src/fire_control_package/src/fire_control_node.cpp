@@ -343,6 +343,10 @@ void FireControlNode::controlGimbalCallback()
 
   // 姿态指令
   const EulerAngle now_gimbal_orientation = getGimbalEulerAngle(); // 云台的当前姿态
+  {
+    debug_msg_.gimbal_yaw = rad2deg(now_gimbal_orientation.yaw);
+    debug_msg_.gimbal_pitch = rad2deg(now_gimbal_orientation.pitch);
+  }
   EulerAngle target_gimbal_orientation = now_gimbal_orientation; // 云台的目标姿态
   
   // 使用的Tracker模型
