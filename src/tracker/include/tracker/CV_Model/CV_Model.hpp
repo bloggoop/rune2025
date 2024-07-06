@@ -45,7 +45,8 @@
 #include "autoaim_sys_interfaces/msg/tracked_armor.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_unit.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_units.hpp"
-#include "autoaim_sys_interfaces/msg/cv_model_debug.hpp"
+#include "autoaim_sys_interfaces/msg/cv_tracker_debug.hpp"
+
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 #include "tf2_ros/buffer.h"
@@ -144,10 +145,8 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr        pub_odom_units_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedUnits>::SharedPtr pub_odom_tracked_units_;
   // Debug
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
-  rclcpp::Publisher<std_msgs::msg::Float64MultiArray>::SharedPtr pub_debug_armor_yaw_;
-  rclcpp::Publisher<autoaim_sys_interfaces::msg::CvModelDebug>::SharedPtr pub_cv_model_debug_;
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::CvTrackerDebug>::SharedPtr pub_cv_tracker_debug_;
+  autoaim_sys_interfaces::msg::CvTrackerDebug cv_tracker_debug_msg_;
 
   // // TF2
   // std::shared_ptr<tf2_ros::Buffer>                                            tf2_buffer_{nullptr};
