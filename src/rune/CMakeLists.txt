@@ -66,14 +66,6 @@ rclcpp_components_register_node(tracker_node
   EXECUTABLE tracker_module
 )
 
-ament_auto_add_library(control_node SHARED
-  DIRECTORY src/control)
-target_include_directories(control_node PUBLIC ${OpenCV_INCLUDE_DIRS})
-rclcpp_components_register_node(control_node
-  PLUGIN rune::ControlNode
-  EXECUTABLE control_module
-)
-
 ament_auto_add_library(test_node SHARED
   DIRECTORY src/test)
 target_include_directories(test_node PUBLIC ${OpenCV_INCLUDE_DIRS})

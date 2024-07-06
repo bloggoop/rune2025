@@ -70,15 +70,6 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             
-            # ComposableNode(
-            #     package='rune',
-            #     plugin='rune::ControlNode',
-            #     name='control_node',
-            #     namespace='rune',
-            #     parameters=[rune_control_config],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
-            
             ComposableNode(
                 package='transform',
                 plugin='rm::transform::Coordinate',

@@ -34,7 +34,7 @@
 #include <string_view>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
-#include "control/bullet_solve.hpp"
+#include "../../fire_control_package/include/fire_control_package/bullet_solve.hpp"
 #include "predictor-ceres.hpp"
 #include "rune_sys_interfaces/msg/fanblade.hpp"
 #include "rune_sys_interfaces/msg/target.hpp"
