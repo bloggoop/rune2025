@@ -7,7 +7,6 @@
 
 // OpenCV
 #include <opencv2/opencv.hpp>
-#include <cv_bridge/cv_bridge.h>
 // ROS
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <camera_info_manager/camera_info_manager.hpp>
@@ -19,7 +18,6 @@
 
 //HK api
 #include "MvCameraControl.h"
-#define RECORD_FPS_ 30
 namespace Pname
 {
 // Parameters' Name
@@ -54,6 +52,7 @@ public:
   std::condition_variable cv_for_record;
   std::string getCurrentDate();
   static constexpr bool record_flag_=true;
+  static constexpr int RECORD_FPS_ = 30;
   cv::Mat transBuf;
   bool unique_flag_=true;
 private:
