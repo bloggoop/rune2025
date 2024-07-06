@@ -56,6 +56,7 @@ public:
   std::string getCurrentDate();
   static constexpr bool record_flag_=true;
   static constexpr int RECORD_FPS_ = 30;
+  const double RATE=1/RECORD_FPS_*1e3;
   cv::Mat transBuf;
   bool unique_flag_=true;
   std::string get_cur_executable_path_();
@@ -300,10 +301,10 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
   camera_pub_ =
     image_transport::create_camera_publisher(this, camera_namespace_ + Pname::topic, qos);
 
-  (*img_ptr_).data.resize(height_ * width_ * 3);
-  (*img_ptr_).header.frame_id      = "camera";
-  (*img_ptr_).header.stamp.nanosec = 0;
-  (*img_ptr_).encoding             = "bgr8";
+  img_ptr_->data.resize(height_ * width_ * 3);
+  img_ptr_->header.frame_id      = "camera";
+  img_ptr_->header.stamp.nanosec = 0;
+  img_ptr_->encoding             = "bgr8";
 
   params_callback_handle_ = this->add_on_set_parameters_callback(
     std::bind(&HKCam::parametersCallback, this, std::placeholders::_1));
@@ -339,15 +340,15 @@ void HKCam::captureFunc()
       if constexpr (record_flag_)
       {
         // auto t6 = std::chrono::high_resolution_clock::now();
-        std::lock_guard<std::mutex> g(mtx);
-        
+        if(!img_ptr_.unique())
         {
+          std::lock_guard<std::mutex> g(mtx);
           //0.2-0.3ms
           img_ptr_.reset(new sensor_msgs::msg::Image());
-          (*img_ptr_).data.resize(height_ * width_ * 3);
-          (*img_ptr_).header.frame_id      = "camera";
-          (*img_ptr_).header.stamp.nanosec = 0;
-          (*img_ptr_).encoding             = "bgr8";
+          img_ptr_->data.resize(height_ * width_ * 3);
+          img_ptr_->header.frame_id      = "camera";
+          img_ptr_->header.stamp.nanosec = 0;
+          img_ptr_->encoding             = "bgr8";
         }
         // auto t7 = std::chrono::high_resolution_clock::now();
         // RCLCPP_INFO(this->get_logger(),"%f",(t7-t6).count()*1e-6);
@@ -366,7 +367,7 @@ void HKCam::captureFunc()
       convertParam.nSrcDataLen    = frame_info_.nFrameLen;
       convertParam.enSrcPixelType = frame_info_.enPixelType;
       convertParam.enDstPixelType = PixelType_Gvsp_BGR8_Packed;
-      convertParam.pDstBuffer     = (*img_ptr_).data.data();
+      convertParam.pDstBuffer     = img_ptr_->data.data();
       convertParam.nDstBufferSize = frame_info_.nWidth * frame_info_.nHeight * 3;
       /*
       在保证图像已经传输完成的情况下, 占用时间的大头变为
@@ -379,14 +380,14 @@ void HKCam::captureFunc()
       // auto t3 = std::chrono::high_resolution_clock::now();
 
       // img_.header.stamp = capTime - rclcpp::Duration(0, (expo_us * 1000) * 0.5);
-      (*img_ptr_).header.stamp = calcCapTime;
+      img_ptr_->header.stamp = calcCapTime;
       // img_.header.stamp = capTime;
       // RCLCPP_INFO(this->get_logger(), "captime_ %.3f", capTime_*10/1.0e9);
       // RCLCPP_INFO(this->get_logger(), "this cap %.3f", capTime.nanoseconds()/1.0e9);
 
-      camera_info_msg_.height = (*img_ptr_).height = height_;
-      camera_info_msg_.width = (*img_ptr_).width = width_;
-      (*img_ptr_).step                           = (*img_ptr_).width * 3;
+      camera_info_msg_.height = img_ptr_->height = height_;
+      camera_info_msg_.width  = img_ptr_->width = width_;
+      img_ptr_->step                           = img_ptr_->width * 3;
       /*
       发布耗时一般来看非常少, <0.5ms
       */
@@ -443,7 +444,6 @@ void HKCam::captureFunc()
 void HKCam::recordFunc()
 {
   std::this_thread::sleep_for(std::chrono::milliseconds(5000));
-  double RATE=1/RECORD_FPS_*1e3;
   time_t pre_time = time(NULL);
   //get memory
   std::string exec_str = get_cur_executable_path_();
@@ -494,7 +494,7 @@ void HKCam::recordFunc()
           std::lock_guard<std::mutex> g(mtx);
           // unique_flag_=false;
           record_ptr_=img_ptr_;
-          transBuf.data=(*record_ptr_).data.data();
+          transBuf.data=record_ptr_->data.data();
         }
         // auto t0 = std::chrono::high_resolution_clock::now();
         recorder<<transBuf;
