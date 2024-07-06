@@ -4,6 +4,9 @@
 #include <thread>
 #include <vector>
 #include <fstream>
+#include <cstring>
+#include <sys/statfs.h>
+#include<unistd.h>
 
 // OpenCV
 #include <opencv2/opencv.hpp>
@@ -55,6 +58,7 @@ public:
   static constexpr int RECORD_FPS_ = 30;
   cv::Mat transBuf;
   bool unique_flag_=true;
+  std::string get_cur_executable_path_();
 private:
 
   std::ofstream debug_out_time_file_;
@@ -441,6 +445,19 @@ void HKCam::recordFunc()
   std::this_thread::sleep_for(std::chrono::milliseconds(5000));
   double RATE=1/RECORD_FPS_*1e3;
   time_t pre_time = time(NULL);
+  //get memory
+  std::string exec_str = get_cur_executable_path_();
+  struct statfs diskInfo;
+	statfs(exec_str.c_str(), &diskInfo);
+  unsigned long long blocksize      = diskInfo.f_bsize;	//每个block里包含的字节数
+  unsigned long long freeDisk       = diskInfo.f_bfree * blocksize;	//剩余空间的大小
+	unsigned long long availableDisk  = diskInfo.f_bavail * blocksize; 	//可用空间大小
+
+  if((availableDisk>>30)<20)
+  {
+    RCLCPP_WARN(this->get_logger(),"Memory less than 20GB!Record Shutdown!");
+    return;
+  }
   while(rclcpp::ok())
   {
     std::string file_path="/workspace/AutoAim/record/"+getCurrentDate()+".mp4";
@@ -504,6 +521,22 @@ std::string HKCam::getCurrentDate()
     oss << std::put_time(&now_tm, "%Y-%m-%d_%H-%M"); // 格式为 YYYY-MM-DD_HH-MM
 
     return oss.str();
+}
+std::string HKCam::get_cur_executable_path_()
+{
+    char *p                 = NULL;
+    const int len           = 256;
+    /// to keep the absolute path of executable's path
+    char arr_tmp[len]       = {0};
+    int n                   = readlink("/proc/self/exe", arr_tmp, len);
+    if (NULL                != (p = strrchr(arr_tmp,'/')))
+        *p = '\0';
+    else
+    {
+        printf("wrong process path");
+        std::string("");
+    }
+    return std::string(arr_tmp);
 }
 HKCam::SetRes HKCam::setExpo(const double expo_us)
 {
