@@ -452,8 +452,8 @@ void HKCam::recordFunc()
   unsigned long long blocksize      = diskInfo.f_bsize;	//每个block里包含的字节数
   unsigned long long freeDisk       = diskInfo.f_bfree * blocksize;	//剩余空间的大小
 	unsigned long long availableDisk  = diskInfo.f_bavail * blocksize; 	//可用空间大小
-
-  if((availableDisk>>30)<20)
+  RCLCPP_INFO(this->get_logger(),"AvailableDisk:%lluGB",availableDisk>>30);
+  if((availableDisk>>30)<40)
   {
     RCLCPP_WARN(this->get_logger(),"Memory less than 20GB!Record Shutdown!");
     return;
