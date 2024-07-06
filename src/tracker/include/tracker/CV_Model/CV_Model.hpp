@@ -148,12 +148,6 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::CvTrackerDebug>::SharedPtr pub_cv_tracker_debug_;
   autoaim_sys_interfaces::msg::CvTrackerDebug cv_tracker_debug_msg_;
 
-  // // TF2
-  // std::shared_ptr<tf2_ros::Buffer>                                            tf2_buffer_{nullptr};
-  // std::shared_ptr<tf2_ros::TransformListener>                                 tf2_listener_{nullptr};
-  // message_filters::Subscriber<autoaim_sys_interfaces::msg::Units>             units_sub_{};
-  // std::shared_ptr<tf2_ros::MessageFilter<autoaim_sys_interfaces::msg::Units>> tf2_filter_{nullptr};
-
 public:
   explicit CV_Model(const rclcpp::NodeOptions& options);
   ~CV_Model() = default;
