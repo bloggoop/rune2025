@@ -16,7 +16,7 @@ namespace rm
 // Serial Communication Protocol
 /**
  * @author Zheng Junzhe
- * @version 1.0.0
+ * @version 1.1.0
  * @brief 基础下传协议，仅包含需要高FPS发送的信息
  * @warning 禁止更改
  *
@@ -25,19 +25,21 @@ namespace rm
  * @param q_x Quaternion x
  * @param q_y Quaternion y
  * @param q_z Quaternion z
+ * @param autoaim_mode 自瞄模式 (normal: 0x00, autoaim: 0x01, small_rune: 0x02, big_rune: 0x03)
  */
 struct UploadCMD_1
 {
-  float INSTimeCost; // from BMI088_Read to CDC_Send2miniPC_Data Time cost, in milliseconds
-  float q_w;         // Quaternion w
-  float q_x;         // Quaternion x
-  float q_y;         // Quaternion y
-  float q_z;         // Quaternion z
+  float   INSTimeCost;  // from BMI088_Read to CDC_Send2miniPC_Data Time cost, in milliseconds
+  float   q_w;          // Quaternion w
+  float   q_x;          // Quaternion x
+  float   q_y;          // Quaternion y
+  float   q_z;          // Quaternion z
+  uint8_t autoaim_mode; // 自瞄模式
 } __attribute__((__packed__));
 
 /**
  * @author Zheng Junzhe
- * @version 1.0.0
+ * @version 1.1.0
  * @brief 标定下传协议，仅在标定时使用，不应上场
  * @warning 禁止更改
  *
@@ -48,30 +50,30 @@ struct UploadCMD_1
  * @param q_z Quaternion z
  * @param accel INS accel
  * @param gyro INS gyro
+ * @param autoaim_mode 自瞄模式 (normal: 0x00, autoaim: 0x01, small_rune: 0x02, big_rune: 0x03)
  */
 struct UploadCMD_2
 {
-  float INSTimeCost; // from BMI088_Read to CDC_Send2miniPC_CI_Cali_Data Time cost, in milliseconds
-  float q_w;         // Quaternion w
-  float q_x;         // Quaternion x
-  float q_y;         // Quaternion y
-  float q_z;         // Quaternion z
-  float accel[3];    // INS accel
-  float gyro[3];     // INS gyro
+  float   INSTimeCost;  // from BMI088_Read to CDC_Send2miniPC_CI_Cali_Data Time cost, in milliseconds
+  float   q_w;          // Quaternion w
+  float   q_x;          // Quaternion x
+  float   q_y;          // Quaternion y
+  float   q_z;          // Quaternion z
+  float   accel[3];     // INS accel
+  float   gyro[3];      // INS gyro
+  uint8_t autoaim_mode; // 自瞄模式
 } __attribute__((__packed__));
 
 /**
  * @author Zheng Junzhe
- * @version 1.0.0
+ * @version 1.1.0
  * @brief 裁判系统信息下传协议
  *
- * @param autoaim_mode 自瞄模式 (normal: 0x00, autoaim: 0x01, small_rune: 0x02, big_rune: 0x03)
  * @param my_team 我方队伍颜色 (Red: 0x1F, Blue: 0xF1)
  */
 struct UploadCMD_3
 {
-  uint8_t autoaim_mode; // 自瞄模式
-  uint8_t my_team;      // 我方队伍颜色
+  uint8_t my_team; // 我方队伍颜色
 } __attribute__((__packed__));
   
 /**
