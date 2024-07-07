@@ -36,11 +36,8 @@ CV_Model::CV_Model(const rclcpp::NodeOptions& options)
       PubOdomTrackedUnits_topicname_,
       10);
 
-  pub_debug_armor_yaw_ =
-    this->create_publisher<std_msgs::msg::Float64MultiArray>("/tracker/odom/armor/yaw", 10);
-
-  pub_cv_model_debug_ =
-    this->create_publisher<autoaim_sys_interfaces::msg::CvModelDebug>("/tracker/debug/cv_model", 10);
+  pub_cv_tracker_debug_ =
+    this->create_publisher<autoaim_sys_interfaces::msg::CvTrackerDebug>("/tracker/debug/cv_model", 10);
   // Init Tracker
   // const double chi_square_threshold = this->get_parameter("cv_model_chi_square_threshold").as_double();
   for (auto& unit_tracker : unit_trackers_)
@@ -66,10 +63,10 @@ void CV_Model::unitsCallback
     return;
   }
   
-  // Update Params
-  // const double chi_square_threshold = this->get_parameter("cv_model_chi_square_threshold").as_double();
   // Debug Data
-  autoaim_sys_interfaces::msg::CvModelDebug cv_model_debug;
+  {
+    pub_cv_tracker_debug_->publish(cv_tracker_debug_msg_);
+  }
 
   // Remove overdue filter
   for (auto& unit_tracker : unit_trackers_ | std::ranges::views::filter([](const auto& unit_tracker){ return unit_tracker.target_status == TargetStatus::TRACK; }))
@@ -240,13 +237,10 @@ void CV_Model::unitsCallback
     tracked_armor_msg.target_state.dz = Xp[LKF::Predict::dZ];
     tracked_unit_msg.tracked_armor = tracked_armor_msg;
     tracked_unit_msg.chi_square_count = unit_tracker.lkf->ChiSquare_err_count();
-    cv_model_debug.chi_square_r.at(i) = unit_trackers_.at(i).lkf->ChiSquare();
+    cv_tracker_debug_msg_.chi_square_r.at(i) = unit_trackers_.at(i).lkf->ChiSquare();
   }
 
   pub_odom_tracked_units_->publish(tracked_units_msg);
-
-  // Debug
-  pub_cv_model_debug_->publish(cv_model_debug);
 } 
 } // namespace rm::tracker
 

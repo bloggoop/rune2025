@@ -133,16 +133,7 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr        pub_odom_units_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>::SharedPtr pub_odom_tracked_units_;
   // Debug
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_chi_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_armor_yaw_;
-
-  // // TF2
-  // std::shared_ptr<tf2_ros::Buffer>                                            tf2_buffer_{nullptr};
-  // std::shared_ptr<tf2_ros::TransformListener>                                 tf2_listener_{nullptr};
-  // message_filters::Subscriber<autoaim_sys_interfaces::msg::Units>             units_sub_{};
-  // std::shared_ptr<tf2_ros::MessageFilter<autoaim_sys_interfaces::msg::Units>> tf2_filter_{nullptr};
 
 public:
   explicit BalanceSpinning_Model(const rclcpp::NodeOptions& options);

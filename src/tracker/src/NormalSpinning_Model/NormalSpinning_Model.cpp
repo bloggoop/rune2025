@@ -36,9 +36,6 @@ NormalSpinning_Model::NormalSpinning_Model(const rclcpp::NodeOptions& options)
       PubOdomTrackedUnits_topicname_,
       10);
 
-  pub_debug_armor_yaw_ =
-    this->create_publisher<std_msgs::msg::Float64MultiArray>("/autoaim/odom/armor/yaw", 10);
-
   // Init Tracker
   const double chi_square_threshold = this->get_parameter("normal_spinning_model_chi_square_threshold").as_double();
   for (auto& unit_tracker : unit_trackers_)
