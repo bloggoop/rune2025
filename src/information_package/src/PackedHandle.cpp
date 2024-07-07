@@ -32,6 +32,8 @@ void InformationNode::HandleUploadCMD_1(const rclcpp::Time& receive_stamp, const
   std_msgs::msg::Float64 dt;
   dt.data = receive_packet.INSTimeCost;
   debug_dt_->publish(dt);
+
+  modifyAutoAimMode(receive_packet.autoaim_mode);
 }
 
 void InformationNode::HandleUploadCMD_2(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
@@ -92,6 +94,8 @@ void InformationNode::HandleUploadCMD_2(const rclcpp::Time& receive_stamp, const
 
     pub_imu_->publish(imu_msg);
   }
+
+  modifyAutoAimMode(receive_packet.autoaim_mode);
 }
 
 void InformationNode::HandleUploadCMD_3([[maybe_unused]]const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
@@ -109,24 +113,19 @@ void InformationNode::HandleUploadCMD_3([[maybe_unused]]const rclcpp::Time& rece
     data.end(),
     reinterpret_cast<uint8_t *>(&receive_packet));
   
-  modifyParameters(receive_packet.autoaim_mode, receive_packet.my_team);
+  modifyParameters(receive_packet.my_team);
 }
 
-void InformationNode::modifyParameters(uint8_t autoaim_status, uint8_t my_team)
+void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
 {
-  // Change Fire Control Params
-  const std::string autoaim_mode = autoaim_mode_map_.at(autoaim_status);
-  const auto lightbar_color = my_team == RED_TEAM ? "Blue" : "Red";
-  const int reco_status = (autoaim_mode == "autoaim" || autoaim_mode == "normal") ? 1 : 0;
+  const std::string autoaim_mode_str = autoaim_mode_map_.at(autoaim_mode);
+  const int reco_status = (autoaim_mode_str == "autoaim" || autoaim_mode_str == "normal") ? 1 : 0;
   // RCLCPP_INFO(this->get_logger(), "Autoaim mode: %s", autoaim_mode.c_str());
-  using namespace std::chrono_literals;
-  fc_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode)});
-  rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode)});
+  fc_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
+  rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
   reco_param_client_modify_->set_parameters({
-    rclcpp::Parameter("lightbar_color", lightbar_color),
     rclcpp::Parameter("NodeStatus", reco_status)});
   rune_reco_param_client_modify_->set_parameters({
-    rclcpp::Parameter("lightbar_color", lightbar_color),
     rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1)});
 
   const double autoaim_expo = this->get_parameter("autoaim_expo").as_double();
@@ -136,5 +135,28 @@ void InformationNode::modifyParameters(uint8_t autoaim_status, uint8_t my_team)
   camera_param_client_modify_->set_parameters({
     rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo : rune_expo),
     rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain : rune_gain)});
+}
+
+void InformationNode::modifyParameters(uint8_t my_team)
+{
+  // Change Fire Control Params
+  if (my_team == RED_TEAM)
+  {
+    reco_param_client_modify_->set_parameters({
+      rclcpp::Parameter("lightbar_color", "Blue")});
+    rune_reco_param_client_modify_->set_parameters({
+      rclcpp::Parameter("lightbar_color", "Blue")});
+  }
+  else if (my_team == BLUE_TEAM)
+  {
+    reco_param_client_modify_->set_parameters({
+      rclcpp::Parameter("lightbar_color", "Red")});
+    rune_reco_param_client_modify_->set_parameters({
+      rclcpp::Parameter("lightbar_color", "Red")});
+  }
+  else
+  {
+    RCLCPP_ERROR(this->get_logger(), "Unknown team color: %x", my_team);
+  }
 }
 } // namespace rm

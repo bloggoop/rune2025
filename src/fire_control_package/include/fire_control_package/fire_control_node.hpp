@@ -82,7 +82,7 @@ class FireControlNode : public rclcpp::Node
     Hero: 1
     Infantry: 2
   */
-  static constexpr int ROBOT_TYPE = 0;
+  static constexpr int ROBOT_TYPE = 2;
   struct EulerAngle
   {
     double roll;
