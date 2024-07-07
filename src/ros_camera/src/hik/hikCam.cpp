@@ -56,7 +56,7 @@ public:
   std::string getCurrentDate();
   static constexpr bool record_flag_=true;
   static constexpr int RECORD_FPS_ = 30;
-  const double RATE=1/RECORD_FPS_*1e3;
+  const double RATE=1e9/RECORD_FPS_;
   cv::Mat transBuf;
   bool unique_flag_=true;
   std::string get_cur_executable_path_();
@@ -486,7 +486,7 @@ void HKCam::recordFunc()
         break;
       }
       auto nowt = std::chrono::high_resolution_clock::now();
-      if((nowt-pret).count()*1e-6>=RATE)
+      if((nowt-pret).count()>=RATE)
       {
         pret=nowt;
         std::shared_ptr<sensor_msgs::msg::Image> record_ptr_;
