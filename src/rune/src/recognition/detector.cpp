@@ -305,20 +305,8 @@ bool RecognitionNode::matchFanBlade()
           const WaterfallLight & waterfall_light = waterfall_lights.at(0);
           const double dis1 = dist2D<cv::Point2d>(waterfall_light.center_, t1.center_);
           const double dis2 = dist2D<cv::Point2d>(waterfall_light.center_, t2.center_);
-          if (dis1 < dis2)
-          {
-            inside_moon = t1;
-            outside_moon.center_ = t2.center_;
-            outside_moon.points_ = t2.points_;
-            outside_moon.rotated_rect_ = t2.rotated_rect_;
-          }
-          else
-          {
-            inside_moon = t2;
-            outside_moon.center_ = t1.center_;
-            outside_moon.points_ = t1.points_;
-            outside_moon.rotated_rect_ = t1.rotated_rect_;
-          }
+          inside_moon = (dis1 < dis2) ? t1 : t2;
+          outside_moon = (dis1 < dis2) ? t2 : t1;
           is_matched = true;
         }
       }
