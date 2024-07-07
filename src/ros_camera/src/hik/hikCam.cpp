@@ -4,10 +4,12 @@
 #include <thread>
 #include <vector>
 #include <fstream>
+#include <cstring>
+#include <sys/statfs.h>
+#include<unistd.h>
 
 // OpenCV
 #include <opencv2/opencv.hpp>
-
 // ROS
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <camera_info_manager/camera_info_manager.hpp>
@@ -19,7 +21,6 @@
 
 //HK api
 #include "MvCameraControl.h"
-
 namespace Pname
 {
 // Parameters' Name
@@ -48,7 +49,17 @@ public:
   using TimeP          = rclcpp::Time;
   explicit HKCam(const rclcpp::NodeOptions & options);
   ~HKCam();
-
+  //=========================record===========================
+  std::mutex mtx;
+  std::thread record_thread_;
+  std::condition_variable cv_for_record;
+  std::string getCurrentDate();
+  static constexpr bool record_flag_=true;
+  static constexpr int RECORD_FPS_ = 30;
+  const double RATE=1e9/RECORD_FPS_;
+  cv::Mat transBuf;
+  bool unique_flag_=true;
+  std::string get_cur_executable_path_();
 private:
 
   std::ofstream debug_out_time_file_;
@@ -66,14 +77,13 @@ private:
   std::string pkg_path_;
   std::string camera_acsn_;
   std::string camera_namespace_;
-  sensor_msgs::msg::Image img_;
+  std::shared_ptr<sensor_msgs::msg::Image> img_ptr_;
   sensor_msgs::msg::CameraInfo camera_info_msg_;
   image_transport::CameraPublisher camera_pub_;
   std::shared_ptr<CamInfoManager> camera_info_manager_;
   OnSetParametersCallbackHandle::SharedPtr params_callback_handle_;
   std::thread catpure_thread_;
   rmw_qos_profile_t qos;
-
   SetRes parametersCallback(const std::vector<rclcpp::Parameter> & parameters);
   void declareParams();
 
@@ -96,6 +106,7 @@ private:
   MV_FRAME_OUT out_frame_;
   MV_CC_PIXEL_CONVERT_PARAM convertParam;
   void captureFunc();
+  void recordFunc();
   int64 computeDif(const int cnt = 3);
   SetRes setExpo(const double expo_us);
   SetRes setGain(const double gain_db);
@@ -147,7 +158,11 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
   RCLCPP_INFO(this->get_logger(), "Openning HK Camera.");
   pkg_path_ = ament_index_cpp::get_package_share_directory("ros_camera");
   declareParams();  // noexcept
-
+  img_ptr_=std::make_shared<sensor_msgs::msg::Image>();
+  //======================record=================
+  {
+    if constexpr (record_flag_)transBuf=cv::Mat(cv::Size(1440,1080),CV_8UC3);
+  }
   //====================== list cameras =======================
   {
     MV_CC_DEVICE_INFO_LIST deviceList;
@@ -286,19 +301,22 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
   camera_pub_ =
     image_transport::create_camera_publisher(this, camera_namespace_ + Pname::topic, qos);
 
-  img_.data.resize(height_ * width_ * 3);
-  img_.header.frame_id      = "camera";
-  img_.header.stamp.nanosec = 0;
-  img_.encoding             = "bgr8";
+  img_ptr_->data.resize(height_ * width_ * 3);
+  img_ptr_->header.frame_id      = "camera";
+  img_ptr_->header.stamp.nanosec = 0;
+  img_ptr_->encoding             = "bgr8";
 
   params_callback_handle_ = this->add_on_set_parameters_callback(
     std::bind(&HKCam::parametersCallback, this, std::placeholders::_1));
 
   catpure_thread_ = std::thread(&HKCam::captureFunc, this);
+  if constexpr (record_flag_)record_thread_ =std::thread(&HKCam::recordFunc,this);
 }
 void HKCam::captureFunc()
 {
   static time_t pret = time(NULL);
+  static time_t pret_for_record = time(NULL);
+
   static int tmpCnt  = 0;
   static int imgCnt  = 0;
 
@@ -309,16 +327,33 @@ void HKCam::captureFunc()
     传入等待时间只是单纯的查看是否有可用缓存, 如果有可用缓存会立即返回
     GetImageBuffer在有图的时候只会占用非常少的时间用来查询
     */
-    auto t0 = std::chrono::high_resolution_clock::now();
+    // auto t0 = std::chrono::high_resolution_clock::now();
     nRet    = MV_CC_GetImageBuffer(hCamera, &out_frame_, 50);
     const auto nowBufTime = this->now();
     const auto calcCapTime = nowBufTime - std::chrono::microseconds(int64(3*1e3+expo_us*0.5));
-    auto t1 = std::chrono::high_resolution_clock::now();
+    // auto t1 = std::chrono::high_resolution_clock::now();
     if (nRet == MV_OK)
     {
       fail_count_ = 0;
       frame_info_ = out_frame_.stFrameInfo;
 
+      if constexpr (record_flag_)
+      {
+        // auto t6 = std::chrono::high_resolution_clock::now();
+        if(!img_ptr_.unique())
+        {
+          std::lock_guard<std::mutex> g(mtx);
+          //0.2-0.3ms
+          img_ptr_.reset(new sensor_msgs::msg::Image());
+          img_ptr_->data.resize(height_ * width_ * 3);
+          img_ptr_->header.frame_id      = "camera";
+          img_ptr_->header.stamp.nanosec = 0;
+          img_ptr_->encoding             = "bgr8";
+        }
+        // auto t7 = std::chrono::high_resolution_clock::now();
+        // RCLCPP_INFO(this->get_logger(),"%f",(t7-t6).count()*1e-6);
+      }
+      
       //海康的时间戳单位是10ns, 史!
       int64 capTime_ =
         (int64(frame_info_.nDevTimeStampHigh) << 32l) | int64(frame_info_.nDevTimeStampLow);
@@ -332,39 +367,41 @@ void HKCam::captureFunc()
       convertParam.nSrcDataLen    = frame_info_.nFrameLen;
       convertParam.enSrcPixelType = frame_info_.enPixelType;
       convertParam.enDstPixelType = PixelType_Gvsp_BGR8_Packed;
-      convertParam.pDstBuffer     = img_.data.data();
+      convertParam.pDstBuffer     = img_ptr_->data.data();
       convertParam.nDstBufferSize = frame_info_.nWidth * frame_info_.nHeight * 3;
       /*
       在保证图像已经传输完成的情况下, 占用时间的大头变为
       ConvertPixelType 和 FreeImageBuffer, 这两个一般一起用
       占用时间从4ms到7ms不等
       */
-      auto t2 = std::chrono::high_resolution_clock::now();
+      // auto t2 = std::chrono::high_resolution_clock::now();
       MV_CC_ConvertPixelType(hCamera, &convertParam);
       MV_CC_FreeImageBuffer(hCamera, &out_frame_);
-      auto t3 = std::chrono::high_resolution_clock::now();
+      // auto t3 = std::chrono::high_resolution_clock::now();
 
       // img_.header.stamp = capTime - rclcpp::Duration(0, (expo_us * 1000) * 0.5);
-      img_.header.stamp = calcCapTime;
+      img_ptr_->header.stamp = calcCapTime;
       // img_.header.stamp = capTime;
       // RCLCPP_INFO(this->get_logger(), "captime_ %.3f", capTime_*10/1.0e9);
       // RCLCPP_INFO(this->get_logger(), "this cap %.3f", capTime.nanoseconds()/1.0e9);
 
-      camera_info_msg_.height = img_.height = height_;
-      camera_info_msg_.width = img_.width = width_;
-      img_.step                           = img_.width * 3;
+      camera_info_msg_.height = img_ptr_->height = height_;
+      camera_info_msg_.width  = img_ptr_->width = width_;
+      img_ptr_->step                           = img_ptr_->width * 3;
       /*
       发布耗时一般来看非常少, <0.5ms
       */
-      auto t4 = std::chrono::high_resolution_clock::now();
-      camera_pub_.publish(img_, camera_info_msg_);
-      auto t5 = std::chrono::high_resolution_clock::now();
+      // auto t4 = std::chrono::high_resolution_clock::now();
+      camera_pub_.publish((*img_ptr_), camera_info_msg_);
+      // auto t5 = std::chrono::high_resolution_clock::now();
+
       // const double now_time =
       //   img_.header.stamp.sec * 1.0e3 + img_.header.stamp.nanosec * 1.0e-6; /**< ms*/
       // RCLCPP_INFO(this->get_logger(), "camera time stamp: %lf ms", now_time);
       // if(imgCnt % 20 == 0)
       //   RCLCPP_INFO(this->get_logger(), "%.3f %.3f %.3f",
       //   (t1-t0).count()*1e-6, (t3-t2).count()*1e-6, (t5-t4).count()*1e-6);
+      // RCLCPP_INFO(this->get_logger(),"%f",(t0-t4).count()*1e-6);
 
       imgCnt++;
       tmpCnt++;
@@ -404,7 +441,103 @@ void HKCam::captureFunc()
     }
   }
 }
+void HKCam::recordFunc()
+{
+  std::this_thread::sleep_for(std::chrono::milliseconds(5000));
+  time_t pre_time = time(NULL);
+  //get memory
+  std::string exec_str = get_cur_executable_path_();
+  struct statfs diskInfo;
+	statfs(exec_str.c_str(), &diskInfo);
+  unsigned long long blocksize      = diskInfo.f_bsize;	//每个block里包含的字节数
+  unsigned long long freeDisk       = diskInfo.f_bfree * blocksize;	//剩余空间的大小
+	unsigned long long availableDisk  = diskInfo.f_bavail * blocksize; 	//可用空间大小
+  RCLCPP_INFO(this->get_logger(),"AvailableDisk:%lluGB",availableDisk>>30);
+  if((availableDisk>>30)<40)
+  {
+    RCLCPP_WARN(this->get_logger(),"Memory less than 20GB!Record Shutdown!");
+    return;
+  }
+  while(rclcpp::ok())
+  {
+    std::string file_path="/workspace/AutoAim/record/"+getCurrentDate()+".mp4";
+    cv::VideoWriter recorder;
+    // cv::Mat recordBuf=cv::Mat(cv::Size(width_,height_),CV_8UC3);
+    recorder.open(file_path,
+                  cv::CAP_ANY,
+                  cv::VideoWriter::fourcc('m','p','4','v'),
+                  RECORD_FPS_,
+                  cv::Size(1440,1080),
+                  true);
+    if (!recorder.isOpened())
+    {
+      RCLCPP_ERROR(this->get_logger(), "Failed to open video file for recording.");
+      return;
+    }
 
+    auto pret = std::chrono::high_resolution_clock::now();
+    while (rclcpp::ok())
+    {
+      time_t now_time = time(NULL);
+      if(now_time-pre_time>120)
+      {
+        pre_time=now_time;
+        recorder.release();
+        break;
+      }
+      auto nowt = std::chrono::high_resolution_clock::now();
+      if((nowt-pret).count()>=RATE)
+      {
+        pret=nowt;
+        std::shared_ptr<sensor_msgs::msg::Image> record_ptr_;
+        {
+          std::lock_guard<std::mutex> g(mtx);
+          // unique_flag_=false;
+          record_ptr_=img_ptr_;
+          transBuf.data=record_ptr_->data.data();
+        }
+        // auto t0 = std::chrono::high_resolution_clock::now();
+        recorder<<transBuf;
+        // unique_flag_=true;
+        // auto t1 = std::chrono::high_resolution_clock::now();
+        // RCLCPP_INFO(this->get_logger(),"%f",(t1-t0).count()*1e-6);
+      }
+    }
+  }
+}
+std::string HKCam::getCurrentDate()
+{
+    // 获取当前时间点
+    auto now = std::chrono::system_clock::now();
+
+    // 转换为 time_t 类型，以便使用 std::localtime 进行格式化
+    std::time_t now_time_t = std::chrono::system_clock::to_time_t(now);
+
+    // 使用 std::localtime 将 time_t 转换为 tm 结构体
+    std::tm now_tm = *std::localtime(&now_time_t);
+
+    // 使用 stringstream 格式化日期
+    std::ostringstream oss;
+    oss << std::put_time(&now_tm, "%Y-%m-%d_%H-%M"); // 格式为 YYYY-MM-DD_HH-MM
+
+    return oss.str();
+}
+std::string HKCam::get_cur_executable_path_()
+{
+    char *p                 = NULL;
+    const int len           = 256;
+    /// to keep the absolute path of executable's path
+    char arr_tmp[len]       = {0};
+    int n                   = readlink("/proc/self/exe", arr_tmp, len);
+    if (NULL                != (p = strrchr(arr_tmp,'/')))
+        *p = '\0';
+    else
+    {
+        printf("wrong process path");
+        std::string("");
+    }
+    return std::string(arr_tmp);
+}
 HKCam::SetRes HKCam::setExpo(const double expo_us)
 {
   rcl_interfaces::msg::SetParametersResult result;
@@ -463,6 +596,10 @@ HKCam::~HKCam()
   if (catpure_thread_.joinable())
   {
     catpure_thread_.join();
+  }
+  if (record_thread_.joinable())
+  {
+    record_thread_.join();
   }
   if (hCamera != nullptr)
   {
