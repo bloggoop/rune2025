@@ -1,3 +1,13 @@
+/*
+ * @Author: Vergissmeinnicht zjz0@outlook.com
+ * @Date: 2023-08-26 21:08:05
+ * @LastEditors: Vergissmeinnicht zjz0@outlook.com
+ * @LastEditTime: 2024-07-08 12:12:00
+ * @FilePath: src/bag_recorder/include/bag_recorder/bag_recorder_node.hpp
+ * @Description: Rosbag Recorder Node.
+ *
+ * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved.
+ */
 #ifndef BAG_RECORDER__BAG_RECORDER_NODE_HPP_
 #define BAG_RECORDER__BAG_RECORDER_NODE_HPP_
 
