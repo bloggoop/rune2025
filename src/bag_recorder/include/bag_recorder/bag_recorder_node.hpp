@@ -105,7 +105,7 @@ private:
     auto callback =
     [this, topic_name](const MessageT::ConstSharedPtr& msg) -> void
     {
-      if (!rosbag_writer_) return;
+      if (UNLIKELY(!rosbag_writer_)) return;
       try
       {
         rosbag_writer_->write(msg, topic_name, msg->header.stamp);
@@ -125,7 +125,7 @@ private:
     auto callback =
     [this, topic_name](const MessageT::ConstSharedPtr& msg) -> void
     {
-      if (!rosbag_writer_) return;
+      if (UNLIKELY(!rosbag_writer_)) return;
       try
       {
         rosbag_writer_->write(msg, topic_name, this->now());
