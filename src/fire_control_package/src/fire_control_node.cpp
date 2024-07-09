@@ -67,22 +67,8 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   send_serial_data_ = this->create_publisher<drivers_interfaces::msg::SerialData>(
     "/driver/serial/send", 10, send_options);
 
-  pub_debug_yaw_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/expectYaw", 10);
-  pub_debug_pitch_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/expectPitch", 10);
-  pub_debug_spin_aimx_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimX", 10);
-  pub_debug_spin_aimy_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimY", 10);
-  pub_debug_spin_aimz_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimZ", 10);
-  pub_debug_spin_aimyaw_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimYaw", 10);
-  pub_debug_spin_shootid_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/spin/aimShootId", 10);
-  pub_debug_use_which_ =  
-    this->create_publisher<std_msgs::msg::Float64>("/debug/fire_control/useWhich", 10);
+  pub_debug_msg_ =
+    this->create_publisher<autoaim_sys_interfaces::msg::FireControlDebug>("debug/fire_control", 10);
   // TF2
   tf2_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
   tf2_buffer_->setUsingDedicatedThread(true);
@@ -275,10 +261,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     result.aim_armor_now_state.r1 = armor[armor_aim_idx][2];
     result.aim_armor_now_state.theta = armor[armor_aim_idx][3];
     
-
-    std_msgs::msg::Float64 aim_id_msg;
-    aim_id_msg.data = armor_aim_idx;
-    pub_debug_spin_shootid_->publish(aim_id_msg);
+    debug_msg_.aim_shoot_id = armor_aim_idx;
   }
   Eigen::Vector3d aim_position{}; // 瞄准的虚拟点
   constexpr int steps_num = 2;
@@ -298,18 +281,10 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
   }
   // debug
   {
-    std_msgs::msg::Float64 aim_x_msg;
-    std_msgs::msg::Float64 aim_y_msg;
-    std_msgs::msg::Float64 aim_z_msg;
-    std_msgs::msg::Float64 aim_yaw_msg;
-    aim_x_msg.data = aim_position.x();
-    aim_y_msg.data = aim_position.y();
-    aim_z_msg.data = aim_position.z();
-    aim_yaw_msg.data = result.aim_armor_hit_state.theta;
-    pub_debug_spin_aimx_->publish(aim_x_msg);
-    pub_debug_spin_aimy_->publish(aim_y_msg);
-    pub_debug_spin_aimz_->publish(aim_z_msg);
-    pub_debug_spin_aimyaw_->publish(aim_yaw_msg);
+    debug_msg_.aim_x = aim_position.x();
+    debug_msg_.aim_y = aim_position.y();
+    debug_msg_.aim_z = aim_position.z();
+    debug_msg_.aim_yaw = result.aim_armor_hit_state.theta;
   }
   
   // 计算该装甲板朝向与射击路线的角度
@@ -357,6 +332,10 @@ FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
 
 void FireControlNode::controlGimbalCallback()
 {
+  // Publish Debug
+  {
+    pub_debug_msg_->publish(debug_msg_);
+  }
   updateLockId();
 
   // 火控指令
@@ -364,6 +343,10 @@ void FireControlNode::controlGimbalCallback()
 
   // 姿态指令
   const EulerAngle now_gimbal_orientation = getGimbalEulerAngle(); // 云台的当前姿态
+  {
+    debug_msg_.gimbal_yaw = rad2deg(now_gimbal_orientation.yaw);
+    debug_msg_.gimbal_pitch = rad2deg(now_gimbal_orientation.pitch);
+  }
   EulerAngle target_gimbal_orientation = now_gimbal_orientation; // 云台的目标姿态
   
   // 使用的Tracker模型
@@ -586,15 +569,9 @@ void FireControlNode::controlGimbalCallback()
   }
 
   {  // debug
-    std_msgs::msg::Float64 yaw_msg;
-    yaw_msg.data = rad2deg(target_gimbal_orientation.yaw);
-    std_msgs::msg::Float64 pitch_msg;
-    pitch_msg.data = rad2deg(target_gimbal_orientation.pitch);
-    pub_debug_yaw_->publish(yaw_msg);
-    pub_debug_pitch_->publish(pitch_msg);
-    std_msgs::msg::Float64 use_which_msg;
-    use_which_msg.data = static_cast<double>(model_type);
-    pub_debug_use_which_->publish(use_which_msg);
+    debug_msg_.expect_yaw = rad2deg(target_gimbal_orientation.yaw);
+    debug_msg_.expect_pitch = rad2deg(target_gimbal_orientation.pitch);
+    debug_msg_.tracker_model_type = static_cast<double>(model_type);
   }
 
   target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
