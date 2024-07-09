@@ -145,7 +145,6 @@ bool RecognitionNode::findWaterfallLight()
   if (waterfall_lights_->size() >= 3)
   {
     // 等距性检验
-    const double distance_tol = 20.0;
     std::unordered_set<int> distance_points{};
     const int n_light = waterfall_lights_->size();
     for (int i = 0; i < n_light; i++)
@@ -162,7 +161,7 @@ bool RecognitionNode::findWaterfallLight()
                                                     waterfall_lights_->at(k).center_);
           std::vector<double> dis{dis_i_j, dis_i_k, dis_j_k};
           std::erase(dis, std::ranges::max(dis));
-          if (std::abs(dis[0] - dis[1]) <= distance_tol)
+          if (std::abs(dis[0] - dis[1]) <= rune_params_->WaterfallLightMaxDistanceDiff)
           {
             distance_points.insert(i);
             distance_points.insert(j);

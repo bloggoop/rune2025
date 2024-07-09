@@ -162,6 +162,7 @@ public:
     int    MinWaterfallLightCount  = 0; /**< 最小流水灯数量*/
     double RuneRadius              = 0; /**< 能量机关半径（圆心到扇叶中心 mm）*/
     double RHeight                 = 0; /**< R型标高度*/
+    double WaterfallLightMaxDistanceDiff = 0; /**< 流水灯最大距离差*/
     double WaterfallLightMinArea   = 0; /**< 流水灯最小面积*/
     double WaterfallLightMaxArea   = 0; /**< 流水灯最大面积*/
     double WaterfallLightMinROF    = 0; /**< 流水灯最小填充率*/
