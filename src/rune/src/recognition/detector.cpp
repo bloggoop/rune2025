@@ -473,12 +473,12 @@ bool RecognitionNode::matchFanBlade()
                  inside_moon.points_[i],
                  i + 1,
                  cv::Scalar(0, 0, 255),
-                 2);
+                 4);
       cv::line(*img_rec_, 
            outside_moon.points_[i], 
            outside_moon.points_[(i + 1) % 4],
            cv::Scalar(0, 97, 255),
-           2);
+           4);
       cv::circle(*img_rec_,
                  outside_moon.points_[i],
                  i + 1,
