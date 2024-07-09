@@ -27,6 +27,8 @@
 #include "autoaim_sys_interfaces/msg/units.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_units.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_spinning_units.hpp"
+#include "rune_sys_interfaces/msg/fanblade.hpp"
+#include "rune_sys_interfaces/msg/target.hpp"
 
 #include <filesystem>
 
