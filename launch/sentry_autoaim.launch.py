@@ -69,20 +69,13 @@ def generate_launch_description():
                 parameters=[fire_control_config],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
+
             ComposableNode(
                 package='bag_recorder',
                 plugin='rm::BagRecorder',
                 name='bag_recorder',
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
-            # ComposableNode(
-            #     package='rune',
-            #     plugin='rune::ControlNode',
-            #     name='control_node',
-            #     namespace='rune',
-            #     parameters=[rune_control_config],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
             
             ComposableNode(
                 package='transform',
