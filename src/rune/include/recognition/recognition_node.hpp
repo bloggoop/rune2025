@@ -27,6 +27,7 @@
 #include <opencv2/opencv.hpp>
 
 #include <array>
+#include <algorithm>
 #include <chrono>
 #include <cmath>
 #include <memory>
@@ -271,6 +272,24 @@ private:
   std::array<cv::Point2d, 4> findPnp2DPoints (const MoonFrame & inside_moon, const MoonFrame & outside_moon);
 
   double getAngle(const cv::Point2f & center, const cv::Point2f & p1, const cv::Point2f & p2);
+
+  /**
+   * @brief 检查三点是否近似共线
+   * 
+   * @param tol 阈值
+   * @return true 共线
+   * @return false 不共线
+   */
+  static inline bool
+  is_collinear(cv::Point2f p1, cv::Point2f p2, cv::Point2f p3) {
+    cv::Vec2f v1{p2.x - p1.x, p2.y - p1.y};
+    cv::Vec2f v2{p3.x - p2.x, p3.y - p2.y};
+    v1 = cv::normalize(v1);
+    v2 = cv::normalize(v2);
+    const double angle = std::acos(v1.dot(v2));
+    return std::abs(angle) < 2.0 / 180.0 * M_PI ||
+           std::abs(angle) > 178.0 / 180.0 * M_PI;
+  }
 
   /**
    * @brief 在图像上绘制识别错误的轮廓和相关参数
