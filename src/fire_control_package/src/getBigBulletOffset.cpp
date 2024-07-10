@@ -19,17 +19,9 @@ std::pair<double, double> FireControlNode::getBigBulletOffset(double dtheta, dou
     {
       yaw_offset = -sign*yaw_offsets.at(0)/4*distance;
     }
-    else if(distance<5)
-    {
-      yaw_offset = -sign*(yaw_offsets.at(1)-yaw_offsets.at(0))*(distance-distance_seg);
-    }
-    else if(distance<6)
-    {
-      yaw_offset = -sign*(yaw_offsets.at(2)-yaw_offsets.at(1))*(distance-distance_seg);
-    }
     else if(distance<7)
     {
-      yaw_offset = -sign*(yaw_offsets.at(3)-yaw_offsets.at(2))*(distance-distance_seg);
+      yaw_offset = -sign*(yaw_offsets.at(index+1)-yaw_offsets.at(index))*(distance-distance_seg);
     }
     else
     {
