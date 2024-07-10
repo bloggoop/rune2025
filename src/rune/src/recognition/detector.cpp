@@ -154,11 +154,11 @@ bool RecognitionNode::findWaterfallLight()
         for (int k = j + 1; k < n_light; k++)
         {
           const double dis_i_j = dist2D<cv::Point2f>(waterfall_lights_->at(i).center_,
-                                                    waterfall_lights_->at(j).center_);
+                                                     waterfall_lights_->at(j).center_);
           const double dis_i_k = dist2D<cv::Point2f>(waterfall_lights_->at(i).center_,
-                                                    waterfall_lights_->at(k).center_);
+                                                     waterfall_lights_->at(k).center_);
           const double dis_j_k = dist2D<cv::Point2f>(waterfall_lights_->at(j).center_,
-                                                    waterfall_lights_->at(k).center_);
+                                                     waterfall_lights_->at(k).center_);
           std::vector<double> dis{dis_i_j, dis_i_k, dis_j_k};
           std::erase(dis, std::ranges::max(dis));
           if (std::abs(dis[0] - dis[1]) <= rune_params_->WaterfallLightMaxDistanceDiff)
@@ -429,18 +429,15 @@ bool RecognitionNode::matchFanBlade()
     cv::Point3f(-rune_params_->InsideMoonWidth / 2, rune_params_->FanbladeCenter2OutsideMoontop, 0);
   fanblade_->pnp_detection_points_3D_[3] =
     cv::Point3f(rune_params_->InsideMoonWidth / 2, rune_params_->FanbladeCenter2OutsideMoontop, 0);
-  fanblade_->pnp_detection_points_2D_[0] = pnp_2D_points[0];
-  fanblade_->pnp_detection_points_2D_[1] = pnp_2D_points[1];
-  fanblade_->pnp_detection_points_2D_[2] = pnp_2D_points[2];
-  fanblade_->pnp_detection_points_2D_[3] = pnp_2D_points[3];
+  std::copy(pnp_2D_points.begin(), pnp_2D_points.end(), fanblade_->pnp_detection_points_2D_.begin());
 
   if (!last_fanblade_->empty_)
   {
-    cv::Rect2f now_rect       = fanblade_->outside_frame_.rotated_rect_.boundingRect2f();
-    cv::Rect2f last_rect      = last_fanblade_->outside_frame_.rotated_rect_.boundingRect2f();
-    cv::Rect2f rect_and       = now_rect | last_rect; /**< 矩形并集*/
-    cv::Rect2f rect_intersect = now_rect & last_rect; /**< 矩形交集*/
-    double iou = static_cast<double>(rect_intersect.area()) / static_cast<double>(rect_and.area());
+    const cv::Rect2f now_rect       = fanblade_->outside_frame_.rotated_rect_.boundingRect2f();
+    const cv::Rect2f last_rect      = last_fanblade_->outside_frame_.rotated_rect_.boundingRect2f();
+    const cv::Rect2f rect_and       = now_rect | last_rect; /**< 矩形并集*/
+    const cv::Rect2f rect_intersect = now_rect & last_rect; /**< 矩形交集*/
+    const double iou = static_cast<double>(rect_intersect.area()) / static_cast<double>(rect_and.area());
     if (iou > IOU_thre_)
     {
       fanblade_->fanblade_statue_ = FanbladeStatue::MATCHING;
