@@ -12,7 +12,7 @@
     lightbar_color: "Red" # 敌方灯条颜色
 
     BinaryThres_Blue: 150.0 # 蓝色二值化阈值
-    BinaryThres_Red: 90.0 # 红色二值化阈值
+    BinaryThres_Red: 100.0 # 红色二值化阈值
     BinaryThres: 85.0 # 红蓝二值化阈值均值
     MinWaterfallLightCount: 2 # 最小流水灯数量
     RuneRadius: 700.0 # 能量机关半径（圆心到扇叶中心 mm）
