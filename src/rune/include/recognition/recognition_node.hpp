@@ -272,7 +272,20 @@ private:
 
   std::array<cv::Point2d, 4> findPnp2DPoints (const MoonFrame & inside_moon, const MoonFrame & outside_moon);
 
-  double getAngle(const cv::Point2f & center, const cv::Point2f & p1, const cv::Point2f & p2);
+  static inline double
+  getAngle(const cv::Point2f & center, const cv::Point2f & p1, const cv::Point2f & p2)
+  {
+    cv::Vec2d v1{p1.x - center.x, p1.y - center.y};
+    cv::Vec2d v2{p2.x - center.x, p2.y - center.y};
+    v1           = cv::normalize(v1);
+    v2           = cv::normalize(v2);
+    const double angle = std::acos(v1.dot(v2));
+    if (!std::isnormal(angle))
+    {
+      throw std::runtime_error("getAngle Error: angle isnt normal!");
+    }
+    return angle;
+  }
 
   /**
    * @brief 检查三点是否近似共线
@@ -282,7 +295,8 @@ private:
    * @return false 不共线
    */
   static inline bool
-  is_collinear(cv::Point2f p1, cv::Point2f p2, cv::Point2f p3) {
+  is_collinear(cv::Point2f p1, cv::Point2f p2, cv::Point2f p3) 
+  {
     cv::Vec2f v1{p2.x - p1.x, p2.y - p1.y};
     cv::Vec2f v2{p3.x - p2.x, p3.y - p2.y};
     v1 = cv::normalize(v1);

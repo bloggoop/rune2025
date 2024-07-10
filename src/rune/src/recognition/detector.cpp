@@ -609,20 +609,4 @@ bool RecognitionNode::judgeRuneColor(const WaterfallLights & waterfall_lights)
   }
 }
 
-double RecognitionNode::getAngle(const cv::Point2f & center,
-                                 const cv::Point2f & p1,
-                                 const cv::Point2f & p2)
-{
-  cv::Vec2d v1{p1.x - center.x, p1.y - center.y};
-  cv::Vec2d v2{p2.x - center.x, p2.y - center.y};
-  v1           = cv::normalize(v1);
-  v2           = cv::normalize(v2);
-  double angle = std::acos(v1.dot(v2));
-  if (!std::isnormal(angle))
-  {
-    throw std::runtime_error("getAngle Error: angle isnt normal!");
-  }
-  return angle;
-}
-
 }  // namespace rune
