@@ -142,7 +142,7 @@ bool RecognitionNode::findWaterfallLight()
   }
 
   // 流水灯筛选
-  if (waterfall_lights_->size() >= 3)
+  if (waterfall_lights_->size() > 3)
   {
     // 等距性检验
     std::unordered_set<int> distance_points{};
