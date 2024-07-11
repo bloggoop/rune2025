@@ -348,9 +348,6 @@ void FireControlNode::controlGimbalCallback()
     debug_msg_.gimbal_pitch = rad2deg(now_gimbal_orientation.pitch);
   }
   EulerAngle target_gimbal_orientation = now_gimbal_orientation; // 云台的目标姿态
-  
-  // 使用的Tracker模型
-  TrackerModelType model_type = TrackerModelType::CV_MODEL;
 
   // Send DownLoad
   DownloadCMD_1 send_packet;
@@ -366,6 +363,7 @@ void FireControlNode::controlGimbalCallback()
     if (spinning_target.is_ok == false && linear_target.is_ok == false) // 两个滤波器都没有对应编号的装甲板数据
     {
       id_lock_ = -1;
+      model_type = TrackerModelType::CV_MODEL;
       sendHealthCheck();
       return;
     }
@@ -376,8 +374,8 @@ void FireControlNode::controlGimbalCallback()
       const double spinSpeed = std::abs(spinning_target.aim_armor_hit_state.dtheta);
       const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
       if (
-        recentLinearChangeCnt >= 3 &&
-        spinSpeed >= ((model_type == TrackerModelType::CV_MODEL)?  deg2rad(100) :  deg2rad(30)))
+        recentLinearChangeCnt >= shoot_params_.change_threshold &&
+        spinSpeed >= ((model_type == TrackerModelType::CV_MODEL)?  deg2rad(shoot_params_.speed_threshold_up) :  deg2rad(shoot_params_.speed_threshold_down)))
       {
         model_type = TrackerModelType::SPINNING_MODEL;
       }
