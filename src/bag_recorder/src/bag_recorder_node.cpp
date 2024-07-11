@@ -61,7 +61,7 @@ BagRecorder::BagRecorder(const rclcpp::NodeOptions & options)
     create_sub<rune_sys_interfaces::msg::Fanblade>("/rune/fanblade", 10),
     create_sub<rune_sys_interfaces::msg::Fanblade>("/rune/transform/odom/fanblade", 10),
     create_sub<rune_sys_interfaces::msg::Target>("/rune/target", 10),
-    create_sub<rune_sys_interfaces::msg::Target>("/rune/tracker/target", 10)
+    create_sub<autoaim_sys_interfaces::msg::TrackedRune>("/rune/tracker/target", 10)
     );
 
 }

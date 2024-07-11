@@ -54,7 +54,7 @@ public:
   std::thread record_thread_;
   std::condition_variable cv_for_record;
   std::string getCurrentDate();
-  static constexpr bool record_flag_=false;
+  static constexpr bool record_flag_ = true;
   static constexpr int RECORD_FPS_ = 30;
   const double RATE=1e9/RECORD_FPS_;
   cv::Mat transBuf;
