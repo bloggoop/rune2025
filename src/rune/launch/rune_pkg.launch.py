@@ -16,11 +16,6 @@ rune_hometest_reco_config = os.path.join(
     'config',
     'hometest_reco_node.yaml'
 )
-rune_control_config = os.path.join(
-    get_package_share_directory('rune'),
-    'config',
-    'control_node.yaml'
-)
 
 def generate_launch_description():
     rune_container = ComposableNodeContainer(
@@ -29,15 +24,6 @@ def generate_launch_description():
             package='rclcpp_components',
             executable='component_container',
             composable_node_descriptions=[
-                # ComposableNode(
-                #     package='rune',
-                #     plugin='rune::ControlNode',
-                #     name='control_node',
-                #     namespace='rune',
-                #     parameters=[rune_control_config],
-                #     extra_arguments=[{'use_intra_process_comms': True}]
-                # ),
-
                 # ComposableNode(
                 #     package='rune',
                 #     plugin='rune::TransformNode',

@@ -49,16 +49,20 @@ BagRecorder::BagRecorder(const rclcpp::NodeOptions & options)
   
   addSubscription(
     subscriptions_,
-    create_sub<rcl_interfaces::msg::ParameterEvent>(              "/parameter_events",                                  10),
-    create_sub<tf2_msgs::msg::TFMessage>(                         "/tf",                                                10),
-    create_sub<tf2_msgs::msg::TFMessage>(                         "/tf_static",                                         10),
-    create_sub<autoaim_sys_interfaces::msg::Units>(               "/autoaim/camera/units",                              10),
-    create_sub<autoaim_sys_interfaces::msg::Units>(               "/autoaim/odom/units",                                10),
-    create_sub<geometry_msgs::msg::TransformStamped>(             "/autoaim/transform/camera2odom",                     10),
-    create_sub<autoaim_sys_interfaces::msg::TrackedUnits>(        "/tracker/cv_model/odom_tracked_units",               10),
-    create_sub<autoaim_sys_interfaces::msg::TrackedSpinningUnits>("/tracker/normal_spinning_model/odom_tracked_units",  10),
+    create_sub<tf2_msgs::msg::TFMessage>("/tf", 10),
+    create_sub<tf2_msgs::msg::TFMessage>("/tf_static", 10),
+    create_sub<autoaim_sys_interfaces::msg::Units>("/autoaim/camera/units", 10),
+    create_sub<autoaim_sys_interfaces::msg::Units>("/autoaim/odom/units", 10),
+    create_sub<geometry_msgs::msg::TransformStamped>("/autoaim/transform/camera2odom", 10),
+    create_sub<autoaim_sys_interfaces::msg::TrackedUnits>("/tracker/cv_model/odom_tracked_units", 10),
+    create_sub<autoaim_sys_interfaces::msg::TrackedSpinningUnits>("/tracker/normal_spinning_model/odom_tracked_units", 10),
     create_sub<autoaim_sys_interfaces::msg::TrackedSpinningUnits>("/tracker/balance_spinning_model/odom_tracked_units", 10),
-    create_sub<autoaim_sys_interfaces::msg::TrackedSpinningUnits>("/tracker/outpost_spinning_model/odom_tracked_units", 10));
+    create_sub<autoaim_sys_interfaces::msg::TrackedSpinningUnits>("/tracker/outpost_spinning_model/odom_tracked_units", 10),
+    create_sub<rune_sys_interfaces::msg::Fanblade>("/rune/fanblade", 10),
+    create_sub<rune_sys_interfaces::msg::Fanblade>("/rune/transform/odom/fanblade", 10),
+    create_sub<rune_sys_interfaces::msg::Target>("/rune/target", 10),
+    create_sub<rune_sys_interfaces::msg::Target>("/rune/tracker/target", 10)
+    );
 
 }
 }  // namespace rm
