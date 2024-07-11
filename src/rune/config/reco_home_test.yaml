@@ -12,28 +12,29 @@
     lightbar_color: "Red" # 敌方灯条颜色
 
     BinaryThres_Blue: 150.0 # 蓝色二值化阈值
-    BinaryThres_Red: 90.0 # 红色二值化阈值
+    BinaryThres_Red: 100.0 # 红色二值化阈值
     BinaryThres: 85.0 # 红蓝二值化阈值均值
     MinWaterfallLightCount: 2 # 最小流水灯数量
     RuneRadius: 700.0 # 能量机关半径（圆心到扇叶中心 mm）
-    RHeight: 158.1 # R型标高度(场地高度与官方高度不同)
-    WaterfallLightMinArea: 100.0 # 流水灯最小中心面积
-    WaterfallLightMaxArea: 450.0 # 流水灯最大中心面积
-    WaterfallLightMinROF: 0.65 # 流水灯最小填充率
-    WaterfallLightMaxROF: 0.90 # 流水灯最大填充率
-    WaterfallLightMinAspectRatio: 0.7 # 流水灯最小宽高比
-    WaterfallLightMaxAspectRatio: 1.0 # 流水灯最大宽高比
-    MoonFrameMinArea: 1000.0 # 月牙形框最小面积
-    MoonFrameMaxArea: 3000.0 # 月牙形框最大面积
-    MoonFrameMinAspectRatio: 0.25 # 月牙形框最小宽高比
-    MoonFrameMaxAspectRatio: 0.45 # 月牙形框最大宽高比
-    MoonFrameMinROF: 0.20 # 月牙形框最小填充率
-    MoonFrameMaxROF: 0.50 # 月牙形框最大填充率
-    InsideMoonWidth: 372.38 # 内月牙形框宽度（mm）
-    InsideMoonLength: 540.53 # 内月牙形框长度（mm）
-    OutsideMoonWidth: 346.4 # 外月牙形框宽度（mm）
-    OutsideMoonHeight: 150.84 # 外月牙形框高度（mm）
-    FanbladeCenter2InsideMoontop: 45.06 # 扇叶中心到内月牙形框上端的距离
-    FanbladeCenter2OutsideMoontop: 49.9 # 扇叶中心到外月牙形框下端的距离
-    FanBladeCenter_Outside_Inside_1: 0.489145 # 扇叶中心在内外月牙形框中心连线上的比例1
-    FanBladeCenter_Outside_Inside_2: 0.510855 # 扇叶中心在内外月牙形框中心连线上的比例2
+    RHeight: 158.1 # R型标高度,(场地高度与官方高度不同)
+    WaterfallLightMaxDistanceDiff: 25.0 # 流水灯最大距离差(像素)
+    WaterfallLightMinArea: 100.0 # R型灯最小中心面积
+    WaterfallLightMaxArea: 450.0 # R型灯最大中心面积
+    WaterfallLightMinROF: 0.65 # R型灯最小填充率
+    WaterfallLightMaxROF: 0.90 # R型灯最大填充率
+    WaterfallLightMinAspectRatio: 0.7 # R型灯最小宽高比
+    WaterfallLightMaxAspectRatio: 1.0 # R型灯最大宽高比
+    MoonFrameMinArea: 1000.0 # T型框最小面积
+    MoonFrameMaxArea: 3000.0 # T型框最大面积
+    MoonFrameMinAspectRatio: 0.25 # T型框最小宽高比
+    MoonFrameMaxAspectRatio: 0.45 # T型框最大宽高比
+    MoonFrameMinROF: 0.20 # T型框最小填充率
+    MoonFrameMaxROF: 0.50 # T型框最大填充率
+    InsideMoonWidth: 372.38 # T型框宽度（mm）
+    InsideMoonLength: 540.53 # T型框长度（mm）
+    OutsideMoonWidth: 346.4 # 月牙型框宽度（mm）
+    OutsideMoonHeight: 150.84 # 月牙形框高度（mm）
+    FanbladeCenter2InsideMoontop: 45.06 # 扇叶中心到T型框上端的距离
+    FanbladeCenter2OutsideMoontop: 49.9 # 扇叶中心到Moon型框下端的距离
+    FanBladeCenter_Outside_Inside_1: 0.489145 # 扇叶中心在Moon和T中心连线上的比例1
+    FanBladeCenter_Outside_Inside_2: 0.510855 # 扇叶中心在Moon和T中心连线上的比例2
