@@ -153,15 +153,15 @@ bool RecognitionNode::findWaterfallLight()
       {
         for (int k = j + 1; k < n_light; k++)
         {
-          const double dis_i_j = dist2D<cv::Point2f>(waterfall_lights_->at(i).center_,
+          const double dist_i_j = dist2D<cv::Point2f>(waterfall_lights_->at(i).center_,
                                                      waterfall_lights_->at(j).center_);
-          const double dis_i_k = dist2D<cv::Point2f>(waterfall_lights_->at(i).center_,
+          const double dist_i_k = dist2D<cv::Point2f>(waterfall_lights_->at(i).center_,
                                                      waterfall_lights_->at(k).center_);
-          const double dis_j_k = dist2D<cv::Point2f>(waterfall_lights_->at(j).center_,
+          const double dist_j_k = dist2D<cv::Point2f>(waterfall_lights_->at(j).center_,
                                                      waterfall_lights_->at(k).center_);
-          std::vector<double> dis{dis_i_j, dis_i_k, dis_j_k};
-          std::erase(dis, std::ranges::max(dis));
-          if (std::abs(dis[0] - dis[1]) <= rune_params_->WaterfallLightMaxDistanceDiff)
+          std::vector<double> dist{dist_i_j, dist_i_k, dist_j_k};
+          std::erase(dist, std::ranges::max(dist));
+          if (std::abs(dist[0] - dist[1]) <= rune_params_->WaterfallLightMaxDistanceDiff)
           {
             distance_points.insert(i);
             distance_points.insert(j);
@@ -174,12 +174,12 @@ bool RecognitionNode::findWaterfallLight()
     // 共线性检验
     std::unordered_set<int> collinear_points{};
     std::vector<int> distance_points_idx(distance_points.begin(), distance_points.end());
-    const int n_dis_points = distance_points_idx.size();
-    for (int i = 0; i < n_dis_points; i++)
+    const int n_dist_points = distance_points_idx.size();
+    for (int i = 0; i < n_dist_points; i++)
     {
-      for (int j = i + 1; j < n_dis_points; j++)
+      for (int j = i + 1; j < n_dist_points; j++)
       {
-        for (int k = j + 1; k < n_dis_points; k++)
+        for (int k = j + 1; k < n_dist_points; k++)
         {
           const auto & p1 = waterfall_lights_->at(distance_points_idx.at(i)).center_;
           const auto & p2 = waterfall_lights_->at(distance_points_idx.at(j)).center_;
@@ -195,7 +195,6 @@ bool RecognitionNode::findWaterfallLight()
     }
 
     // 构造最大共线等距集
-    // RCLCPP_INFO(this->get_logger(), "before copy size: %ld", waterfall_lights_->size());
     WaterfallLights tmp_storage{};
     std::for_each(collinear_points.begin(),
                   collinear_points.end(),
@@ -205,7 +204,6 @@ bool RecognitionNode::findWaterfallLight()
     waterfall_lights_->clear();
     waterfall_lights_->shrink_to_fit();
     std::copy(tmp_storage.begin(), tmp_storage.end(), std::back_inserter(*waterfall_lights_));
-    // RCLCPP_INFO(this->get_logger(), "after copy size: %ld", waterfall_lights_->size());
   }
 
   if (debug_ && debug_params_->rec_img_)
