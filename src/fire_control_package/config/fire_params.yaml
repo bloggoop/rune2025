@@ -18,9 +18,10 @@
     yaw_offset: 0.0                 # 调整弹道偏移, 左转为正，单位度
     pitch_offset: 0.0               # 调整弹道偏移, 上转为正，单位度
     target_valid_for_fire_time: 2.0 # 丢识别后允许一段时间内提供开火选择
-    change_threshold: 3
-    speed_threshold_up: 100
-    speed_threshold_down: 30
+    change_threshold_up: 4
+    change_threshold_down: 1
+    speed_threshold_up: 2.094       # 模型切换的速度阈值,弧度制
+    speed_threshold_down: 1.047
     ## 哨兵火控专用参数
     max_tracker_dist: 7.0           # 最大追踪距离
     hight_shoot_dist: 5.0           # 高射距离

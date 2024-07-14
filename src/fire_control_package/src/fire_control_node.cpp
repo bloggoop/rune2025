@@ -373,9 +373,10 @@ void FireControlNode::controlGimbalCallback()
     {
       const double spinSpeed = std::abs(spinning_target.aim_armor_hit_state.dtheta);
       const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
+      bool isCVModel = (model_type == TrackerModelType::CV_MODEL);
       if (
-        recentLinearChangeCnt >= shoot_params_.change_threshold &&
-        spinSpeed >= ((model_type == TrackerModelType::CV_MODEL)?  deg2rad(shoot_params_.speed_threshold_up) :  deg2rad(shoot_params_.speed_threshold_down)))
+        recentLinearChangeCnt >= (isCVModel? shoot_params_.change_threshold_up :shoot_params_.change_threshold_down) &&
+        spinSpeed >= (isCVModel ? shoot_params_.speed_threshold_up : shoot_params_.speed_threshold_down))
       {
         model_type = TrackerModelType::SPINNING_MODEL;
       }

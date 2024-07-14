@@ -197,9 +197,10 @@ class FireControlNode : public rclcpp::Node
 
     double max_tracker_dist = 7.0;
     double hight_shoot_dist = 5.0;
-    int change_threshold = 3;
-    int speed_threshold_up = 100;
-    int speed_threshold_down = 50;
+    int change_threshold_up = 4;
+    int change_threshold_down = 1;
+    double speed_threshold_up = 2.094;
+    double speed_threshold_down = 1.047;
   };
 
   enum class FireCommand
