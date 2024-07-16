@@ -510,19 +510,16 @@ void HKCam::recordFunc()
         std::shared_ptr<sensor_msgs::msg::Image> record_ptr_;
         {
           std::lock_guard<std::mutex> g(mtx);
-          // unique_flag_=false;
           record_ptr_=img_ptr_;
         }
         transBuf.data=record_ptr_->data.data();
         cv::imencode(".jpg", transBuf, compressBuf, compressParams);
-        // cv::imdecode(compressBuf, cv::IMREAD_COLOR).data;
         record->data = std::move(std::move(compressBuf));
         record->header.stamp = record_ptr_->header.stamp;
         // auto t0 = std::chrono::high_resolution_clock::now();
 
         //rosbag:
         video_writer_->write(*record,"camera/front/capture/compressed",record->header.stamp);
-        // unique_flag_=true;
         // auto t1 = std::chrono::high_resolution_clock::now();
         // RCLCPP_INFO(this->get_logger(),"%f",(t1-t0).count()*1e-6);
       }
