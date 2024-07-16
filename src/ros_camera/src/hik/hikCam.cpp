@@ -7,6 +7,7 @@
 #include <cstring>
 #include <sys/statfs.h>
 #include<unistd.h>
+#include <filesystem>
 
 // OpenCV
 #include <opencv2/opencv.hpp>
@@ -18,6 +19,8 @@
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
+#include <rosbag2_cpp/writer.hpp>
+#include <sensor_msgs/msg/compressed_image.hpp>
 
 //HK api
 #include "MvCameraControl.h"
@@ -60,6 +63,12 @@ public:
   cv::Mat transBuf;
   bool unique_flag_=true;
   std::string get_cur_executable_path_();
+  std::unique_ptr<rosbag2_cpp::Writer> video_writer_;
+  std::string RECORD_DIR_PATH="record/";
+  bool memoryCheck();
+  std::vector<uchar> compressBuf;
+  std::vector<int> compressParams;
+  //================================================================
 private:
 
   std::ofstream debug_out_time_file_;
@@ -160,8 +169,25 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
   declareParams();  // noexcept
   img_ptr_=std::make_shared<sensor_msgs::msg::Image>();
   //======================record=================
+  if constexpr (record_flag_)
   {
-    if constexpr (record_flag_)transBuf=cv::Mat(cv::Size(1440,1080),CV_8UC3);
+    try
+    {
+      if(!std::filesystem::exists(RECORD_DIR_PATH))
+      {
+        std::filesystem::create_directories(RECORD_DIR_PATH);
+        RCLCPP_INFO(this->get_logger(),"record dir create over!");
+      }
+    }
+    catch(const std::exception& e)
+    {
+      RCLCPP_ERROR(this->get_logger(), "  record dir create fail: %s", e.what());
+    }
+    //rosbag:
+    video_writer_ = std::make_unique<rosbag2_cpp::Writer>();
+    transBuf=cv::Mat(cv::Size(1440,1080),CV_8UC3);
+    compressParams.push_back(cv::IMWRITE_JPEG_QUALITY);
+    compressParams.push_back(80);
   }
   //====================== list cameras =======================
   {
@@ -445,44 +471,36 @@ void HKCam::recordFunc()
 {
   std::this_thread::sleep_for(std::chrono::milliseconds(5000));
   time_t pre_time = time(NULL);
-  //get memory
-  std::string exec_str = get_cur_executable_path_();
-  struct statfs diskInfo;
-	statfs(exec_str.c_str(), &diskInfo);
-  unsigned long long blocksize      = diskInfo.f_bsize;	//每个block里包含的字节数
-  unsigned long long freeDisk       = diskInfo.f_bfree * blocksize;	//剩余空间的大小
-	unsigned long long availableDisk  = diskInfo.f_bavail * blocksize; 	//可用空间大小
-  RCLCPP_INFO(this->get_logger(),"AvailableDisk:%lluGB",availableDisk>>30);
-  if((availableDisk>>30)<40)
-  {
-    RCLCPP_WARN(this->get_logger(),"Memory less than 20GB!Record Shutdown!");
-    return;
-  }
+  auto record = std::make_shared<sensor_msgs::msg::CompressedImage>();
+  record->format = "jpeg";
   while(rclcpp::ok())
   {
-    std::string file_path="/workspace/AutoAim/record/"+getCurrentDate()+".mp4";
-    cv::VideoWriter recorder;
-    // cv::Mat recordBuf=cv::Mat(cv::Size(width_,height_),CV_8UC3);
-    recorder.open(file_path,
-                  cv::CAP_ANY,
-                  cv::VideoWriter::fourcc('m','p','4','v'),
-                  RECORD_FPS_,
-                  cv::Size(1440,1080),
-                  true);
-    if (!recorder.isOpened())
+    //ros_bag:
+    std::string file_path=RECORD_DIR_PATH+getCurrentDate()+"/";
+
+
+    //rosbag:
+    video_writer_.reset(new rosbag2_cpp::Writer);
+    if(!memoryCheck())return;
+    try
     {
-      RCLCPP_ERROR(this->get_logger(), "Failed to open video file for recording.");
-      return;
+      video_writer_->open(file_path);
+    }
+    catch(const std::exception& e)
+    {
+      RCLCPP_ERROR(this->get_logger(), "record file open fail: %s, reset", e.what());
+      video_writer_.reset();
     }
 
     auto pret = std::chrono::high_resolution_clock::now();
     while (rclcpp::ok())
     {
       time_t now_time = time(NULL);
-      if(now_time-pre_time>120)
+      if(now_time-pre_time>20)
       {
         pre_time=now_time;
-        recorder.release();
+        //rosbag:
+        video_writer_.reset();
         break;
       }
       auto nowt = std::chrono::high_resolution_clock::now();
@@ -494,15 +512,40 @@ void HKCam::recordFunc()
           std::lock_guard<std::mutex> g(mtx);
           // unique_flag_=false;
           record_ptr_=img_ptr_;
-          transBuf.data=record_ptr_->data.data();
         }
+        transBuf.data=record_ptr_->data.data();
+        cv::imencode(".jpg", transBuf, compressBuf, compressParams);
+        // cv::imdecode(compressBuf, cv::IMREAD_COLOR).data;
+        record->data = std::move(std::move(compressBuf));
+        record->header.stamp = record_ptr_->header.stamp;
         // auto t0 = std::chrono::high_resolution_clock::now();
-        recorder<<transBuf;
+
+        //rosbag:
+        video_writer_->write(*record,"camera/front/capture/compressed",record->header.stamp);
         // unique_flag_=true;
         // auto t1 = std::chrono::high_resolution_clock::now();
         // RCLCPP_INFO(this->get_logger(),"%f",(t1-t0).count()*1e-6);
       }
     }
+  }
+}
+bool HKCam::memoryCheck()
+{
+  std::string exec_str = get_cur_executable_path_();
+  struct statfs diskInfo;
+	statfs(exec_str.c_str(), &diskInfo);
+  unsigned long long blocksize      = diskInfo.f_bsize;	//每个block里包含的字节数
+  unsigned long long freeDisk       = diskInfo.f_bfree * blocksize;	//剩余空间的大小
+	unsigned long long availableDisk  = diskInfo.f_bavail * blocksize; 	//可用空间大小
+  RCLCPP_INFO(this->get_logger(),"AvailableDisk:%lluGB",availableDisk>>30);
+  if((availableDisk>>30)<40)
+  {
+    RCLCPP_WARN(this->get_logger(),"Memory less than 40GB!Record Shutdown!");
+    return false;
+  }
+  else 
+  {
+    return true;
   }
 }
 std::string HKCam::getCurrentDate()
@@ -518,7 +561,7 @@ std::string HKCam::getCurrentDate()
 
     // 使用 stringstream 格式化日期
     std::ostringstream oss;
-    oss << std::put_time(&now_tm, "%Y-%m-%d_%H-%M"); // 格式为 YYYY-MM-DD_HH-MM
+    oss << std::put_time(&now_tm, "%Y-%m-%d_%H-%M-%S"); // 格式为 YYYY-MM-DD_HH-MM
 
     return oss.str();
 }
