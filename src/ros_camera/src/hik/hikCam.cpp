@@ -496,7 +496,7 @@ void HKCam::recordFunc()
     while (rclcpp::ok())
     {
       time_t now_time = time(NULL);
-      if(now_time-pre_time>20)
+      if(now_time-pre_time>120)
       {
         pre_time=now_time;
         //rosbag:
