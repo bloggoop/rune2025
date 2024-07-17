@@ -64,16 +64,20 @@ int FireControlNode::getLockIdForSentry
     int min_index = -1;
     for (int unit_id = 0; unit_id < 8; unit_id++)
     {
-      // 不允许打前哨站
+      // 是否允许打前哨站
       if (unit_id == label_2_index.at("Outpost"))
       {
         if (!allow_attack_outpost_) continue;
       } 
-      // 不允许打无敌哨兵
-      // 读裁判系统有问题，强制不打
+      // 是否允许打无敌哨兵
       if (unit_id == label_2_index.at("Sentry"))
       {
-        continue;
+        if(is_invincible[5]) continue;
+      }
+      // 是否允许打工程
+     if(unit_id == label_2_index.at("Two"))
+      {
+        if(!allow_attack_engineer_) continue;
       }
       
       const auto & lsUnit = ls.tracked_units.at(unit_id);

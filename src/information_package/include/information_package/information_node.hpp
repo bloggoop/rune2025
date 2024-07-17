@@ -13,6 +13,7 @@
 #include <array>
 #include <unordered_map>
 #include <algorithm>
+#include <bitset>
 #include <ranges>
 #include <cmath>
 // clang-format on
@@ -32,6 +33,7 @@
 
 #include "autoaim_sys_interfaces/msg/serial_data.hpp"
 #include "autoaim_sys_interfaces/msg/units.hpp"
+#include "autoaim_sys_interfaces/msg/invincible_state.hpp"
 #include "drivers_interfaces/msg/serial_data.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 
@@ -168,21 +170,24 @@ private:
   rclcpp::CallbackGroup::SharedPtr receive_serial_group_ = create_callback_group(rclcpp::CallbackGroupType::Reentrant);
   rclcpp::Subscription<drivers_interfaces::msg::SerialData>::SharedPtr receive_serial_data_;
   rclcpp::Publisher<sensor_msgs::msg::Imu>::SharedPtr pub_imu_;
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::InvincibleState>::SharedPtr pub_invincible_state_;
 
   void receiveCallback(const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data);
 
   void HandleUploadCMD_1(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   void HandleUploadCMD_2([[maybe_unused]]const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   void HandleUploadCMD_3(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+  void HandleUploadCMD_4(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   using HandleFunction = std::function<void(const rclcpp::Time&, const std::vector<uint8_t>&)>;
   const std::unordered_map<uint8_t, HandleFunction> handle_packet_ = {
     {1U, std::bind(&InformationNode::HandleUploadCMD_1, this, std::placeholders::_1, std::placeholders::_2)},
     {2U, std::bind(&InformationNode::HandleUploadCMD_2, this, std::placeholders::_1, std::placeholders::_2)},
-    {3U, std::bind(&InformationNode::HandleUploadCMD_3, this, std::placeholders::_1, std::placeholders::_2)}};
+    {3U, std::bind(&InformationNode::HandleUploadCMD_3, this, std::placeholders::_1, std::placeholders::_2)},
+    {4U, std::bind(&InformationNode::HandleUploadCMD_4, this, std::placeholders::_1, std::placeholders::_2)}};
 
   void modifyAutoAimMode(uint8_t autoaim_mode);
   void modifyParameters(uint8_t my_team);
-
+  void modifyParameters(uint8_t autoaim_status, uint8_t my_team, uint8_t AllowToAttackOutpost,uint8_t AllowToAttackEngineer);
   // TF2
   std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf2_broadcaster_;

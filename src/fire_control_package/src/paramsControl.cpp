@@ -8,6 +8,7 @@ FireControlNode::updateParams()
   autoaim_mode_                            = this->get_parameter("autoaim_mode").as_string();
   enemy_sentry_invincible_                 = this->get_parameter("enemy_sentry_invincible").as_bool();
   allow_attack_outpost_                    = this->get_parameter("allow_attack_outpost").as_bool();
+  allow_attack_engineer_                   = this->get_parameter("allow_attack_engineer").as_bool();
   lock_mode_                               = this->get_parameter("lock_mode").as_int();
 
   shoot_freq_.low                          = this->get_parameter("low_shoot_freq").as_int();
@@ -44,6 +45,7 @@ FireControlNode::declareParams()
     autoaim_mode_                            = this->declare_parameter<std::string>("autoaim_mode", "normal");
     enemy_sentry_invincible_                 = this->declare_parameter<bool>("enemy_sentry_invincible", true);
     allow_attack_outpost_                    = this->declare_parameter<bool>("allow_attack_outpost", true);
+    allow_attack_engineer_                   = this->declare_parameter<bool>("allow_attack_engineer", true);
     lock_mode_                               = this->declare_parameter<int>("lock_mode", 0);
     this->declare_parameter<double>("min_switch_time", 5.0e-3);
 
@@ -69,8 +71,8 @@ FireControlNode::declareParams()
     shoot_params_.hight_shoot_dist           = this->declare_parameter<double>("hight_shoot_dist", 5.0);
     shoot_params_.change_threshold_up           = this->declare_parameter<int>("change_threshold_up", 4);
     shoot_params_.change_threshold_down      = this->declare_parameter<int>("change_threshold_down", 1);
-    shoot_params_.speed_threshold_up         = this->declare_parameter<int>("speed_threshold_up", 2.094);
-    shoot_params_.speed_threshold_down       = this->declare_parameter<int>("speed_threshold_down", 1.047);
+    shoot_params_.speed_threshold_up         = this->declare_parameter<double>("speed_threshold_up", 2.094);
+    shoot_params_.speed_threshold_down       = this->declare_parameter<double>("speed_threshold_down", 1.047);
     this->declare_parameter<std::vector<double>>("big_bullet_yaw_offsets", {0., 0., 0., 0.});
     this->declare_parameter<std::vector<double>>("big_bullet_pitch_offsets", {0., 0., 0., 0.});
   }
@@ -89,6 +91,7 @@ FireControlNode::checkParams()
       "autoaim_mode",
       "enemy_sentry_invincible",
       "allow_attack_outpost",
+      "allow_attack_engineer",
       "lock_mode",
       "min_switch_time",
       "low_shoot_freq",
