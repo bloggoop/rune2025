@@ -9,3 +9,5 @@ float64 r2
 float64 theta
 float64 dtheta
 float64 dz
+float64 z1
+float64 z2
