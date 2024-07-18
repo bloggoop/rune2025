@@ -65,7 +65,7 @@ public:
   std::string get_cur_executable_path_();
   std::unique_ptr<rosbag2_cpp::Writer> video_writer_;
   std::string RECORD_DIR_PATH="record/";
-  bool memoryCheck();
+  bool storageCheck();
   std::vector<uchar> compressBuf;
   std::vector<int> compressParams;
   //================================================================
@@ -481,7 +481,7 @@ void HKCam::recordFunc()
 
     //rosbag:
     video_writer_.reset(new rosbag2_cpp::Writer);
-    if(!memoryCheck())return;
+    if(!storageCheck())return;
     try
     {
       video_writer_->open(file_path);
@@ -526,7 +526,7 @@ void HKCam::recordFunc()
     }
   }
 }
-bool HKCam::memoryCheck()
+bool HKCam::storageCheck()
 {
   std::string exec_str = get_cur_executable_path_();
   struct statfs diskInfo;
