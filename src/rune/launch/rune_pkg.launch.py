@@ -9,12 +9,12 @@ from launch_ros.descriptions import ComposableNode
 rune_recognition_config = os.path.join(
     get_package_share_directory('rune'),
     'config',
-    'recognition_node.yaml'
+    'reco_config.yaml'
 )
 rune_hometest_reco_config = os.path.join(
     get_package_share_directory('rune'),
     'config',
-    'hometest_reco_node.yaml'
+    'reco_home_test.yaml'
 )
 
 def generate_launch_description():
@@ -53,7 +53,9 @@ def generate_launch_description():
                     package='rune',
                     plugin='rune::TestNode',
                     name='test_node',
-                    namespace='rune'
+                    namespace='rune',
+                    extra_arguments=[{'use_intra_process_comms': True}]
+
                 )
             ],
             output='both',
