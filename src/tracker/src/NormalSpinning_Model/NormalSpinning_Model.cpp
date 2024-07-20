@@ -193,7 +193,7 @@ void NormalSpinning_Model::unitsCallback
       // Judge Switch
       const double alpha = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
       const double chisquare = (alpha - unit_tracker.last_yaw) * (alpha - unit_tracker.last_yaw);
-      if (chisquare > 1.2)
+      if (chisquare > 1.3)
       {
         unit_tracker.switch_count++;
       }
