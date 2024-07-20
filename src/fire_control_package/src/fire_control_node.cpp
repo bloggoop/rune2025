@@ -436,8 +436,9 @@ void FireControlNode::controlGimbalCallback()
           now_gimbal_orientation,
           (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
       
+      shoot_params_.gimbal_follow_target = (std::abs(spinning_target.hit_state.dtheta) > shoot_params_.spinning_speed_threshold) ? false : true;
       target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
-
+      debug_msg_.is_gimbal_follow = shoot_params_.gimbal_follow_target;
 
       const auto tracker_stamp = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
       const double target_valid_time = (this->now() - tracker_stamp).seconds();
@@ -620,6 +621,8 @@ void FireControlNode::controlGimbalCallback()
   }
 
   send_packet.allow_shoot = (fire_command == FireCommand::OPEN_FIRE) ? 1U : 0U;
+
+  debug_msg_.allow_shoot = send_packet.allow_shoot;
   
   send_packet.yaw = static_cast<float>(target_gimbal_orientation.yaw);
   send_packet.pitch = static_cast<float>(target_gimbal_orientation.pitch);
