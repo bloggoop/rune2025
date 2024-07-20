@@ -150,25 +150,28 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       fire_state.center_y * fire_state.center_y);
     bullet_solve_->bulletCompensation(
       horizontal_center_dist,
-      fire_state.center_z,
+      fire_state.z1,
       0,
       shoot_params_.bullet_speed,
       result.bullet_flight_time);
   }
   {  // 选择装甲板
-    Eigen::Vector4d armor[4];
+    Eigen::Vector<double, 5> armor[4];
     int armor_cnt = 0;
     int armor_aim_idx = -1;
 
     const double now_2_hit = shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time + result.bullet_flight_time;
-    result.hit_state =
-      updateSpinStatus(result.now_state, now_2_hit);
+    result.hit_state = updateSpinStatus(result.now_state, now_2_hit);
 
-    const auto getArmor = [&result](double angle, double r, double orgAngle)
+    const auto getArmor = [&result](double angle, double z, double r, double orgAngle)
     {
       r = std::clamp(r, 0., 1.);
-      return Eigen::Vector4d(
-        result.hit_state.center_x - r * std::cos(angle), result.hit_state.center_y - r * std::sin(angle), r, orgAngle);
+      return Eigen::Vector<double, 5>(
+        result.hit_state.center_x - r * std::cos(angle),
+        result.hit_state.center_y - r * std::sin(angle),
+        z,
+        r,
+        orgAngle);
     };
     if (
       trackType == "Hero" ||
@@ -177,23 +180,23 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       trackType == "ODWInfantry")
     {
       armor_cnt = 4;
-      armor[0] = getArmor(result.hit_state.theta,            result.hit_state.r1, result.now_state.theta);
-      armor[1] = getArmor(result.hit_state.theta + M_PI / 2, result.hit_state.r2, result.now_state.theta + M_PI / 2);
-      armor[2] = getArmor(result.hit_state.theta + M_PI,     result.hit_state.r1, result.now_state.theta + M_PI);
-      armor[3] = getArmor(result.hit_state.theta - M_PI / 2, result.hit_state.r2, result.now_state.theta - M_PI / 2);
+      armor[0] = getArmor(result.hit_state.theta,            result.hit_state.z1, result.hit_state.r1, result.now_state.theta);
+      armor[1] = getArmor(result.hit_state.theta + M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta + M_PI / 2);
+      armor[2] = getArmor(result.hit_state.theta + M_PI,     result.hit_state.z1, result.hit_state.r1, result.now_state.theta + M_PI);
+      armor[3] = getArmor(result.hit_state.theta - M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta - M_PI / 2);
     }
     if (trackType == "BalanceInfantry")
     {
       armor_cnt = 2;
-      armor[0] = getArmor(result.hit_state.theta,        result.hit_state.r1, result.now_state.theta);
-      armor[1] = getArmor(result.hit_state.theta + M_PI, result.hit_state.r1, result.now_state.theta + M_PI);
+      armor[0] = getArmor(result.hit_state.theta,        result.hit_state.center_z, result.hit_state.r1, result.now_state.theta);
+      armor[1] = getArmor(result.hit_state.theta + M_PI, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta + M_PI);
     }
     if (trackType == "Outpost")
     {
       armor_cnt = 3;
-      armor[0] = getArmor(result.hit_state.theta,                result.hit_state.r1, result.now_state.theta);
-      armor[1] = getArmor(result.hit_state.theta + M_PI * 2 / 3, result.hit_state.r1, result.now_state.theta + M_PI * 2 / 3);
-      armor[2] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
+      armor[0] = getArmor(result.hit_state.theta,                result.hit_state.center_z, result.hit_state.r1, result.now_state.theta);
+      armor[1] = getArmor(result.hit_state.theta + M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta + M_PI * 2 / 3);
+      armor[2] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
     }
 
     // TODO: 待查
@@ -240,6 +243,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       {
         const double armor_x = armor[armor_id][0];
         const double armor_y = armor[armor_id][1];
+        const double armor_z = armor[armor_id][2];
         const double sq_dist = armor_x*armor_x + armor_y*armor_y;
         if (sq_dist < min_dist)
         {
@@ -258,8 +262,9 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
 
     // 使用选择得到的装甲板信息进行解算
     result.aim_armor_now_state = result.now_state;
-    result.aim_armor_now_state.r1 = armor[armor_aim_idx][2];
-    result.aim_armor_now_state.theta = armor[armor_aim_idx][3];
+    result.aim_armor_now_state.z1 = armor[armor_aim_idx][2];
+    result.aim_armor_now_state.r1 = armor[armor_aim_idx][3];
+    result.aim_armor_now_state.theta = armor[armor_aim_idx][4];
     
     debug_msg_.aim_shoot_id = armor_aim_idx;
   }
@@ -273,7 +278,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     const auto& s = result.aim_armor_hit_state;
     aim_position.x() = s.center_x - s.r1 * cos(s.theta);
     aim_position.y() = s.center_y - s.r1 * sin(s.theta);
-    aim_position.z() = s.center_z;
+    aim_position.z() = s.z1;
 
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
     result.aim_pitch = bullet_solve_->bulletCompensation(
@@ -390,29 +395,21 @@ void FireControlNode::controlGimbalCallback()
     if (model_type == TrackerModelType::SPINNING_MODEL)
     {
       target_gimbal_orientation.pitch = spinning_target.aim_pitch;
+      target_gimbal_orientation.yaw = spinning_target.aim_yaw;
 
       const double aim_armor_yaw = spinning_target.aim_yaw;
-
-      Eigen::Vector3d aim_spinning_target_center{};
-      {
-        const auto s = spinning_target_status_.tracked_units.at(id_lock_).spinning_state;
-        aim_spinning_target_center.x() = s.center_x + s.center_dx * spinning_target.bullet_flight_time;
-        aim_spinning_target_center.y() = s.center_y + s.center_dy * spinning_target.bullet_flight_time;
-        aim_spinning_target_center.z() = s.center_z + s.center_dz * spinning_target.bullet_flight_time;
-      }
+      
       const double aim_center_yaw = std::atan2(
-        aim_spinning_target_center.y(),
-        aim_spinning_target_center.x());
+        spinning_target.aim_armor_hit_state.center_y,
+        spinning_target.aim_armor_hit_state.center_x);
       
       // 装甲板大小 "Small" "Big"
       const std::string aim_armor_size = spinning_target_status_.tracked_units.at(id_lock_).armor_size;
 
-      target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
-
       const double aim_target_horizontal_dist =
         std::sqrt(
-          aim_spinning_target_center.x()*aim_spinning_target_center.x()
-          + aim_spinning_target_center.y()*aim_spinning_target_center.y());
+          spinning_target.aim_armor_hit_state.center_x * spinning_target.aim_armor_hit_state.center_x +
+          spinning_target.aim_armor_hit_state.center_y * spinning_target.aim_armor_hit_state.center_y);
 
       if constexpr (ROBOT_TYPE == 0)
       {
@@ -438,6 +435,9 @@ void FireControlNode::controlGimbalCallback()
           now_gimbal_orientation,
           (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
       
+      target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
+
+
       const auto tracker_stamp = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
       const double target_valid_time = (this->now() - tracker_stamp).seconds();
       const bool is_target_valid_time_in_range =
@@ -567,14 +567,15 @@ void FireControlNode::controlGimbalCallback()
     return;
   }
 
+  target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+  target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+  
   {  // debug
     debug_msg_.expect_yaw = rad2deg(target_gimbal_orientation.yaw);
     debug_msg_.expect_pitch = rad2deg(target_gimbal_orientation.pitch);
     debug_msg_.tracker_model_type = static_cast<double>(model_type);
   }
 
-  target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-  target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
 
   if (
     !std::isnormal(target_gimbal_orientation.yaw) ||
