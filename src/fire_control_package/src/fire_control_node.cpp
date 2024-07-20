@@ -200,42 +200,43 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     }
 
     // TODO: 待查
-    if (result.hit_state.dtheta > M_PI)  // 如果转速很高, 考虑使用转向本车的装甲板
-    {
-      for (int armor_id = 0; armor_id < armor_cnt; ++armor_id)
-      {
-        Eigen::Vector2d odom_2_center(result.hit_state.center_x, result.hit_state.center_y);
-        const Eigen::Vector2d odom_2_armor(armor[armor_id][0], armor[armor_id][1]);
-        Eigen::Vector2d armor_2_center = (odom_2_center - odom_2_armor).normalized();
-        odom_2_center.normalize();
-        armor_2_center.normalize();
+    // 该功能存在问题, 暂时注释掉
+    // if (result.hit_state.dtheta > M_PI)  // 如果转速很高, 考虑使用转向本车的装甲板
+    // {
+    //   for (int armor_id = 0; armor_id < armor_cnt; ++armor_id)
+    //   {
+    //     Eigen::Vector2d odom_2_center(result.hit_state.center_x, result.hit_state.center_y);
+    //     const Eigen::Vector2d odom_2_armor(armor[armor_id][0], armor[armor_id][1]);
+    //     Eigen::Vector2d armor_2_center = (odom_2_center - odom_2_armor).normalized();
+    //     odom_2_center.normalize();
+    //     armor_2_center.normalize();
 
-        const double dot = odom_2_center.dot(armor_2_center);
-        const double cross = odom_2_center[0] * armor_2_center[1] - odom_2_center[1] * armor_2_center[0];
+    //     const double dot = odom_2_center.dot(armor_2_center);
+    //     const double cross = odom_2_center[0] * armor_2_center[1] - odom_2_center[1] * armor_2_center[0];
 
-        if (dot < 0) continue;
+    //     if (dot < 0) continue;
 
-        const double allow_angle_range = deg2rad(55);
-        const double sin_allow_angle_range = std::sin(allow_angle_range);
-        if (result.hit_state.dtheta > 0)
-        {
-          if (-1 <= cross && cross <= sin_allow_angle_range)
-          {
-            armor_aim_idx = armor_id;
-            break;
-          }
-        }
-        else
-        {
-          if (-sin_allow_angle_range <= cross && cross <= 1)
-          {
-            armor_aim_idx = armor_id;
-            break;
-          }
-        }
-      }
-    }
-    if (result.hit_state.dtheta < M_PI || armor_aim_idx == -1)
+    //     const double allow_angle_range = deg2rad(55);
+    //     const double sin_allow_angle_range = std::sin(allow_angle_range);
+    //     if (result.hit_state.dtheta > 0)
+    //     {
+    //       if (-1 <= cross && cross <= sin_allow_angle_range)
+    //       {
+    //         armor_aim_idx = armor_id;
+    //         break;
+    //       }
+    //     }
+    //     else
+    //     {
+    //       if (-sin_allow_angle_range <= cross && cross <= 1)
+    //       {
+    //         armor_aim_idx = armor_id;
+    //         break;
+    //       }
+    //     }
+    //   }
+    // }
+    if (/* result.hit_state.dtheta < M_PI ||  */armor_aim_idx == -1)
     {  // 转速很慢或者匹配不到转过来的装甲板
       double min_dist = std::numeric_limits<double>::infinity();
       int min_dist_id = -1;
