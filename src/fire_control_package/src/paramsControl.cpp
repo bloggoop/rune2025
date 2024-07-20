@@ -69,8 +69,8 @@ FireControlNode::declareParams()
     shoot_params_.hight_shoot_dist           = this->declare_parameter<double>("hight_shoot_dist", 5.0);
     shoot_params_.change_threshold_up           = this->declare_parameter<int>("change_threshold_up", 4);
     shoot_params_.change_threshold_down      = this->declare_parameter<int>("change_threshold_down", 1);
-    shoot_params_.speed_threshold_up         = this->declare_parameter<int>("speed_threshold_up", 2.094);
-    shoot_params_.speed_threshold_down       = this->declare_parameter<int>("speed_threshold_down", 1.047);
+    shoot_params_.speed_threshold_up         = this->declare_parameter<double>("speed_threshold_up", 2.094);
+    shoot_params_.speed_threshold_down       = this->declare_parameter<double>("speed_threshold_down", 1.047);
     this->declare_parameter<std::vector<double>>("big_bullet_yaw_offsets", {0., 0., 0., 0.});
     this->declare_parameter<std::vector<double>>("big_bullet_pitch_offsets", {0., 0., 0., 0.});
   }
