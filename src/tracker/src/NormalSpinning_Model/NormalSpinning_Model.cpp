@@ -130,7 +130,7 @@ void NormalSpinning_Model::unitsCallback
       const auto& o = min_dist_armor->pose.orientation;
       const double armor_alpha = Quaterniond2EulerAngle(o).yaw;
       EKF::VectorX x0;
-      x0 << p.x, 0, p.y, 0, armor_alpha, 0, 0.25, 0.25;
+      x0 << p.x, 0, p.y, 0, p.z, p.z, armor_alpha, 0, 0.25, 0.25;
       unit_tracker.last_yaw = armor_alpha;
       
       if (!unit_tracker.ekf)
@@ -159,9 +159,10 @@ void NormalSpinning_Model::unitsCallback
 
         const double p_sigma_x = this->get_parameter("normal_spinning_model_process_sigma_x").as_double();
         const double p_sigma_y = this->get_parameter("normal_spinning_model_process_sigma_y").as_double();
+        const double p_sigma_z = this->get_parameter("normal_spinning_model_process_sigma_z").as_double();
         const double p_sigma_alpha = this->get_parameter("normal_spinning_model_process_sigma_alpha").as_double();
         const double p_sigma_r = this->get_parameter("normal_spinning_model_process_sigma_r").as_double();
-        unit_tracker.ekf->updateQ(dt, {p_sigma_x, p_sigma_y, p_sigma_alpha, p_sigma_r});
+        unit_tracker.ekf->updateQ(dt, {p_sigma_x, p_sigma_y, p_sigma_z, p_sigma_alpha, p_sigma_r});
         unit_tracker.ekf->predict(EKF::Predict(dt));
       }
       // Get Tracked Armor
@@ -192,7 +193,7 @@ void NormalSpinning_Model::unitsCallback
       // Judge Switch
       const double alpha = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
       const double chisquare = (alpha - unit_tracker.last_yaw) * (alpha - unit_tracker.last_yaw);
-      if (chisquare > 1.2)
+      if (chisquare > 1.3)
       {
         unit_tracker.switch_count++;
       }
@@ -215,6 +216,7 @@ void NormalSpinning_Model::unitsCallback
         Z <<
           op.x,
           op.y,
+          op.z,
           Quaterniond2EulerAngle(oo).yaw;
         const int pair_id = (unit_tracker.switch_count % 2 == 0) ? 0 : 1;
         unit_tracker.ekf->update(EKF::Measure(pair_id), Z);
@@ -266,6 +268,8 @@ void NormalSpinning_Model::unitsCallback
     tracked_spinning_state_msg.center_y  = Xe[EKF::Predict::Y];
     tracked_spinning_state_msg.center_dy = Xe[EKF::Predict::dY];
     tracked_spinning_state_msg.center_z  = odom_unit.armors.at(0).pose.position.z;
+    tracked_spinning_state_msg.z1        = Xe[EKF::Predict::Z1];
+    tracked_spinning_state_msg.z2        = Xe[EKF::Predict::Z2];
     tracked_spinning_state_msg.theta = std_rad(Xe[EKF::Predict::ALPHA]);
     tracked_spinning_state_msg.dtheta = Xe[EKF::Predict::dALPHA];
     tracked_spinning_state_msg.r1 = Xe[EKF::Predict::R1];
