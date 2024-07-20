@@ -41,7 +41,7 @@
 
 namespace rune
 {
-constexpr int QUEUE_LENGTH = 200;
+constexpr int QUEUE_LENGTH = 20;
 constexpr int DW = 10;
 
 /**

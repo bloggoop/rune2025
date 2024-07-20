@@ -11,25 +11,25 @@
 
     lightbar_color: "Red" # 敌方灯条颜色
 
-    BinaryThres_Blue: 160.0 # 蓝色二值化阈值
-    BinaryThres_Red: 110.0 # 红色二值化阈值
+    BinaryThres_Blue: 140.0 # 蓝色二值化阈值
+    BinaryThres_Red: 80.0 # 红色二值化阈值
     BinaryThres: 0.0 # 红蓝二值化阈值均值
     MinWaterfallLightCount: 2 # 最小流水灯数量
     RuneRadius: 700.0 # 能量机关半径（圆心到扇叶中心 mm）
     RHeight: 158.1 # R型标高度,(场地高度与官方高度不同)
     WaterfallLightMaxDistanceDiff: 25.0 # 流水灯最大距离差(像素)
-    WaterfallLightMinArea: 100.0 # R型灯最小中心面积
+    WaterfallLightMinArea: 10.0 # R型灯最小中心面积
     WaterfallLightMaxArea: 500.0 # R型灯最大中心面积
-    WaterfallLightMinROF: 0.65 # R型灯最小填充率
+    WaterfallLightMinROF: 0.55 # R型灯最小填充率
     WaterfallLightMaxROF: 0.85 # R型灯最大填充率
-    WaterfallLightMinAspectRatio: 0.75 # R型灯最小宽高比
+    WaterfallLightMinAspectRatio: 0.6 # R型灯最小宽高比
     WaterfallLightMaxAspectRatio: 1.0 # R型灯最大宽高比
-    MoonFrameMinArea: 1000.0 # T型框最小面积
+    MoonFrameMinArea: 500.0 # T型框最小面积
     MoonFrameMaxArea: 3000.0 # T型框最大面积
     MoonFrameMinAspectRatio: 0.35 # T型框最小宽高比
     MoonFrameMaxAspectRatio: 0.45 # T型框最大宽高比
-    MoonFrameMinROF: 0.3 # T型框最小填充率
-    MoonFrameMaxROF: 0.5 # T型框最大填充率
+    MoonFrameMinROF: 0.25 # T型框最小填充率
+    MoonFrameMaxROF: 0.50 # T型框最大填充率
     InsideMoonWidth: 372.38 # T型框宽度（mm）
     InsideMoonLength: 540.53 # T型框长度（mm）
     OutsideMoonWidth: 346.4 # 月牙型框宽度（mm）
