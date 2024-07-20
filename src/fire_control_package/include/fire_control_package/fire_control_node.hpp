@@ -181,6 +181,8 @@ class FireControlNode : public rclcpp::Node
     double serial_delay_time = 0.001;
     // 云台跟随目标, 还是瞄中间, 只用于反陀螺
     bool gimbal_follow_target = true;
+    // 击打中间和跟随的转速阈值
+    double spinning_speed_threshold = 1.5*M_PI;
     // 当滤波器丢失锁定的目标后, 持续跟踪多久目标
     double keep_look_time = 0.5;
     // 火控, 可接受的yaw偏差百分比

@@ -13,7 +13,7 @@ FireControlNode::updateParams()
 
   shoot_freq_.low                          = this->get_parameter("low_shoot_freq").as_int();
   shoot_freq_.mid                          = this->get_parameter("mid_shoot_freq").as_int();
-  shoot_freq_.max                         = this->get_parameter("max_shoot_freq").as_int();
+  shoot_freq_.max                          = this->get_parameter("max_shoot_freq").as_int();
 
   shoot_params_.max_bullet_flight_time     = this->get_parameter("max_bullet_flight_time").as_double();
   shoot_params_.safe_bullet_flight_time    = this->get_parameter("safe_bullet_flight_time").as_double();
@@ -21,6 +21,7 @@ FireControlNode::updateParams()
   shoot_params_.shoot_delay_time           = this->get_parameter("shoot_delay_time").as_double();
   shoot_params_.serial_delay_time          = this->get_parameter("serial_delay_time").as_double();
   shoot_params_.gimbal_follow_target       = this->get_parameter("gimbal_follow_target").as_bool();
+  shoot_params_.spinning_speed_threshold   = this->get_parameter("spinning_speed_threshold").as_double();
   shoot_params_.keep_look_time             = this->get_parameter("keep_look_time").as_double();
   shoot_params_.yaw_allow_ratio            = this->get_parameter("yaw_allow_ratio").as_double();
   shoot_params_.pitch_allow_ratio          = this->get_parameter("pitch_allow_ratio").as_double();
@@ -31,8 +32,8 @@ FireControlNode::updateParams()
 
   shoot_params_.max_tracker_dist           = this->get_parameter("max_tracker_dist").as_double();
   shoot_params_.hight_shoot_dist           = this->get_parameter("hight_shoot_dist").as_double();
-  shoot_params_.change_threshold_up           = this->get_parameter("change_threshold_up").as_int();
-  shoot_params_.change_threshold_down           = this->get_parameter("change_threshold_down").as_int();
+  shoot_params_.change_threshold_up        = this->get_parameter("change_threshold_up").as_int();
+  shoot_params_.change_threshold_down      = this->get_parameter("change_threshold_down").as_int();
   shoot_params_.speed_threshold_up         = this->get_parameter("speed_threshold_up").as_double();
   shoot_params_.speed_threshold_down       = this->get_parameter("speed_threshold_down").as_double();
 }
@@ -59,6 +60,7 @@ FireControlNode::declareParams()
     shoot_params_.shoot_delay_time           = this->declare_parameter<double>("shoot_delay_time", 0.075);
     shoot_params_.serial_delay_time          = this->declare_parameter<double>("serial_delay_time", 0.001);
     shoot_params_.gimbal_follow_target       = this->declare_parameter<bool>("gimbal_follow_target", true);
+    shoot_params_.spinning_speed_threshold   = this->declare_parameter<double>("spinning_speed_threshold", 1.5*M_PI);
     shoot_params_.keep_look_time             = this->declare_parameter<double>("keep_look_time", 0.5);
     shoot_params_.yaw_allow_ratio            = this->declare_parameter<double>("yaw_allow_ratio", 1.2);
     shoot_params_.pitch_allow_ratio          = this->declare_parameter<double>("pitch_allow_ratio", 3.0);
@@ -69,7 +71,7 @@ FireControlNode::declareParams()
 
     shoot_params_.max_tracker_dist           = this->declare_parameter<double>("max_tracker_dist", 7.0);
     shoot_params_.hight_shoot_dist           = this->declare_parameter<double>("hight_shoot_dist", 5.0);
-    shoot_params_.change_threshold_up           = this->declare_parameter<int>("change_threshold_up", 4);
+    shoot_params_.change_threshold_up        = this->declare_parameter<int>("change_threshold_up", 4);
     shoot_params_.change_threshold_down      = this->declare_parameter<int>("change_threshold_down", 1);
     shoot_params_.speed_threshold_up         = this->declare_parameter<double>("speed_threshold_up", 2.094);
     shoot_params_.speed_threshold_down       = this->declare_parameter<double>("speed_threshold_down", 1.047);
@@ -103,6 +105,7 @@ FireControlNode::checkParams()
       "shoot_delay_time",
       "serial_delay_time",
       "gimbal_follow_target",
+      "spinning_speed_threshold",
       "keep_look_time",
       "yaw_allow_ratio",
       "pitch_allow_ratio",
