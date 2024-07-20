@@ -122,7 +122,7 @@ void InformationNode::HandleUploadCMD_4([[maybe_unused]]const rclcpp::Time& rece
   if (data.size() != sizeof(receive_packet))
   {
     RCLCPP_ERROR(
-      this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(3)",
+      this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(4)",
       data.size(), sizeof(receive_packet));
     return;
   }

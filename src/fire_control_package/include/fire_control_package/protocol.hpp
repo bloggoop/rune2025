@@ -75,7 +75,27 @@ struct UploadCMD_3
 {
   uint8_t my_team; // 我方队伍颜色
 } __attribute__((__packed__));
-  
+
+/**
+ * @author Chen Guo
+ * @version 1.1.0
+ * @brief 哨兵裁判系统信息下传协议
+ * 
+ * @param autoaim_mode 自瞄模式
+ * @param my_team 我方队伍颜色
+ * @param InvincibleTarget 无敌目标,第0位为裁判系统读取检测，1~5位对应对方前5号车，6位为哨兵
+ * @param AllowToAttackOutpost 允许攻击前哨站
+ * @param AllowToAttackEngineer 允许攻击工程
+*/
+struct UploadCMD_4
+{
+  uint8_t autoaim_mode; // 自瞄模式
+  uint8_t my_team;      // 我方队伍颜色
+  uint8_t InvincibleTarget;
+  uint8_t AllowToAttackOutpost;
+  uint8_t AllowToAttackEngineer;
+} __attribute__((__packed__)); 
+
 /**
  * @author Zheng Junzhe
  * @version 1.1.0

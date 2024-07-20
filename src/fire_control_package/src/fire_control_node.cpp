@@ -53,14 +53,17 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
       std::bind(&FireControlNode::tracked_rune_unitsCallback,
       this,
       std::placeholders::_1));
-  sub_invincible_state_ = 
+  if constexpr (ROBOT_TYPE == 0)
+  {
+    sub_invincible_state_ = 
     this->create_subscription<rm_msg::InvincibleState>(
         "/information/invincible_state",
         rclcpp::SensorDataQoS(),
         std::bind(&FireControlNode::invincible_stateCallback,
         this,
         std::placeholders::_1));  
-  is_invincible.fill(false);
+    is_invincible.fill(false);
+  }
   using namespace std::chrono_literals;
   control_gimbal_timer_ =
     this->create_wall_timer(10ms, std::bind(&FireControlNode::controlGimbalCallback, this));
@@ -621,7 +624,7 @@ void FireControlNode::controlGimbalCallback()
       }
     }
   }
-  if(ROBOT_TYPE == 0)
+  if constexpr (ROBOT_TYPE == 0)
   {
     if(is_invincible[(id_lock_ < 5) ? id_lock_ : (id_lock_-1)])
         fire_command = FireCommand::CEASE_FIRE;
