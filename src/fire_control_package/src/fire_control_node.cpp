@@ -53,9 +53,17 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
       std::bind(&FireControlNode::tracked_rune_unitsCallback,
       this,
       std::placeholders::_1));
-
-
-
+  if constexpr (ROBOT_TYPE == 0)
+  {
+    sub_invincible_state_ = 
+    this->create_subscription<rm_msg::InvincibleState>(
+        "/information/invincible_state",
+        rclcpp::SensorDataQoS(),
+        std::bind(&FireControlNode::invincible_stateCallback,
+        this,
+        std::placeholders::_1));  
+    is_invincible.fill(false);
+  }
   using namespace std::chrono_literals;
   control_gimbal_timer_ =
     this->create_wall_timer(10ms, std::bind(&FireControlNode::controlGimbalCallback, this));
@@ -618,7 +626,11 @@ void FireControlNode::controlGimbalCallback()
       }
     }
   }
-
+  if constexpr (ROBOT_TYPE == 0)
+  {
+    if(is_invincible[(id_lock_ < 5) ? id_lock_ : (id_lock_-1)])
+        fire_command = FireCommand::CEASE_FIRE;
+  }
   send_packet.allow_shoot = (fire_command == FireCommand::OPEN_FIRE) ? 1U : 0U;
   
   send_packet.yaw = static_cast<float>(target_gimbal_orientation.yaw);
@@ -849,7 +861,10 @@ void FireControlNode::tracked_rune_unitsCallback(const rm_msg::TrackedRune::Cons
 {
   rune_target_status_ = *rune_units;
 }
-
+void FireControlNode::invincible_stateCallback(const rm_msg::InvincibleState::ConstSharedPtr& invincible_states)
+{
+    is_invincible = invincible_states->is_invincible;
+}
 FireControlNode::EulerAngle FireControlNode::Quaterniond2EulerAngle(const Eigen::Quaterniond & q)
 {
   // Get armor yaw

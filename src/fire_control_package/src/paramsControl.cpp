@@ -8,6 +8,7 @@ FireControlNode::updateParams()
   autoaim_mode_                            = this->get_parameter("autoaim_mode").as_string();
   enemy_sentry_invincible_                 = this->get_parameter("enemy_sentry_invincible").as_bool();
   allow_attack_outpost_                    = this->get_parameter("allow_attack_outpost").as_bool();
+  allow_attack_engineer_                   = this->get_parameter("allow_attack_engineer").as_bool();
   lock_mode_                               = this->get_parameter("lock_mode").as_int();
 
   shoot_freq_.low                          = this->get_parameter("low_shoot_freq").as_int();
@@ -44,6 +45,7 @@ FireControlNode::declareParams()
     autoaim_mode_                            = this->declare_parameter<std::string>("autoaim_mode", "normal");
     enemy_sentry_invincible_                 = this->declare_parameter<bool>("enemy_sentry_invincible", true);
     allow_attack_outpost_                    = this->declare_parameter<bool>("allow_attack_outpost", true);
+    allow_attack_engineer_                   = this->declare_parameter<bool>("allow_attack_engineer", true);
     lock_mode_                               = this->declare_parameter<int>("lock_mode", 0);
     this->declare_parameter<double>("min_switch_time", 5.0e-3);
 
@@ -89,6 +91,7 @@ FireControlNode::checkParams()
       "autoaim_mode",
       "enemy_sentry_invincible",
       "allow_attack_outpost",
+      "allow_attack_engineer",
       "lock_mode",
       "min_switch_time",
       "low_shoot_freq",
