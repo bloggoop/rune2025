@@ -56,7 +56,7 @@ public:
         return source;
       }
 
-      return source - M_PI/2.0;
+      return source + M_PI;
     }
     else
     {
@@ -65,7 +65,7 @@ public:
         return source + M_PI/2.0;
       }
 
-      return source + M_PI;
+      return source - M_PI/2.0;
     }
   }
 
