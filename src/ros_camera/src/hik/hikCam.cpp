@@ -166,7 +166,6 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
   }
   RCLCPP_INFO(this->get_logger(), "Openning HK Camera.");
   pkg_path_ = ament_index_cpp::get_package_share_directory("ros_camera");
-  declareParams();  // noexcept
   img_ptr_=std::make_shared<sensor_msgs::msg::Image>();
   //======================record=================
   if constexpr (record_flag_)
@@ -207,24 +206,6 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
   }
   //===========================================================
 
-  //=================== read Camera Info ======================
-  {
-    if (camera_info_manager_.get() == nullptr)
-    {
-      camera_info_manager_ = std::make_shared<CamInfoManager>(this, camera_acsn_);
-    }
-    if (camera_info_manager_->validateURL(info_url_))
-    {
-      camera_info_manager_->loadCameraInfo(info_url_);
-      camera_info_msg_ = camera_info_manager_->getCameraInfo();
-    } else
-    {
-      RCLCPP_ERROR(this->get_logger(), "Invalid camera info URL: %s", info_url_.c_str());
-      return;
-    }
-  }
-  //===========================================================
-
   //====================== open camera ========================
   {
     MV_CC_DEVICE_INFO_LIST deviceList;
@@ -240,21 +221,29 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
     }
 
     int nowCamIdx = 0;
-    while (nowCamIdx < camCnt)
+    const MV_USB3_DEVICE_INFO & spInfo =
+      deviceList.pDeviceInfo[nowCamIdx]->SpecialInfo.stUsb3VInfo;
+    camera_acsn_ = (const char *)spInfo.chSerialNumber;
+    declareParams();  // noexcept
+    //=================== read Camera Info ======================
     {
-      const MV_USB3_DEVICE_INFO & spInfo =
-        deviceList.pDeviceInfo[nowCamIdx]->SpecialInfo.stUsb3VInfo;
-      const std::string acsn = (const char *)spInfo.chSerialNumber;
-      if (acsn == camera_acsn_) break;
-      nowCamIdx++;
+      if (camera_info_manager_.get() == nullptr)
+      {
+        camera_info_manager_ = std::make_shared<CamInfoManager>(this, camera_acsn_);
+      }
+      if (camera_info_manager_->validateURL(info_url_))
+      {
+        camera_info_manager_->loadCameraInfo(info_url_);
+        camera_info_msg_ = camera_info_manager_->getCameraInfo();
+      } else
+      {
+        RCLCPP_ERROR(this->get_logger(), "Invalid camera info URL: %s", info_url_.c_str());
+        return;
+      }
     }
+    //===========================================================
 
-    if (nowCamIdx >= camCnt)
-    {
-      RCLCPP_ERROR(this->get_logger(), "HK ERROR: No corresponding AcSn found!");
-      return;
-    }
-
+    //====================== open camera ========================
     // 相机初始化。初始化成功后，才能调用任何其他相机相关的操作接口
     nRet = MV_CC_CreateHandle(&hCamera, deviceList.pDeviceInfo[nowCamIdx]);
     checkFail(nRet, "MV_CC_CreateHandle");
@@ -609,8 +598,8 @@ void HKCam::declareParams()
   RCLCPP_INFO(this->get_logger(), "Target Gain: %f", gain_db);
 
   // CameraAcSn
-  camera_acsn_ = this->declare_parameter(Pname::acsn, "null");
-  RCLCPP_INFO(this->get_logger(), "Target Camera AcSn: (%s)", camera_acsn_.c_str());
+  // camera_acsn_ = this->declare_parameter(Pname::acsn, "null");
+  // RCLCPP_INFO(this->get_logger(), "Target Camera AcSn: (%s)", camera_acsn_.c_str());
 
   // CameraPrefix
   camera_namespace_ = this->declare_parameter(Pname::prefix, "null");
