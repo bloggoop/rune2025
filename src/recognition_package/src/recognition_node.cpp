@@ -25,7 +25,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
   RCLCPP_INFO(this->get_logger(), "Build Number Classifier...");
   // Build Number Classifier
   num_classifier_ = std::make_shared<NumClassifier>(
-    model_path_.model_01, model_path_.model_cla8);
+    model_path_.model_01, model_path_.model_cla8, model_path_.model_all);
   num_classifier_->classifier_threshold() = params_.classifier_threshold;
 
   RCLCPP_INFO(this->get_logger(), "Build Number Classifier over.");
