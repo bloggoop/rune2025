@@ -6,7 +6,7 @@
 #include <fstream>
 #include <cstring>
 #include <sys/statfs.h>
-#include<unistd.h>
+#include <unistd.h>
 #include <filesystem>
 
 // OpenCV
@@ -19,7 +19,6 @@
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
-#include <rosbag2_cpp/writer.hpp>
 #include <sensor_msgs/msg/compressed_image.hpp>
 
 //HK api
@@ -63,11 +62,9 @@ public:
   cv::Mat transBuf;
   bool unique_flag_=true;
   std::string get_cur_executable_path_();
-  std::unique_ptr<rosbag2_cpp::Writer> video_writer_;
   std::string RECORD_DIR_PATH="record/";
   bool storageCheck();
-  std::vector<uchar> compressBuf;
-  std::vector<int> compressParams;
+
   //================================================================
 private:
 
@@ -182,11 +179,9 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
     {
       RCLCPP_ERROR(this->get_logger(), "  record dir create fail: %s", e.what());
     }
-    //rosbag:
-    video_writer_ = std::make_unique<rosbag2_cpp::Writer>();
+
     transBuf=cv::Mat(cv::Size(1440,1080),CV_8UC3);
-    compressParams.push_back(cv::IMWRITE_JPEG_QUALITY);
-    compressParams.push_back(80);
+
   }
   //====================== list cameras =======================
   {
@@ -460,26 +455,23 @@ void HKCam::recordFunc()
 {
   std::this_thread::sleep_for(std::chrono::milliseconds(5000));
   time_t pre_time = time(NULL);
-  auto record = std::make_shared<sensor_msgs::msg::CompressedImage>();
-  record->format = "jpeg";
   while(rclcpp::ok())
   {
-    //ros_bag:
-    std::string file_path=RECORD_DIR_PATH+getCurrentDate()+"/";
+    std::string file_path=RECORD_DIR_PATH+getCurrentDate()+".mp4";
+    cv::VideoWriter recorder;
+    recorder.open(file_path,
+                  cv::CAP_ANY,
+                  cv::VideoWriter::fourcc('m','p','4','v'),
+                  RECORD_FPS_,
+                  cv::Size(1440,1080),
+                  true);
+    if (!recorder.isOpened())
+    {
+      RCLCPP_ERROR(this->get_logger(), "Failed to open video file for recording.");
+      return;
+    }
 
-
-    //rosbag:
-    video_writer_.reset(new rosbag2_cpp::Writer);
     if(!storageCheck())return;
-    try
-    {
-      video_writer_->open(file_path);
-    }
-    catch(const std::exception& e)
-    {
-      RCLCPP_ERROR(this->get_logger(), "record file open fail: %s, reset", e.what());
-      video_writer_.reset();
-    }
 
     auto pret = std::chrono::high_resolution_clock::now();
     while (rclcpp::ok())
@@ -488,8 +480,7 @@ void HKCam::recordFunc()
       if(now_time-pre_time>120)
       {
         pre_time=now_time;
-        //rosbag:
-        video_writer_.reset();
+        recorder.release();
         break;
       }
       auto nowt = std::chrono::high_resolution_clock::now();
@@ -502,13 +493,9 @@ void HKCam::recordFunc()
           record_ptr_=img_ptr_;
         }
         transBuf.data=record_ptr_->data.data();
-        cv::imencode(".jpg", transBuf, compressBuf, compressParams);
-        record->data = std::move(std::move(compressBuf));
-        record->header.stamp = record_ptr_->header.stamp;
         // auto t0 = std::chrono::high_resolution_clock::now();
 
-        //rosbag:
-        video_writer_->write(*record,"camera/front/capture/compressed",record->header.stamp);
+        recorder<<transBuf;
         // auto t1 = std::chrono::high_resolution_clock::now();
         // RCLCPP_INFO(this->get_logger(),"%f",(t1-t0).count()*1e-6);
       }
