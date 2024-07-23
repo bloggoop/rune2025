@@ -94,7 +94,7 @@ def generate_launch_description():
             
             ComposableNode(
                 package='ros_camera',
-                plugin='rmCamera::HKCam',
+                plugin='rmCamera::CameraNode',
                 name='hk_camera',
                 parameters=[camera_params_],
                 extra_arguments=[{'use_intra_process_comms': True}]

@@ -26,7 +26,7 @@ if(CAMERA_TYPE STREQUAL "hik")
         DESTINATION lib)
     target_link_libraries(RosCam MvCameraControl ${OpenCV_LIBS})    
     rclcpp_components_register_node(RosCam
-       PLUGIN rmCamera::HKCam
+       PLUGIN rmCamera::CameraNode
        EXECUTABLE camera_module)
 elseif(CAMERA_TYPE STREQUAL "iray")
     include_directories(/opt/HuarayTech/MVviewer/include)
