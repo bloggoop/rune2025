@@ -44,14 +44,14 @@ const std::string topic = "/capture";
 
 namespace rmCamera
 {
-class HKCam : public rclcpp::Node
+class CameraNode : public rclcpp::Node
 {
 public:
   using SetRes         = rcl_interfaces::msg::SetParametersResult;
   using CamInfoManager = camera_info_manager::CameraInfoManager;
   using TimeP          = rclcpp::Time;
-  explicit HKCam(const rclcpp::NodeOptions & options);
-  ~HKCam();
+  explicit CameraNode(const rclcpp::NodeOptions & options);
+  ~CameraNode();
   //=========================record===========================
   std::mutex mtx;
   std::thread record_thread_;
@@ -135,7 +135,7 @@ private:
 
   //===========================================================
 };
-int64 HKCam::computeDif(const int cnt)
+int64 CameraNode::computeDif(const int cnt)
 {
   uint64_t tmpHigh = 0;
   uint64_t tmpLow  = 0;
@@ -155,7 +155,7 @@ int64 HKCam::computeDif(const int cnt)
   return (tmpHigh << 32L) + (tmpLow);
 }
 
-HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
+CameraNode::CameraNode(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
 {
   if(Pname::outputTime)
   {
@@ -322,12 +322,12 @@ HKCam::HKCam(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
   img_ptr_->encoding             = "bgr8";
 
   params_callback_handle_ = this->add_on_set_parameters_callback(
-    std::bind(&HKCam::parametersCallback, this, std::placeholders::_1));
+    std::bind(&CameraNode::parametersCallback, this, std::placeholders::_1));
 
-  catpure_thread_ = std::thread(&HKCam::captureFunc, this);
-  if constexpr (record_flag_)record_thread_ =std::thread(&HKCam::recordFunc,this);
+  catpure_thread_ = std::thread(&CameraNode::captureFunc, this);
+  if constexpr (record_flag_)record_thread_ =std::thread(&CameraNode::recordFunc,this);
 }
-void HKCam::captureFunc()
+void CameraNode::captureFunc()
 {
   static time_t pret = time(NULL);
   static time_t pret_for_record = time(NULL);
@@ -456,7 +456,7 @@ void HKCam::captureFunc()
     }
   }
 }
-void HKCam::recordFunc()
+void CameraNode::recordFunc()
 {
   std::this_thread::sleep_for(std::chrono::milliseconds(5000));
   time_t pre_time = time(NULL);
@@ -515,7 +515,7 @@ void HKCam::recordFunc()
     }
   }
 }
-bool HKCam::storageCheck()
+bool CameraNode::storageCheck()
 {
   std::string exec_str = get_cur_executable_path_();
   struct statfs diskInfo;
@@ -534,7 +534,7 @@ bool HKCam::storageCheck()
     return true;
   }
 }
-std::string HKCam::getCurrentDate()
+std::string CameraNode::getCurrentDate()
 {
     // 获取当前时间点
     auto now = std::chrono::system_clock::now();
@@ -551,7 +551,7 @@ std::string HKCam::getCurrentDate()
 
     return oss.str();
 }
-std::string HKCam::get_cur_executable_path_()
+std::string CameraNode::get_cur_executable_path_()
 {
     char *p                 = NULL;
     const int len           = 256;
@@ -567,7 +567,7 @@ std::string HKCam::get_cur_executable_path_()
     }
     return std::string(arr_tmp);
 }
-HKCam::SetRes HKCam::setExpo(const double expo_us)
+CameraNode::SetRes CameraNode::setExpo(const double expo_us)
 {
   rcl_interfaces::msg::SetParametersResult result;
   result.successful = false;
@@ -577,7 +577,7 @@ HKCam::SetRes HKCam::setExpo(const double expo_us)
   return result;
 }
 
-HKCam::SetRes HKCam::setGain(const double gain_db)
+CameraNode::SetRes CameraNode::setGain(const double gain_db)
 {
   rcl_interfaces::msg::SetParametersResult result;
   result.successful = false;
@@ -587,7 +587,7 @@ HKCam::SetRes HKCam::setGain(const double gain_db)
   return result;
 }
 
-void HKCam::declareParams()
+void CameraNode::declareParams()
 {
   // Exposure time
   expo_us = this->declare_parameter<double>(Pname::exposure, 2000.0);
@@ -620,7 +620,7 @@ void HKCam::declareParams()
   info_url_ = "file://" + pkg_path_ + "/camera_matrix/hik/" + camera_acsn_ + ".yaml";
 }
 
-HKCam::~HKCam()
+CameraNode::~CameraNode()
 {
   if (catpure_thread_.joinable())
   {
@@ -639,7 +639,7 @@ HKCam::~HKCam()
   }
 }
 
-HKCam::SetRes HKCam::parametersCallback(const std::vector<rclcpp::Parameter> & parameters)
+CameraNode::SetRes CameraNode::parametersCallback(const std::vector<rclcpp::Parameter> & parameters)
 {
   std::string paramName;
   for (const auto & param : parameters)
@@ -660,4 +660,4 @@ HKCam::SetRes HKCam::parametersCallback(const std::vector<rclcpp::Parameter> & p
 // Register the component with class_loader.
 // This acts as a sort of entry point, allowing the component to be discoverable when its library
 // is being loaded into a running process.
-RCLCPP_COMPONENTS_REGISTER_NODE(rmCamera::HKCam)
+RCLCPP_COMPONENTS_REGISTER_NODE(rmCamera::CameraNode)
