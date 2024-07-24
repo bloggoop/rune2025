@@ -152,7 +152,7 @@ int64 CameraNode::computeDif(const int cnt)
   return (tmpHigh << 32L) + (tmpLow);
 }
 
-CameraNode::CameraNode(const rclcpp::NodeOptions & options) : Node("hk_camera", options)
+CameraNode::CameraNode(const rclcpp::NodeOptions & options) : Node("camera_node", options)
 {
   if(Pname::outputTime)
   {
