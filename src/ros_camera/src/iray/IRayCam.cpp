@@ -205,7 +205,7 @@ void CameraNode::declareParams()
     RCLCPP_INFO(this->get_logger(), "Time offset: %f", time_offset);
 }
 
-CameraNode::CameraNode(const rclcpp::NodeOptions& options) : Node("iray_camera", options)
+CameraNode::CameraNode(const rclcpp::NodeOptions& options) : Node("camera_node", options)
 {
   RCLCPP_INFO(this->get_logger(), "Openning IRay Camera...");
   declareParams();
