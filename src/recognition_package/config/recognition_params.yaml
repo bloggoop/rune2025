@@ -35,6 +35,7 @@
    classifier_threshold: 0.7                  # 数字识别阈值
    model_01_path: "models/01/01.onnx"         # 01 model
    model_cla8_path: "models/cla/cla.onnx"     # cla model
+   model_all_path: "models/all/all.onnx"      # all model
 
    # 装甲板尺寸
    lightbar_length: 55.0                  # 灯条长度

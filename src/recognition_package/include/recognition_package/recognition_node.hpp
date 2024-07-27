@@ -214,6 +214,7 @@ private:
   {
     std::string model_01;
     std::string model_cla8;
+    std::string model_all;
   };
 
   struct DebugParams

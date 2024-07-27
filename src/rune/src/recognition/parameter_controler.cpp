@@ -38,6 +38,8 @@ void RecognitionNode::declareParams()
     rune_params_->RuneRadius =
       this->declare_parameter<double>("RuneRadius", rune_params_->RuneRadius);
     rune_params_->RHeight  = this->declare_parameter<double>("RHeight", rune_params_->RHeight);
+    rune_params_->WaterfallLightMaxDistanceDiff = this->declare_parameter<double>("WaterfallLightMaxDistanceDiff", 
+                                                                                  rune_params_->WaterfallLightMaxDistanceDiff);
     rune_params_->WaterfallLightMinArea = this->declare_parameter<double>("WaterfallLightMinArea", rune_params_->WaterfallLightMinArea);
     rune_params_->WaterfallLightMaxArea = this->declare_parameter<double>("WaterfallLightMaxArea", rune_params_->WaterfallLightMaxArea);
     rune_params_->WaterfallLightMinROF  = this->declare_parameter<double>("WaterfallLightMinROF", rune_params_->WaterfallLightMinROF);
@@ -114,6 +116,7 @@ void RecognitionNode::updateParams()
     rune_params_->MinWaterfallLightCount = this->get_parameter("MinWaterfallLightCount").as_int();
     rune_params_->RuneRadius          = this->get_parameter("RuneRadius").as_double();
     rune_params_->RHeight             = this->get_parameter("RHeight").as_double();
+    rune_params_->WaterfallLightMaxDistanceDiff = this->get_parameter("WaterfallLightMaxDistanceDiff").as_double();
     rune_params_->WaterfallLightMinArea            = this->get_parameter("WaterfallLightMinArea").as_double();
     rune_params_->WaterfallLightMaxArea            = this->get_parameter("WaterfallLightMaxArea").as_double();
     rune_params_->WaterfallLightMinROF             = this->get_parameter("WaterfallLightMinROF").as_double();

@@ -172,6 +172,7 @@ RecognitionNode::declareParams()
 
     model_path_.model_01                    = this->declare_parameter("model_01_path", "");
     model_path_.model_cla8                  = this->declare_parameter("model_cla8_path", "");
+    model_path_.model_all                   = this->declare_parameter("model_all_path", "");
     params_.classifier_threshold            = this->declare_parameter<double>("classifier_threshold", 0.0);
 
     // 订阅-发布话题名
@@ -230,6 +231,7 @@ RecognitionNode::checkParams()
        "big_armor_width",
        "model_01_path",
        "model_cla8_path",
+       "model_all_path",
        "classifier_threshold",
        "sub_image_topic_name",
        "sub_camera_info_topic_name",

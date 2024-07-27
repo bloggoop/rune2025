@@ -45,9 +45,13 @@
 #include "autoaim_sys_interfaces/msg/tracked_spinning_units.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_unit.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_units.hpp"
+#include "autoaim_sys_interfaces/msg/invincible_state.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_rune.hpp"
 #include "drivers_interfaces/msg/serial_data.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
+
+// Debug Message
+#include "autoaim_sys_interfaces/msg/fire_control_debug.hpp"
 
 // TF2
 #include <tf2_ros/buffer.h>
@@ -177,6 +181,8 @@ class FireControlNode : public rclcpp::Node
     double serial_delay_time = 0.001;
     // 云台跟随目标, 还是瞄中间, 只用于反陀螺
     bool gimbal_follow_target = true;
+    // 击打中间和跟随的转速阈值
+    double spinning_speed_threshold = 1.5*M_PI;
     // 当滤波器丢失锁定的目标后, 持续跟踪多久目标
     double keep_look_time = 0.5;
     // 火控, 可接受的yaw偏差百分比
@@ -194,6 +200,10 @@ class FireControlNode : public rclcpp::Node
 
     double max_tracker_dist = 7.0;
     double hight_shoot_dist = 5.0;
+    int change_threshold_up = 4;
+    int change_threshold_down = 1;
+    double speed_threshold_up = 2.094;
+    double speed_threshold_down = 1.047;
   };
 
   enum class FireCommand
@@ -224,7 +234,13 @@ private:
   // Enemy Sentry Invincible
   bool enemy_sentry_invincible_ = true;
   // Allow to Attack Outpost
-  bool allow_attack_outpost_ = true;
+  bool allow_attack_outpost_ = false;
+  // Allow to Attack Engineer
+  bool allow_attack_engineer_ = false;
+  // invincible state
+  std::array<bool, 6> is_invincible;
+
+  TrackerModelType model_type = TrackerModelType::CV_MODEL;
 
   ShootEvaluationParams shoot_params_;
   ShootFrequency shoot_freq_;
@@ -238,6 +254,7 @@ private:
   rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_outpost_spinning_units_;
   rclcpp::Subscription<rm_msg::TrackedRune>::SharedPtr          sub_tracker_rune_units_;
   rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr send_serial_data_;
+  rclcpp::Subscription<rm_msg::InvincibleState>::SharedPtr sub_invincible_state_;
   rclcpp::TimerBase::SharedPtr control_gimbal_timer_;
   rclcpp::TimerBase::SharedPtr update_param_timer_;
 
@@ -258,6 +275,7 @@ private:
   void tracked_balance_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units);
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
   void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
+  void invincible_stateCallback(const rm_msg::InvincibleState::ConstSharedPtr& invincible_states);
   void updateLockId();
   int getLockIdForSentry
   (int last_lock_id,
@@ -316,14 +334,9 @@ private:
   [[maybe_unused]]double getGimbalForwardDist(const rm_msg::TrackedUnit & tracked_unit);
 
   // debug
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_yaw_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pitch_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimx_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimy_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimz_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_aimyaw_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_spin_shootid_;
-  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_use_which_;
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::FireControlDebug>::SharedPtr pub_debug_msg_;
+  autoaim_sys_interfaces::msg::FireControlDebug debug_msg_;
+  
   constexpr inline double rad2deg(double rad) { return rad / M_PI * 180.0; }
   constexpr inline double deg2rad(double deg) { return deg / 180.0 * M_PI; }
   static inline double std_rad(double angle)

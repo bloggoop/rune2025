@@ -19,6 +19,7 @@
     MinWaterfallLightCount: 4 # 最小流水灯数量
     RuneRadius: 700.0 # 能量机关半径（圆心到扇叶中心 mm）
     RHeight: 158.1 # R型标高度,(场地高度与官方高度不同)
+    WaterfallLightMaxDistanceDiff: 25.0 # 流水灯最大距离差(像素)
     WaterfallLightMinArea: 50.0 # R型灯最小中心面积
     WaterfallLightMaxArea: 350.0 # R型灯最大中心面积
     WaterfallLightMinROF: 0.65 # R型灯最小填充率

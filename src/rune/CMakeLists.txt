@@ -10,6 +10,7 @@ set(CMAKE_CXX_FLAGS_RELEASE "-O3")
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # find dependencies
 find_package(ament_cmake_auto REQUIRED)
@@ -64,14 +65,6 @@ target_include_directories(tracker_node PUBLIC ${OpenCV_INCLUDE_DIRS})
 rclcpp_components_register_node(tracker_node
   PLUGIN rune::TrackerNode
   EXECUTABLE tracker_module
-)
-
-ament_auto_add_library(control_node SHARED
-  DIRECTORY src/control)
-target_include_directories(control_node PUBLIC ${OpenCV_INCLUDE_DIRS})
-rclcpp_components_register_node(control_node
-  PLUGIN rune::ControlNode
-  EXECUTABLE control_module
 )
 
 ament_auto_add_library(test_node SHARED

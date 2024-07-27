@@ -6,6 +6,7 @@ log/
 bin/
 lib/
 msg_gen/
+rosbag/
 srv_gen/
 .vscode
 .cache
@@ -56,3 +57,4 @@ install/
 log/
 
 .vscode/
+.idea/

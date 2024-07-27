@@ -141,11 +141,76 @@ bool RecognitionNode::findWaterfallLight()
     waterfall_lights_->emplace_back(radius, aspect_ratio, boundingRect, center);
   }
 
+  // 流水灯筛选
+  if (waterfall_lights_->size() > 3)
+  {
+    // 等距性检验
+    std::unordered_set<int> distance_points{};
+    const int n_light = waterfall_lights_->size();
+    for (int i = 0; i < n_light; i++)
+    {
+      for (int j = i + 1; j < n_light; j++)
+      {
+        for (int k = j + 1; k < n_light; k++)
+        {
+          const double dist_i_j = dist2D<cv::Point2f>(waterfall_lights_->at(i).center_,
+                                                     waterfall_lights_->at(j).center_);
+          const double dist_i_k = dist2D<cv::Point2f>(waterfall_lights_->at(i).center_,
+                                                     waterfall_lights_->at(k).center_);
+          const double dist_j_k = dist2D<cv::Point2f>(waterfall_lights_->at(j).center_,
+                                                     waterfall_lights_->at(k).center_);
+          std::vector<double> dist{dist_i_j, dist_i_k, dist_j_k};
+          std::erase(dist, std::ranges::max(dist));
+          if (std::abs(dist[0] - dist[1]) <= rune_params_->WaterfallLightMaxDistanceDiff)
+          {
+            distance_points.insert(i);
+            distance_points.insert(j);
+            distance_points.insert(k);
+          }
+        }
+      }
+    }
+
+    // 共线性检验
+    std::unordered_set<int> collinear_points{};
+    std::vector<int> distance_points_idx(distance_points.begin(), distance_points.end());
+    const int n_dist_points = distance_points_idx.size();
+    for (int i = 0; i < n_dist_points; i++)
+    {
+      for (int j = i + 1; j < n_dist_points; j++)
+      {
+        for (int k = j + 1; k < n_dist_points; k++)
+        {
+          const auto & p1 = waterfall_lights_->at(distance_points_idx.at(i)).center_;
+          const auto & p2 = waterfall_lights_->at(distance_points_idx.at(j)).center_;
+          const auto & p3 = waterfall_lights_->at(distance_points_idx.at(k)).center_;
+          if (is_collinear(p1, p2, p3))
+          {
+            collinear_points.insert(i);
+            collinear_points.insert(j);
+            collinear_points.insert(k);
+          }
+        }
+      }
+    }
+
+    // 构造最大共线等距集
+    WaterfallLights tmp_storage{};
+    std::for_each(collinear_points.begin(),
+                  collinear_points.end(),
+                  [&tmp_storage, this](const int index) {
+                    tmp_storage.emplace_back(waterfall_lights_->at(index));
+                  });
+    waterfall_lights_->clear();
+    waterfall_lights_->shrink_to_fit();
+    std::copy(tmp_storage.begin(), tmp_storage.end(), std::back_inserter(*waterfall_lights_));
+  }
+
   if (debug_ && debug_params_->rec_img_)
   {
     for (const auto & r : (*waterfall_lights_))
     {
-      cv::circle(*img_rec_, r.center_, r.radius_, cv::Scalar(26, 196, 82), 2);
+      cv::circle(*img_rec_, r.center_, r.radius_, cv::Scalar(0, 97, 255), 4);
       cv::circle(*img_rec_, r.center_, 3, cv::Scalar(0, 255, 0), -1);
       cv::putText(*img_rec_,
                   "(" + std::to_string(static_cast<int>(r.center_.x)) + "," +
@@ -271,7 +336,6 @@ bool RecognitionNode::matchFanBlade()
     return false;
   }
 
-  WaterfallLights waterfall_lights{};
   MoonFrame outside_moon{};
   MoonFrame inside_moon{};
   int waterfall_light_count = 0;
@@ -292,33 +356,21 @@ bool RecognitionNode::matchFanBlade()
         if (std::abs(angle) < 2.0 / 180.0 * M_PI)
         {
           waterfall_light_count++;
-          waterfall_lights.emplace_back(r);
         }
         else
         {
           waterfall_light_count--;
         }
 
-        if (waterfall_light_count >= waterfall_lights_->size() / 2.0 &&
+        const int num_waterfall_lights = waterfall_lights_->size();
+        if (waterfall_light_count >= num_waterfall_lights / 2.0 &&
             waterfall_light_count >= rune_params_->MinWaterfallLightCount)
         {
-          const WaterfallLight & waterfall_light = waterfall_lights.at(0);
+          const WaterfallLight & waterfall_light = waterfall_lights_->at(num_waterfall_lights / 2);
           const double dis1 = dist2D<cv::Point2d>(waterfall_light.center_, t1.center_);
           const double dis2 = dist2D<cv::Point2d>(waterfall_light.center_, t2.center_);
-          if (dis1 < dis2)
-          {
-            inside_moon = t1;
-            outside_moon.center_ = t2.center_;
-            outside_moon.points_ = t2.points_;
-            outside_moon.rotated_rect_ = t2.rotated_rect_;
-          }
-          else
-          {
-            inside_moon = t2;
-            outside_moon.center_ = t1.center_;
-            outside_moon.points_ = t1.points_;
-            outside_moon.rotated_rect_ = t1.rotated_rect_;
-          }
+          inside_moon = (dis1 < dis2) ? t1 : t2;
+          outside_moon = (dis1 < dis2) ? t2 : t1;
           is_matched = true;
         }
       }
@@ -335,7 +387,7 @@ bool RecognitionNode::matchFanBlade()
     return false;
   }
 
-  if (!judgeRuneColor(waterfall_lights))
+  if (!judgeRuneColor(*waterfall_lights_))
   {
     RCLCPP_WARN(this->get_logger(), "dont match rune color!");
     return false;
@@ -363,18 +415,15 @@ bool RecognitionNode::matchFanBlade()
     cv::Point3f(-rune_params_->InsideMoonWidth / 2, rune_params_->FanbladeCenter2OutsideMoontop, 0);
   fanblade_->pnp_detection_points_3D_[3] =
     cv::Point3f(rune_params_->InsideMoonWidth / 2, rune_params_->FanbladeCenter2OutsideMoontop, 0);
-  fanblade_->pnp_detection_points_2D_[0] = pnp_2D_points[0];
-  fanblade_->pnp_detection_points_2D_[1] = pnp_2D_points[1];
-  fanblade_->pnp_detection_points_2D_[2] = pnp_2D_points[2];
-  fanblade_->pnp_detection_points_2D_[3] = pnp_2D_points[3];
+  std::copy(pnp_2D_points.begin(), pnp_2D_points.end(), fanblade_->pnp_detection_points_2D_.begin());
 
   if (!last_fanblade_->empty_)
   {
-    cv::Rect2f now_rect       = fanblade_->outside_frame_.rotated_rect_.boundingRect2f();
-    cv::Rect2f last_rect      = last_fanblade_->outside_frame_.rotated_rect_.boundingRect2f();
-    cv::Rect2f rect_and       = now_rect | last_rect; /**< 矩形并集*/
-    cv::Rect2f rect_intersect = now_rect & last_rect; /**< 矩形交集*/
-    double iou = static_cast<double>(rect_intersect.area()) / static_cast<double>(rect_and.area());
+    const cv::Rect2f now_rect       = fanblade_->outside_frame_.rotated_rect_.boundingRect2f();
+    const cv::Rect2f last_rect      = last_fanblade_->outside_frame_.rotated_rect_.boundingRect2f();
+    const cv::Rect2f rect_and       = now_rect | last_rect; /**< 矩形并集*/
+    const cv::Rect2f rect_intersect = now_rect & last_rect; /**< 矩形交集*/
+    const double iou = static_cast<double>(rect_intersect.area()) / static_cast<double>(rect_and.area());
     if (iou > IOU_thre_)
     {
       fanblade_->fanblade_statue_ = FanbladeStatue::MATCHING;
@@ -406,12 +455,12 @@ bool RecognitionNode::matchFanBlade()
                  inside_moon.points_[i],
                  i + 1,
                  cv::Scalar(0, 0, 255),
-                 2);
+                 4);
       cv::line(*img_rec_, 
            outside_moon.points_[i], 
            outside_moon.points_[(i + 1) % 4],
            cv::Scalar(0, 97, 255),
-           2);
+           4);
       cv::circle(*img_rec_,
                  outside_moon.points_[i],
                  i + 1,
@@ -541,22 +590,6 @@ bool RecognitionNode::judgeRuneColor(const WaterfallLights & waterfall_lights)
   {
     return true;
   }
-}
-
-double RecognitionNode::getAngle(const cv::Point2f & center,
-                                 const cv::Point2f & p1,
-                                 const cv::Point2f & p2)
-{
-  cv::Vec2d v1{p1.x - center.x, p1.y - center.y};
-  cv::Vec2d v2{p2.x - center.x, p2.y - center.y};
-  v1           = cv::normalize(v1);
-  v2           = cv::normalize(v2);
-  double angle = std::acos(v1.dot(v2));
-  if (!std::isnormal(angle))
-  {
-    throw std::runtime_error("getAngle Error: angle isnt normal!");
-  }
-  return angle;
 }
 
 }  // namespace rune

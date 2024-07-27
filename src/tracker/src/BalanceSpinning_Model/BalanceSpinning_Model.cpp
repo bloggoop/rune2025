@@ -36,9 +36,6 @@ BalanceSpinning_Model::BalanceSpinning_Model(const rclcpp::NodeOptions& options)
       PubOdomTrackedUnits_topicname_,
       10);
 
-  pub_debug_armor_yaw_ =
-    this->create_publisher<std_msgs::msg::Float64>("/autoaim/odom/balance_armor/yaw", 10);
-
   pub_debug_chi_ = this->create_publisher<std_msgs::msg::Float64>("/tracker/armor/chi", 10);
 
   // Init Tracker
@@ -179,9 +176,6 @@ void BalanceSpinning_Model::unitsCallback
         unit_tracker.switch_count++;
       }
       unit_tracker.last_yaw = alpha;
-      std_msgs::msg::Float64 armor_yaw;
-      armor_yaw.data = alpha;
-      pub_debug_armor_yaw_->publish(armor_yaw);
 
       // Measure
       {

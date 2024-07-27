@@ -1,0 +1,13 @@
+float64 expect_yaw
+float64 expect_pitch
+float64 aim_x
+float64 aim_y
+float64 aim_z
+float64 aim_yaw
+float64 aim_pitch
+float64 aim_shoot_id
+float64 tracker_model_type
+float64 gimbal_yaw
+float64 gimbal_pitch
+float64 allow_shoot
+float64 is_gimbal_follow
