@@ -101,6 +101,7 @@ public:
       case Status::SOF_1://接收帧头1状态
         if(SOF_1 == byte_data)
         {
+          buffer_.clear();
           buffer_.emplace_back(byte_data);
           status = Status::SOF_2;
         }break;
