@@ -10,7 +10,8 @@ source /opt/ros/humble/setup.sh
 BUILD_TYPE=RelWithDebInfo
 colcon build \
         --cmake-args "-DCMAKE_BUILD_TYPE=$BUILD_TYPE" "-DCMAKE_EXPORT_COMPILE_COMMANDS=On" \
-        -Wall -Wextra -Wpedantic
+        -Wall -Wextra -Wpedantic \
+        --parallel-workers 4
 
 source install/setup.sh
 # ros2 launch launch/sentry_autoaim.launch.py
