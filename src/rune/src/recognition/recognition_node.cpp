@@ -69,7 +69,7 @@ rclcpp::Node("RecognitionNode", options)
   } else
   {
     RCLCPP_WARN(this->get_logger(), "Release Mode");
-    time_->reset();
+    time_ = this->create_wall_timer(100ms, std::bind(&RecognitionNode::updateParams, this));
   }
 }
 
