@@ -70,7 +70,7 @@ private:
   RuneStatue rune_statue_;
   RuneRotationStatue rune_rotation_statue_;
 
-  const double bullet_speed_ = 27.8;   /**< 弹速*/
+  const double bullet_speed_ = 28.1;   /**< 弹速*/
   const double rune_radius_ = 700.0;   /**< 能量机关半径（mm）*/
   const double pcc_thre_ = 0.8;        /**< PCC阈值*/
   double bullet_fly_time_ = 0.0;       /**< 预测时间（子弹飞行时间）*/
