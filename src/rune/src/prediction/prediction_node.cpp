@@ -73,7 +73,6 @@ void PredictionNode::fanbladeCallback(
   {
     RCLCPP_ERROR(this->get_logger(), "Autoaim Error!");
   }
-  rune_statue_ = RuneStatue::SMALL;
 
   /* ---------------------------------- Deal with Angle and time ---------------------------------- */
   const cv::Point3d fanblade_center_odom{fanblade_msg->fanblade_center.position.x,
