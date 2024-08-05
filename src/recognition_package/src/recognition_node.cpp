@@ -243,10 +243,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
       armor.armor_label.c_str(), armor.armor_size == ArmorSize::BIG ? "BIG" : "SMALL");
       continue;
     }
-    if (unit_type == "Base")
-    {
-      continue;
-    }
+
     match_unit.unit_type = unit_type;
 
     autoaim_sys_interfaces::msg::Armor armor_msg;
