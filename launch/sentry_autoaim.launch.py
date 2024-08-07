@@ -129,7 +129,7 @@ def generate_launch_description():
                 plugin='rune::RecognitionNode',
                 name='recognition_node',
                 namespace='rune',
-                parameters=[rune_reco_hometest_config],
+                parameters=[rune_reco_config],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             

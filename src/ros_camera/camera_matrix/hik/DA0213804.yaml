@@ -1,17 +1,17 @@
 image_width: 1440
 image_height: 1080
-camera_name: DA0213804 
+camera_name: DA0213804
 camera_matrix:
   rows: 3
   cols: 3
-  data: [2362.21046,    0.     ,  728.5965 ,
-            0.     , 2358.94152,  576.84968,
+  data: [2353.80047,    0.     ,  732.73567,
+            0.     , 2351.41829,  588.48873,
             0.     ,    0.     ,    1.     ]
 distortion_model: plumb_bob
 distortion_coefficients:
   rows: 1
   cols: 5
-  data: [-0.095907, 0.031176, 0.000014, -0.000484, 0.000000]
+  data: [-0.103704, 0.113040, 0.001994, 0.000068, 0.000000]
 rectification_matrix:
   rows: 3
   cols: 3
@@ -21,7 +21,8 @@ rectification_matrix:
 projection_matrix:
   rows: 3
   cols: 4
-  data: [2341.43644,    0.     ,  728.42509,    0.     ,
-            0.     , 2347.02992,  577.22417,    0.     ,
+  data: [2333.05477,    0.     ,  732.99355,    0.     ,
+            0.     , 2338.30591,  589.71908,    0.     ,
             0.     ,    0.     ,    1.     ,    0.     ]
-# 2024.6.6 21.13
+
+# 2024.7.31 11:42

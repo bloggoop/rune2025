@@ -551,8 +551,18 @@ void FireControlNode::controlGimbalCallback()
       return;
     }
 
-    target_gimbal_orientation.yaw = rune_target.aim_yaw;
-    target_gimbal_orientation.pitch = rune_target.aim_pitch;
+    if (autoaim_mode_ == "big")
+    {
+      const double rune_yaw_offset = 0.0;
+      const double rune_pitch_offset = 1.1;
+      target_gimbal_orientation.yaw = rune_target.aim_yaw + deg2rad(rune_yaw_offset);
+      target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset);
+    } else 
+    {
+      const double rune_pitch_offset = 1.0;
+      target_gimbal_orientation.yaw = rune_target.aim_yaw;
+      target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset); 
+    }
 
     //TODO: 打符不能像自瞄一样自动开火
     // const bool is_gimbal_orientation_in_allowable_range =
