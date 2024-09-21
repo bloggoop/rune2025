@@ -1,9 +1,12 @@
 FROM ros:humble-ros-base
 
-# COPY相机SDK
+# COPY Sensor SDK
+# HIK
 COPY ./MVS-install.deb /env/Camera/MVS-install.deb
+# IRay
 COPY ./linux-headers-5.15.148-rt74_5.15.148-rt74-1_amd64.deb /env/Camera/IRay-linux-headers-amd64.deb
 COPY ./MVviewer_Ver2.3.2_Linux_x86_Build20220401.run /env/Camera/IRay.run
+# MDVS
 COPY ./MDVS.tar /env/Camera/MDVS.tar
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -27,7 +30,7 @@ apt-key add GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB && echo "deb https://apt.repos.int
 RUN apt update && apt-cache search openvino && apt install -y openvino-2023.3.0
 RUN rm -rf /var/lib/apt/lists/*
 
-# 相机
+# Install Sensor SDK
 WORKDIR /env/Camera
 RUN dpkg -i MVS-install.deb
 
