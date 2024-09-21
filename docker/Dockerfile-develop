@@ -1,0 +1,39 @@
+FROM ros:humble-ros-base
+
+# COPY相机SDK
+COPY ./MVS-install.deb /env/Camera/MVS-install.deb
+COPY ./linux-headers-5.15.148-rt74_5.15.148-rt74-1_amd64.deb /env/Camera/IRay-linux-headers-amd64.deb
+COPY ./MVviewer_Ver2.3.2_Linux_x86_Build20220401.run /env/Camera/IRay.run
+COPY ./MDVS.tar /env/Camera/MDVS.tar
+
+ARG DEBIAN_FRONTEND=noninteractive
+ARG APT_KEY_DONT_WARN_ON_DANGEROUS_USAGE=1
+# default shell type
+SHELL ["/bin/bash", "-c"]
+
+RUN apt-get update && apt install ros-humble-cv-bridge \
+                    ros-humble-image-transport \
+                    ros-humble-camera-info-manager\
+                    ros-humble-image-transport-plugins \
+                    libceres-dev \
+                    wget htop vim -y
+
+# 调试使用的工具
+RUN apt install ros-humble-foxglove-bridge wget htop vim -y
+
+# install openvino
+RUN mkdir /env/OpenVINO
+WORKDIR /env/OpenVINO
+RUN apt install --assume-yes curl wget gnupg2 lsb-release
+RUN wget https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB && \
+apt-key add GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB && echo "deb https://apt.repos.intel.com/openvino/2023 ubuntu22 main" | sudo tee /etc/apt/sources.list.d/intel-openvino-2023.list
+RUN apt update && apt-cache search openvino && apt install -y openvino-2023.3.0
+RUN rm -rf /var/lib/apt/lists/*
+
+# 相机
+WORKDIR /env/Camera
+RUN dpkg -i MVS-install.deb
+
+RUN mkdir /workspace
+
+WORKDIR /workspace
