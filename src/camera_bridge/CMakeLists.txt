@@ -2,7 +2,10 @@ cmake_minimum_required(VERSION 3.8)
 project(camera_bridge)
 
 set(CMAKE_BUILD_TYPE "Release")
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_FLAGS_DEBUG "-Og")
 set(CMAKE_CXX_FLAGS_RELEASE "-O3")
+add_compile_options(-Wall -Wextra -Wpedantic)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -10,10 +13,6 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 # find dependencies
-# find_package(ament_cmake REQUIRED)
-# uncomment the following section in order to fill in
-# further dependencies manually.
-# find_package(<dependency> REQUIRED)
 find_package(ament_cmake_auto REQUIRED) 
 find_package(OpenCV 4.5.4 REQUIRED)
 
@@ -48,5 +47,4 @@ ament_auto_package(
     INSTALL_TO_SHARE
     config
     launch
-    # camera_matrix
 )
