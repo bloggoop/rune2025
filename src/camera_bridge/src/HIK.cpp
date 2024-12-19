@@ -12,10 +12,14 @@ HIK::HIK(const rclcpp::NodeOptions& options)
   declareParams();
   checkParams();
 
+  // Build ROS2 Components
   const std::string camera_namespace = get_parameter("camera_namespace").as_string();
   const std::string node_name = this->get_name();
   const std::string pub_image_topic = camera_namespace + "/" + node_name + "/image";
   pub_image_ = image_transport::create_camera_publisher(this, pub_image_topic, rclcpp::SensorDataQoS().get_rmw_qos_profile());
+
+  params_callback_handle_ = this->add_on_set_parameters_callback(
+    std::bind(&HIK::parametersCallback, this, std::placeholders::_1));
 
   RCLCPP_INFO(get_logger(), "Start to enum cameras...");
   const int nRet = MV_CC_EnumDevices(MV_USB_DEVICE | MV_GIGE_DEVICE, &device_list_);
@@ -113,7 +117,6 @@ HIK::HIK(const rclcpp::NodeOptions& options)
   }
 
   RCLCPP_INFO(get_logger(), "Check Read Authority");
-
   if(MV_CC_IsDeviceAccessible(camera_info, MV_ACCESS_Monitor))
   {
     RCLCPP_INFO(get_logger(), "Read Mode is accessible.");
@@ -130,10 +133,11 @@ HIK::HIK(const rclcpp::NodeOptions& options)
   RCLCPP_INFO(get_logger(), "Config camera...");
   configCamera(hCamera_);
   
-  // TODO: Remove test
-  if constexpr (use_output_stamp_)
+  configRecord(hCamera_);
+  
+  if constexpr (use_output_stamp_) // TODO: Remove test
   {
-    data_ofs_.open("/workspace/AutoAim/test_data/stamp.txt");
+    data_ofs_.open(data_save_path_);
     data_ofs_<< "callback_stamp, host_stamp, device_stamp"<< std::endl;
   }
 
@@ -240,8 +244,91 @@ void __stdcall HIK::image_callback_ex(unsigned char *pData, MV_FRAME_OUT_INFO_EX
     RCLCPP_ERROR(node->get_logger(), "nFrameLen < data.size(), len=%d", convert_param.nDstLen);
     return;
   }
-
   node->pub_image_.publish(p_img_msg, node->camera_info_);
+  
+  if (node->is_use_record_)
+  {
+    record_image_async(p_img_msg);
+  }
+}
+
+void HIK::record_callback()
+{
+  using namespace std::chrono_literals;
+  std::this_thread::sleep_for(1s);
+
+  while (rclcpp::ok())
+  {
+    const std::string video_file_path = record_path_ + getNowDate() + ".mp4";
+    cv::VideoWriter recorder;
+    recorder.open(
+      video_file_path,
+      cv::CAP_ANY,
+      cv::VideoWriter::fourcc('m', 'p', '4', 'v'),
+      record_fps_,
+      video_size_,
+      true);
+    
+    if (!recorder.isOpened())
+    {
+      RCLCPP_ERROR_ONCE(this->get_logger(), "Failed to open video file for recording.");
+      std::this_thread::sleep_for(1s);
+      continue;
+    }
+
+    const double available_storage_size = getAvailableStorageInGB();
+    RCLCPP_INFO_ONCE(this->get_logger(), "Available Storage: %lf GB", available_storage_size);
+    if (available_storage_size < reserve_storage_)
+    {
+      RCLCPP_ERROR_ONCE(this->get_logger(), "Storage is not enough.");
+      return;
+    }
+
+    auto start_stamp = std::chrono::high_resolution_clock::now();
+    while (rclcpp::ok())
+    {
+      std::unique_lock<std::mutex> lock(record_mtx_);
+      record_cv_.wait(lock, [this] { return is_ready_to_record_.load(); });
+
+      recorder.write(cv_bridge::toCvShare(record_image_msg_, "bgr8")->image);
+
+      const auto now_stamp = std::chrono::high_resolution_clock::now();      
+      if ((now_stamp - start_stamp) > 120s)
+      {
+        start_stamp = now_stamp;
+        recorder.release();
+        break;
+      }
+    }
+  }  
+}
+
+void HIK::record_image_async(sensor_msgs::msg::Image::ConstSharedPtr record_image_msg)
+{
+  const auto now_cap_stamp = std::chrono::high_resolution_clock::now();
+  const auto duration = std::chrono::duration_cast<std::chrono::duration<double>>(now_cap_stamp - last_record_cap_stamp_);
+  if(duration.count() >= 1.0 / record_fps_)
+  {
+    last_record_cap_stamp_ = now_cap_stamp;
+    {
+      std::lock_guard<std::mutex> lock(record_mtx_);
+      record_image_msg_ = record_image_msg;
+      is_ready_to_record_.store(true);
+    }
+    record_cv_.notify_one();
+  }
+}
+
+double HIK::getAvailableStorageInGB()
+{
+  const std::string exe_path = std::filesystem::current_path().string();
+  
+  struct statfs diskInfo;
+	statfs(exe_path.c_str(), &diskInfo);
+  const __fsword_t block_size           = diskInfo.f_bsize;               //每个block里包含的字节数
+	const __fsword_t available_disk_size  = diskInfo.f_bavail * block_size; //可用空间大小
+  
+  return available_disk_size >> 30;
 }
 
 void HIK::captureLoop()
@@ -282,7 +369,6 @@ void HIK::configCamera(void *hCamera)
 {
   if (!MV_CC_IsDeviceConnected(hCamera))
   {
-    // RCLCPP_ERROR(get_logger(), "Device is not connected.");
     throw std::runtime_error("Device is not connected.");
   }
 
@@ -298,7 +384,6 @@ void HIK::configCamera(void *hCamera)
   MV_CC_SetBoolValue(hCamera, "AcquisitionFrameRateEnable", true);
   // 控制帧率
   const float camera_fps = get_parameter("fps").as_double();
-  RCLCPP_INFO(get_logger(), "Set camera fps: %.2f", camera_fps);
   MV_CC_SetFloatValue(hCamera, "AcquisitionFrameRate", camera_fps);
 
   // MV_CC_SetBoolValue(hCamera, "AcquisitionFrameRateEnable", false);
@@ -329,6 +414,105 @@ void HIK::configCamera(void *hCamera)
   MV_CC_SetBayerCvtQuality(hCamera, 0);
 }
 
+void HIK::configRecord(void *hCamera)
+{
+  is_use_record_ = get_parameter("use_record").as_bool();
+
+  if (!is_use_record_)
+    return;
+
+  if (!MV_CC_IsDeviceConnected(hCamera))
+  {
+    throw std::runtime_error("Device is not connected.");
+  }
+
+  MVCC_INTVALUE image_width;
+  MVCC_INTVALUE image_height;
+  MV_CC_GetIntValue(hCamera, "Width", &image_width);
+  MV_CC_GetIntValue(hCamera, "Height", &image_height);
+  video_size_ = cv::Size(image_width.nCurValue, image_height.nCurValue);
+
+  record_fps_ = get_parameter("record_fps").as_int();
+  if (record_fps_ <= 0)
+  {
+    RCLCPP_ERROR(get_logger(), "Invalid record_fps: %d, use default: 30", record_fps_);
+    record_fps_ = 30;
+  }
+  record_quality_ = get_parameter("record_quality").as_int();
+  if (record_quality_ <= 0)
+  {
+    RCLCPP_ERROR(get_logger(), "Invalid record_quality: %d, use default: 80%%", record_quality_);
+    record_quality_ = 80;
+  }
+
+  reserve_storage_ = get_parameter("reserve_storage").as_double();
+  if (reserve_storage_ <= 0)
+  {
+    RCLCPP_ERROR(get_logger(), "Invalid reserve_storage: %lf, use default: 40GB", reserve_storage_);
+    reserve_storage_ = 40.0;
+  }
+
+  last_record_cap_stamp_ = std::chrono::high_resolution_clock::now();
+
+  const auto pkg_path = ament_index_cpp::get_package_share_directory("camera_bridge");
+  record_path_ = pkg_path + "/record/" + this->get_name() + "/" + getNowDate() + "/";
+  if (!std::filesystem::exists(record_path_))
+  {
+    std::filesystem::create_directories(record_path_);
+    RCLCPP_INFO(get_logger(), "Record path not find, create: %s", record_path_.c_str());
+  }
+
+  if (is_use_record_)
+  {
+    record_thread_ = std::thread(&HIK::record_callback, this);
+  }
+}
+
+rcl_interfaces::msg::SetParametersResult HIK::parametersCallback(const std::vector<rclcpp::Parameter> &parameters)
+{
+  auto result = rcl_interfaces::msg::SetParametersResult();
+  result.successful = true;
+  for (auto parameter : parameters)
+  {
+    rclcpp::ParameterType parameter_type = parameter.get_type();
+    if (rclcpp::ParameterType::PARAMETER_NOT_SET == parameter_type)
+    {
+      RCLCPP_INFO(
+        this->get_logger(), "parameter '%s' deleted successfully",
+        parameter.get_name().c_str()
+      );
+      result.successful &= true;
+    }
+    
+    const auto parameter_name = parameter.get_name();
+    const auto parameter_value = parameter.as_double();
+    if ("exposure_time" == parameter_name)
+    {
+      const int nRet = MV_CC_SetFloatValue(hCamera_, "ExposureTime", parameter_value);
+      if (MV_OK != nRet)
+      {
+        result.successful = false;
+        RCLCPP_ERROR(this->get_logger(), "Failed to set ExposureTime: %s", CommonErrorCode_to_Str.at(nRet).c_str());
+      }
+    }
+    else if ("gain" == parameter_name)
+    {
+      const int nRet = MV_CC_SetFloatValue(hCamera_, "Gain", parameter_value);
+      if (MV_OK != nRet)
+      {
+        result.successful = false;
+        RCLCPP_ERROR(this->get_logger(), "Failed to set Gain: %s", CommonErrorCode_to_Str.at(nRet).c_str());
+      }
+    }
+    else
+    {
+      result.successful = false;
+      result.reason = "Unsupport parameter: " + parameter_name;
+    }
+  }
+  return result;
+}
+
 void HIK::declareParams()
 {
   try
@@ -340,6 +524,10 @@ void HIK::declareParams()
     declare_parameter("fps", 160.0);
     declare_parameter("use_sensor_data_qos", false);
     declare_parameter("use_callback", false);
+    declare_parameter("use_record", false);
+    declare_parameter("record_fps", 30);
+    declare_parameter("record_quality", 80);
+    declare_parameter("reserve_storage", 40.0);
   }
   catch(const rclcpp::exceptions::InvalidParameterTypeException& e)
   {
@@ -359,7 +547,11 @@ void HIK::checkParams()
       "camera_namespace",
       "fps",
       "use_sensor_data_qos",
-      "use_callback"});
+      "use_callback",
+      "use_record",
+      "record_fps",
+      "record_quality",
+      "reserve_storage"});
 
     std::stringstream ss;
     ss << "Params:\n";
@@ -386,6 +578,12 @@ HIK::~HIK()
   {
     catpure_thread_.join();
   }
+
+  if (record_thread_.joinable() || is_use_record_)
+  {
+    record_thread_.join();
+  }
+
   if (hCamera_ != nullptr)
   {
     MV_CC_StopGrabbing(hCamera_);

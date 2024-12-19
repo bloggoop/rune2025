@@ -10,13 +10,25 @@
 #include <image_transport/image_transport.hpp>
 #include <camera_info_manager/camera_info_manager.hpp>
 #include <std_msgs/msg/float64.hpp>
+#include <cv_bridge/cv_bridge.h>
+#include <sys/statfs.h>
 
 //HK api
 #include "MvCameraControl.h"
 
+//OpenCV
+#include "opencv2/opencv.hpp"
+
 #include <unordered_map>
 #include <functional>
 #include <sensor_msgs/image_encodings.hpp>
+#include <string_view>
+#include <future>
+#include <chrono>
+#include <filesystem>
+#include <mutex>
+#include <condition_variable>
+#include <atomic>
 
 #include <fstream>
 
@@ -73,14 +85,54 @@ private:
   image_transport::CameraPublisher pub_image_;
   std::shared_ptr<camera_info_manager::CameraInfoManager> camera_info_manager_;
   std::shared_ptr<camera_info_manager::CameraInfo> camera_info_;
-  
+  OnSetParametersCallbackHandle::SharedPtr params_callback_handle_;
+
   std::thread catpure_thread_;
+
+  bool is_use_record_ = false;
+  int record_fps_ = 30;
+  int record_quality_ = 80;
+  double reserve_storage_ = 40.0;
+  std::string record_path_;
+  std::chrono::high_resolution_clock::time_point last_record_cap_stamp_;
+  std::shared_ptr<cv::VideoWriter> record_writer_;
+  std::mutex record_mtx_;
+  cv::Size video_size_;
+  std::condition_variable record_cv_;
+  std::atomic<bool> is_ready_to_record_ = false;
+  sensor_msgs::msg::Image::ConstSharedPtr record_image_msg_;
+  std::thread record_thread_;
+
+  void record_callback();
+  void record_image_async(sensor_msgs::msg::Image::ConstSharedPtr record_image_msg);
+  inline const std::string getNowDate()
+  {
+    // 获取当前时间点
+    auto now = std::chrono::system_clock::now();
+
+    // 转换为 time_t 类型，以便使用 std::localtime 进行格式化
+    std::time_t now_time_t = std::chrono::system_clock::to_time_t(now);
+
+    // 使用 std::localtime 将 time_t 转换为 tm 结构体
+    std::tm now_tm = *std::localtime(&now_time_t);
+
+    // 使用 stringstream 格式化日期
+    std::ostringstream oss;
+    oss << std::put_time(&now_tm, "%Y-%m-%d_%H-%M-%S"); // 格式为 YYYY-MM-DD_HH-MM
+
+    return oss.str();
+  }
+  double getAvailableStorageInGB();
+
 
   void declareParams();
   void checkParams();
 
   void openCamera(MV_CC_DEVICE_INFO *camera_info);
   void configCamera(void *hCamera);
+  void configRecord(void *hCamera);
+
+  rcl_interfaces::msg::SetParametersResult parametersCallback(const std::vector<rclcpp::Parameter> &parameters);
 
   void captureLoop();
 
@@ -90,9 +142,12 @@ private:
     static_cast<HIK*>(pUser)->image_callback_ex(pData, pFrameInfo, pUser);
   }
 
+
   // TODO: Remove Test
   std::ofstream data_ofs_;
   static constexpr bool use_output_stamp_ = false;
+  const std::string data_save_path_ = "/workspace/AutoAim/test_data/stamp.txt";
+
   bool is_first_grab_ = true;
   uint64_t device_to_host_ = 0;
   uint64_t last_device_stamp_ = 0;

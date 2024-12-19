@@ -31,7 +31,10 @@ def generate_launch_description():
       "camera_namespace": 'camera_bridge', # shouldn't be changed
       "use_sensor_data_qos": True,
       "fps": 100.0,
-      "use_callback": True
+      "use_callback": True,
+      "use_record": True,
+      "record_fps": 30,
+      "record_quality": 100
     }
 # ---------------------------------------- ComposableNode ---------------------------------------- #
     camera_bridge = ComposableNodeContainer(
