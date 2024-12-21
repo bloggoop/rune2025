@@ -100,11 +100,11 @@ private:
   cv::Size video_size_;
   std::condition_variable record_cv_;
   std::atomic<bool> is_ready_to_record_ = false;
-  sensor_msgs::msg::Image::ConstSharedPtr record_image_msg_;
+  sensor_msgs::msg::Image::SharedPtr record_image_msg_;
   std::thread record_thread_;
 
   void record_callback();
-  void record_image_async(sensor_msgs::msg::Image::ConstSharedPtr record_image_msg);
+  void record_image_async(const sensor_msgs::msg::Image::UniquePtr& record_image_msg);
   inline const std::string getNowDate()
   {
     // 获取当前时间点

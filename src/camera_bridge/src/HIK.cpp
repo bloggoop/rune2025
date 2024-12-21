@@ -193,7 +193,7 @@ void __stdcall HIK::image_callback_ex(unsigned char *pData, MV_FRAME_OUT_INFO_EX
   // RCLCPP_DEBUG(node->get_logger(), "id: %d, dt: %lf ms", pFrameInfo->nFrameNum, (cap_stamp - last_cap_stamp_) / 1e6);
   last_cap_stamp_ = cap_stamp;
 
-  sensor_msgs::msg::Image::SharedPtr p_img_msg = std::make_shared<sensor_msgs::msg::Image>();
+  sensor_msgs::msg::Image::UniquePtr p_img_msg = std::make_unique<sensor_msgs::msg::Image>();
   if (UNLIKELY(pFrameInfo->nFrameLen > p_img_msg->data.max_size()))
   {
     RCLCPP_ERROR_ONCE(node->get_logger(), "image bytes exceed max available size");
@@ -244,12 +244,12 @@ void __stdcall HIK::image_callback_ex(unsigned char *pData, MV_FRAME_OUT_INFO_EX
     RCLCPP_ERROR(node->get_logger(), "nFrameLen < data.size(), len=%d", convert_param.nDstLen);
     return;
   }
-  node->pub_image_.publish(p_img_msg, node->camera_info_);
-  
   if (node->is_use_record_)
   {
     record_image_async(p_img_msg);
   }
+  node->pub_image_.publish(std::move(p_img_msg), node->camera_info_);
+  
 }
 
 void HIK::record_callback()
@@ -289,11 +289,12 @@ void HIK::record_callback()
     {
       std::unique_lock<std::mutex> lock(record_mtx_);
       record_cv_.wait(lock, [this] { return is_ready_to_record_.load(); });
+      is_ready_to_record_.store(false);
 
       recorder.write(cv_bridge::toCvShare(record_image_msg_, "bgr8")->image);
 
       const auto now_stamp = std::chrono::high_resolution_clock::now();      
-      if ((now_stamp - start_stamp) > 120s)
+      if ((now_stamp - start_stamp) > 60s)
       {
         start_stamp = now_stamp;
         recorder.release();
@@ -303,7 +304,7 @@ void HIK::record_callback()
   }  
 }
 
-void HIK::record_image_async(sensor_msgs::msg::Image::ConstSharedPtr record_image_msg)
+void HIK::record_image_async(const sensor_msgs::msg::Image::UniquePtr& record_image_msg)
 {
   const auto now_cap_stamp = std::chrono::high_resolution_clock::now();
   const auto duration = std::chrono::duration_cast<std::chrono::duration<double>>(now_cap_stamp - last_record_cap_stamp_);
@@ -312,7 +313,7 @@ void HIK::record_image_async(sensor_msgs::msg::Image::ConstSharedPtr record_imag
     last_record_cap_stamp_ = now_cap_stamp;
     {
       std::lock_guard<std::mutex> lock(record_mtx_);
-      record_image_msg_ = record_image_msg;
+      record_image_msg_ = std::make_shared<sensor_msgs::msg::Image>(*record_image_msg);
       is_ready_to_record_.store(true);
     }
     record_cv_.notify_one();
@@ -455,7 +456,7 @@ void HIK::configRecord(void *hCamera)
   last_record_cap_stamp_ = std::chrono::high_resolution_clock::now();
 
   const auto pkg_path = ament_index_cpp::get_package_share_directory("camera_bridge");
-  record_path_ = pkg_path + "/record/" + this->get_name() + "/" + getNowDate() + "/";
+  record_path_ = std::string("record/") + this->get_name() + "/" + getNowDate() + "/";
   if (!std::filesystem::exists(record_path_))
   {
     std::filesystem::create_directories(record_path_);
