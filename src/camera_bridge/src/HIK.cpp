@@ -155,7 +155,6 @@ HIK::HIK(const rclcpp::NodeOptions& options)
 
   RCLCPP_INFO(get_logger(), "Start grabbing...");
   MV_CC_StartGrabbing(hCamera_);
-  MV_CC_SetGrabStrategy(hCamera_, MV_GrabStrategy_OneByOne);
 }
 
 void __stdcall HIK::image_callback_ex(unsigned char *pData, MV_FRAME_OUT_INFO_EX *pFrameInfo, void *pUser)
