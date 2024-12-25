@@ -79,6 +79,7 @@ private:
   };
 
   void *hCamera_ = nullptr;
+  MV_CC_DEVICE_INFO *device_info_ = nullptr;
   MV_CC_DEVICE_INFO_LIST device_list_{};
   MvGvspPixelType pixel_format_ = PixelType_Gvsp_BGR8_Packed;
 
@@ -128,8 +129,8 @@ private:
   void declareParams();
   void checkParams();
 
-  void openCamera(MV_CC_DEVICE_INFO *camera_info);
-  void configCamera(void *hCamera);
+  void openCamera(void **hCamera, MV_CC_DEVICE_INFO *device_info);
+  void configCamera(void *hCamera, MV_CC_DEVICE_INFO *device_info);
   void configRecord(void *hCamera);
 
   rcl_interfaces::msg::SetParametersResult parametersCallback(const std::vector<rclcpp::Parameter> &parameters);

@@ -35,8 +35,6 @@ HIK::HIK(const rclcpp::NodeOptions& options)
     exit(101);
   }
 
-  MV_CC_DEVICE_INFO *camera_info = nullptr;
-
   RCLCPP_INFO(get_logger(), "Find %d cameras.", device_list_.nDeviceNum);
 
   // Search Camera by acsn
@@ -84,22 +82,21 @@ HIK::HIK(const rclcpp::NodeOptions& options)
 
     if (camera_acsn == chSerialNumber)
     {
-      camera_info = pDeviceInfo;
+      device_info_ = pDeviceInfo;
       break;
     }
   }
 
-  if (nullptr == camera_info)
+  if (nullptr == device_info_)
   {
-    camera_info = device_list_.pDeviceInfo[0];
-
-    if (MV_USB_DEVICE == camera_info->nTLayerType)
+    device_info_ = device_list_.pDeviceInfo[0];
+    if (MV_USB_DEVICE == device_info_->nTLayerType)
     {
-      camera_acsn = reinterpret_cast<char*>(camera_info->SpecialInfo.stUsb3VInfo.chSerialNumber);
+      camera_acsn = reinterpret_cast<char*>(device_info_->SpecialInfo.stUsb3VInfo.chSerialNumber);
     }
-    else if ((MV_GIGE_DEVICE == camera_info->nTLayerType))
+    else if ((MV_GIGE_DEVICE == device_info_->nTLayerType))
     {
-      camera_acsn = reinterpret_cast<char*>(camera_info->SpecialInfo.stGigEInfo.chSerialNumber);
+      camera_acsn = reinterpret_cast<char*>(device_info_->SpecialInfo.stGigEInfo.chSerialNumber);
     }
     RCLCPP_WARN(get_logger(), "Fail to find camera: %s, use first camera", camera_acsn.c_str());
   }
@@ -125,7 +122,7 @@ HIK::HIK(const rclcpp::NodeOptions& options)
   }
 
   RCLCPP_INFO(get_logger(), "Check Read Authority");
-  if(MV_CC_IsDeviceAccessible(camera_info, MV_ACCESS_Monitor))
+  if(MV_CC_IsDeviceAccessible(device_info_, MV_ACCESS_Monitor))
   {
     RCLCPP_INFO(get_logger(), "Read Mode is accessible.");
   }
@@ -136,10 +133,10 @@ HIK::HIK(const rclcpp::NodeOptions& options)
   }
 
   RCLCPP_INFO(get_logger(), "Open camera...");
-  openCamera(camera_info);
+  openCamera(&hCamera_, device_info_);
 
   RCLCPP_INFO(get_logger(), "Config camera...");
-  configCamera(hCamera_);
+  configCamera(hCamera_, device_info_);
   
   configRecord(hCamera_);
   
@@ -359,27 +356,48 @@ void HIK::captureLoop()
   }
 }
 
-void HIK::openCamera(MV_CC_DEVICE_INFO *camera_info)
+void HIK::openCamera(void **hCamera, MV_CC_DEVICE_INFO *device_info)
 {
-  if (MV_OK != MV_CC_CreateHandle(&hCamera_, camera_info))
+  if (MV_OK != MV_CC_CreateHandle(hCamera, device_info))
   {
     // RCLCPP_ERROR(get_logger(), "Failed to create handle.");
     throw std::runtime_error("Failed to create handle.");
   }
-  if (MV_OK != MV_CC_OpenDevice(hCamera_))
+  if (MV_OK != MV_CC_OpenDevice(*hCamera))
   {
     // RCLCPP_ERROR(get_logger(), "Failed to open device.");
     throw std::runtime_error("Failed to open device.");
   }
 }
 
-void HIK::configCamera(void *hCamera)
+void HIK::configCamera(void *hCamera, MV_CC_DEVICE_INFO *device_info)
 {
   if (!MV_CC_IsDeviceConnected(hCamera))
   {
     throw std::runtime_error("Device is not connected.");
   }
 
+  // Detection network optimal package size(It only works for the GigE camera)
+  if (device_info->nTLayerType == MV_GIGE_DEVICE)
+  {
+    const int nPacketSize = MV_CC_GetOptimalPacketSize(hCamera);
+    if (nPacketSize > 0)
+    {
+      const auto nRet = MV_CC_SetIntValue(hCamera,"GevSCPSPacketSize",nPacketSize);
+      if(MV_OK != nRet)
+      {
+        RCLCPP_ERROR(get_logger(), "Set Packet Size fail: %s", CommonErrorCode_to_Str.at(nRet).c_str());
+      }
+      else
+      {
+        RCLCPP_INFO(get_logger(), "Set Packet Size: %d", nPacketSize);
+      }
+    }
+    else
+    {
+      RCLCPP_ERROR(get_logger(), "Get Packet Size fail: nPacketSize = %d", nPacketSize);
+    }
+  }
 
   // 0x01080009 for BayerRG8
   MV_CC_SetEnumValue(hCamera, "PixelFormat", 0x01080009);
