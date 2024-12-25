@@ -61,17 +61,25 @@ HIK::HIK(const rclcpp::NodeOptions& options)
 
     if (pDeviceInfo->nTLayerType == MV_USB_DEVICE)
     {
-      chSerialNumber = reinterpret_cast<char*>(pDeviceInfo->SpecialInfo.stUsb3VInfo.chSerialNumber);
-      RCLCPP_DEBUG(get_logger(), "UserDefinedName: %s\n", pDeviceInfo->SpecialInfo.stUsb3VInfo.chUserDefinedName);
-      RCLCPP_DEBUG(get_logger(), "Serial Number: %s\n", pDeviceInfo->SpecialInfo.stUsb3VInfo.chSerialNumber);
-      RCLCPP_DEBUG(get_logger(), "Device Number: %d\n\n", pDeviceInfo->SpecialInfo.stUsb3VInfo.nDeviceNumber);
+      const auto info = pDeviceInfo->SpecialInfo.stUsb3VInfo;
+      chSerialNumber = reinterpret_cast<const char*>(info.chSerialNumber);
+      RCLCPP_DEBUG(get_logger(), "UserDefinedName: %s\n", info.chUserDefinedName);
+      RCLCPP_DEBUG(get_logger(), "Serial Number: %s\n", info.chSerialNumber);
+      RCLCPP_DEBUG(get_logger(), "Device Number: %d\n\n", info.nDeviceNumber);
     }
     else if (pDeviceInfo->nTLayerType == MV_GIGE_DEVICE)
     {
-      chSerialNumber = reinterpret_cast<char*>(pDeviceInfo->SpecialInfo.stUsb3VInfo.chSerialNumber);
-      RCLCPP_DEBUG(get_logger(), "UserDefinedName: %s\n", pDeviceInfo->SpecialInfo.stGigEInfo.chUserDefinedName);
-      RCLCPP_DEBUG(get_logger(), "Serial Number: %s\n", pDeviceInfo->SpecialInfo.stGigEInfo.chSerialNumber);
-      // RCLCPP_DEBUG(get_logger(), "MAC Address: %s\n\n", pDeviceInfo->SpecialInfo.stGigEInfo.chMacAddress);
+      const auto info = pDeviceInfo->SpecialInfo.stGigEInfo;
+      const unsigned int nCurrentIp = info.nCurrentIp;
+      const int ip_1 = ((nCurrentIp & 0xff000000) >> 24);
+      const int ip_2 = ((nCurrentIp & 0x00ff0000) >> 16);
+      const int ip_3 = ((nCurrentIp & 0x0000ff00) >> 8);
+      const int ip_4 = (nCurrentIp & 0x000000ff);
+
+      chSerialNumber = reinterpret_cast<const char*>(info.chSerialNumber);
+      RCLCPP_DEBUG(get_logger(), "UserDefinedName: %s\n", info.chUserDefinedName);
+      RCLCPP_DEBUG(get_logger(), "Serial Number: %s\n", info.chSerialNumber);
+      RCLCPP_DEBUG(get_logger(), "CurrentIp: %d.%d.%d.%d\n" , ip_1, ip_2, ip_3, ip_4);
     }    
 
     if (camera_acsn == chSerialNumber)
