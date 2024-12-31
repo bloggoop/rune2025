@@ -121,14 +121,14 @@ HIK::HIK(const rclcpp::NodeOptions& options)
     exit(101);
   }
 
-  RCLCPP_INFO(get_logger(), "Check Read Authority");
-  if(MV_CC_IsDeviceAccessible(device_info_, MV_ACCESS_Monitor))
+  RCLCPP_INFO(get_logger(), "Check Control Authority");
+  if(MV_CC_IsDeviceAccessible(device_info_, MV_ACCESS_Control))
   {
-    RCLCPP_INFO(get_logger(), "Read Mode is accessible.");
+    RCLCPP_INFO(get_logger(), "Control Mode is accessible.");
   }
   else
   {
-    RCLCPP_ERROR(get_logger(), "Read Mode is not accessible.");
+    RCLCPP_ERROR(get_logger(), "Control Mode is not accessible.");
     exit(100);
   }
 
@@ -149,17 +149,44 @@ HIK::HIK(const rclcpp::NodeOptions& options)
   const bool use_callback = get_parameter("use_callback").as_bool();
   if (use_callback)
   {
-    RCLCPP_INFO(get_logger(), "Regist callback.");
-    MV_CC_RegisterImageCallBackEx(hCamera_, image_callback_ex_static, this);
+    RCLCPP_INFO(get_logger(), "Regist image callback.");
+    if (MV_OK != MV_CC_RegisterImageCallBackEx(hCamera_, image_callback_ex_static, this))
+    {
+      RCLCPP_ERROR(get_logger(), "Fail to Regist image callback.");
+      exit(100);
+    }
   }
   else
   {
     RCLCPP_INFO(get_logger(), "Start capture loop...");
+    customer_ = std::thread(&HIK::image_customer, this);
     catpure_thread_ = std::thread(&HIK::captureLoop, this);
+  }
+
+  RCLCPP_INFO(get_logger(), "Regist exception callback");
+  if (MV_OK != MV_CC_RegisterExceptionCallBack(hCamera_, exception_callback_static, this))
+  {
+    RCLCPP_ERROR(get_logger(), "Fail to Regist exception callback.");
+    exit(100);
   }
 
   RCLCPP_INFO(get_logger(), "Start grabbing...");
   MV_CC_StartGrabbing(hCamera_);
+}
+
+void __stdcall HIK::exception_callback(unsigned int nMsgType, void *pUser)
+{
+  HIK *node = static_cast<HIK*>(pUser);
+  RCLCPP_ERROR(node->get_logger(), "Device disconnect!: %s", node->ExceptionErrorCode_to_Str.at(nMsgType).c_str());
+  RCLCPP_WARN(node->get_logger(), "Close and Destroy Device");
+  if (node->hCamera_ != nullptr)
+  {
+    MV_CC_StopGrabbing(node->hCamera_);
+    MV_CC_CloseDevice(node->hCamera_);
+    MV_CC_DestroyHandle(node->hCamera_);
+    node->hCamera_ = nullptr;
+  }
+  exit(100);
 }
 
 void __stdcall HIK::image_callback_ex(unsigned char *pData, MV_FRAME_OUT_INFO_EX *pFrameInfo, void *pUser)
@@ -172,60 +199,70 @@ void __stdcall HIK::image_callback_ex(unsigned char *pData, MV_FRAME_OUT_INFO_EX
     return;
   }
 
+  Frame frame{};
+  frame.stFrameInfo = *pFrameInfo;
+  
+  frame.pBufAddr = std::make_unique<unsigned char[]>(frame.stFrameInfo.nFrameLen);
+  std::copy_n(pData, frame.stFrameInfo.nFrameLen, frame.pBufAddr.get());
+  frame_queue_.try_enqueue(std::move(frame));
+}
+
+void HIK::image_callback(const Frame& frame)
+{
   // ns
-  const uint64_t dev_stamp = ((uint64_t)pFrameInfo->nDevTimeStampHigh << 32ull | (uint64_t)pFrameInfo->nDevTimeStampLow) * 10ull;
-  const uint64_t host_stamp = pFrameInfo->nHostTimeStamp * 1000000ull;
+  const uint64_t dev_stamp = ((uint64_t)frame.stFrameInfo.nDevTimeStampHigh << 32ull | (uint64_t)frame.stFrameInfo.nDevTimeStampLow) * 10ull;
+  const uint64_t host_stamp = frame.stFrameInfo.nHostTimeStamp * 1000000ull;
   uint64_t cap_stamp = host_stamp;
 
-  if (UNLIKELY(node->is_first_grab_))
+  if (UNLIKELY(is_first_grab_))
   {
     device_to_host_ = host_stamp - dev_stamp;
     last_device_stamp_ = dev_stamp;
     last_cap_stamp_ = host_stamp;
-    node->is_first_grab_ = (false);
-    RCLCPP_INFO(node->get_logger(), "First grab, dev_stamp=%lu, host_stamp=%lu, device_to_host=%lu", dev_stamp, host_stamp, device_to_host_);
+    is_first_grab_ = (false);
+    RCLCPP_INFO(get_logger(), "First grab, dev_stamp=%lu, host_stamp=%lu, device_to_host=%lu", dev_stamp, host_stamp, device_to_host_);
   }
 
   if (UNLIKELY(dev_stamp < last_device_stamp_))
   {
-    RCLCPP_WARN(node->get_logger(), "Device stamp reload, last=%lu, now=%lu", last_device_stamp_, dev_stamp);
+    RCLCPP_WARN(get_logger(), "Device stamp reload, last=%lu, now=%lu", last_device_stamp_, dev_stamp);
     device_to_host_ = host_stamp - dev_stamp;
   }
 
   cap_stamp = dev_stamp + device_to_host_;
   last_device_stamp_ = dev_stamp;
-  // RCLCPP_DEBUG(node->get_logger(), "id: %d, dt: %lf ms", pFrameInfo->nFrameNum, (cap_stamp - last_cap_stamp_) / 1e6);
+  RCLCPP_DEBUG(get_logger(), "id: %d, dt: %lf ms", frame.stFrameInfo.nFrameNum, (cap_stamp - last_cap_stamp_) / 1e6);
   last_cap_stamp_ = cap_stamp;
 
   sensor_msgs::msg::Image::UniquePtr p_img_msg = std::make_unique<sensor_msgs::msg::Image>();
-  if (UNLIKELY(pFrameInfo->nFrameLen > p_img_msg->data.max_size()))
+  if (UNLIKELY(frame.stFrameInfo.nFrameLen > p_img_msg->data.max_size()))
   {
-    RCLCPP_ERROR_ONCE(node->get_logger(), "image bytes exceed max available size");
+    RCLCPP_ERROR_ONCE(get_logger(), "image bytes exceed max available size");
     return;
   }
 
   // TODO: Remove test
   if constexpr (use_output_stamp_)
   {
-    const uint64_t now_stamp = node->now().nanoseconds();
+    const uint64_t now_stamp = this->now().nanoseconds();
     data_ofs_<<now_stamp << ", " << host_stamp << ", " << dev_stamp <<std::endl;
   }
 
-  p_img_msg->header.frame_id = node->get_name();
+  p_img_msg->header.frame_id = this->get_name();
   p_img_msg->header.stamp.nanosec = cap_stamp;
   p_img_msg->header.stamp.sec = cap_stamp / 1000000000ull;
   p_img_msg->is_bigendian = false;
-  p_img_msg->width = pFrameInfo->nWidth;
-  p_img_msg->height = pFrameInfo->nHeight;
+  p_img_msg->width = frame.stFrameInfo.nWidth;
+  p_img_msg->height = frame.stFrameInfo.nHeight;
 
   try
   {
-    p_img_msg->step = pFrameInfo->nWidth * node->step_coef_.at(pixel_format_);
-    p_img_msg->encoding = node->image_encodings_.at(pixel_format_);
+    p_img_msg->step = frame.stFrameInfo.nWidth * step_coef_.at(pixel_format_);
+    p_img_msg->encoding = image_encodings_.at(pixel_format_);
   }
   catch(const std::exception& e)
   {
-    RCLCPP_ERROR(node->get_logger(), "Image encoding error: %s", e.what());
+    RCLCPP_ERROR(get_logger(), "Image encoding error: %s", e.what());
     return;
   }
 
@@ -233,30 +270,60 @@ void __stdcall HIK::image_callback_ex(unsigned char *pData, MV_FRAME_OUT_INFO_EX
 
   // convert camera image to User need
   MV_CC_PIXEL_CONVERT_PARAM convert_param{};
-  convert_param.nWidth = pFrameInfo->nWidth,
-  convert_param.nHeight = pFrameInfo->nHeight,
-  convert_param.enSrcPixelType = pFrameInfo->enPixelType,
-  convert_param.pSrcData = pData,
-  convert_param.nSrcDataLen = pFrameInfo->nFrameLen,
-  convert_param.enDstPixelType = pixel_format_,
-  convert_param.pDstBuffer = p_img_msg->data.data(),
-  convert_param.nDstBufferSize = static_cast<unsigned int>(p_img_msg->data.size()),
+  convert_param.nWidth = frame.stFrameInfo.nWidth;
+  convert_param.nHeight = frame.stFrameInfo.nHeight;
+  convert_param.enSrcPixelType = frame.stFrameInfo.enPixelType;
+  convert_param.pSrcData = frame.pBufAddr.get();
+  convert_param.nSrcDataLen = frame.stFrameInfo.nFrameLen;
+  convert_param.enDstPixelType = pixel_format_;
+  convert_param.pDstBuffer = p_img_msg->data.data();
+  convert_param.nDstBufferSize = static_cast<unsigned int>(p_img_msg->data.size());
 
-  MV_CC_ConvertPixelType(node->hCamera_, &convert_param);
+  MV_CC_ConvertPixelType(hCamera_, &convert_param);
   if (convert_param.nDstLen < p_img_msg->data.size())
   {
-    RCLCPP_ERROR(node->get_logger(), "nFrameLen < data.size(), len=%d", convert_param.nDstLen);
+    RCLCPP_ERROR(get_logger(), "nFrameLen < data.size(), len=%d", convert_param.nDstLen);
     return;
   }
-  if (node->is_use_record_)
-  {
-    record_image_async(p_img_msg);
-  }
-  node->pub_image_.publish(std::move(p_img_msg), node->camera_info_);
-  
+
+  pub_image_.publish(std::move(p_img_msg), camera_info_);
 }
 
-void HIK::record_callback()
+void HIK::image_customer()
+{
+  while (rclcpp::ok())
+  {
+    Frame frame;
+    frame_queue_.wait_dequeue(frame);
+    
+    if (UNLIKELY(frame_queue_.size_approx() >= frame_queue_.max_capacity()))
+    {
+      RCLCPP_WARN(get_logger(), "Queue is full: %ld", frame_queue_.size_approx());
+    }
+
+    std::future<void> res1 = std::async(
+      std::launch::async,
+      [this](const Frame& frame){ this->image_callback(frame); },
+      std::ref(frame));
+
+    const auto now_cap_stamp = std::chrono::high_resolution_clock::now();
+    const auto duration = std::chrono::duration_cast<std::chrono::duration<double>>(now_cap_stamp - last_record_cap_stamp_);
+    if(duration.count() >= 1.0 / record_fps_)
+    {
+      last_record_cap_stamp_ = now_cap_stamp;
+      std::future<void> res2 = std::async(
+        std::launch::async,
+        [this](const Frame& frame){ this->record_callback(frame); },
+        std::ref(frame));
+    }
+
+    
+
+    // image_callback(frame);
+  }
+}
+
+void HIK::record_thread()
 {
   using namespace std::chrono_literals;
   std::this_thread::sleep_for(1s);
@@ -295,10 +362,10 @@ void HIK::record_callback()
       record_cv_.wait(lock, [this] { return is_ready_to_record_.load(); });
       is_ready_to_record_.store(false);
 
-      recorder.write(cv_bridge::toCvShare(record_image_msg_, "bgr8")->image);
+      recorder.write(*record_image_);
 
       const auto now_stamp = std::chrono::high_resolution_clock::now();      
-      if ((now_stamp - start_stamp) > 60s)
+      if ((now_stamp - start_stamp) > 15s)
       {
         start_stamp = now_stamp;
         recorder.release();
@@ -308,18 +375,57 @@ void HIK::record_callback()
   }  
 }
 
-void HIK::record_image_async(const sensor_msgs::msg::Image::UniquePtr& record_image_msg)
+void HIK::record_callback(const Frame& frame)
 {
-  const auto now_cap_stamp = std::chrono::high_resolution_clock::now();
-  const auto duration = std::chrono::duration_cast<std::chrono::duration<double>>(now_cap_stamp - last_record_cap_stamp_);
-  if(duration.count() >= 1.0 / record_fps_)
+  sensor_msgs::msg::Image::SharedPtr p_img_msg = std::make_shared<sensor_msgs::msg::Image>();
+  if (UNLIKELY(frame.stFrameInfo.nFrameLen > p_img_msg->data.max_size()))
   {
-    last_record_cap_stamp_ = now_cap_stamp;
-    {
-      std::lock_guard<std::mutex> lock(record_mtx_);
-      record_image_msg_ = std::make_shared<sensor_msgs::msg::Image>(*record_image_msg);
-      is_ready_to_record_.store(true);
-    }
+    RCLCPP_ERROR_ONCE(get_logger(), "image bytes exceed max available size");
+    return;
+  }
+
+  p_img_msg->header.frame_id = this->get_name();
+  p_img_msg->header.stamp = this->now();
+  p_img_msg->is_bigendian = false;
+  p_img_msg->width = frame.stFrameInfo.nWidth;
+  p_img_msg->height = frame.stFrameInfo.nHeight;
+
+  try
+  {
+    p_img_msg->step = frame.stFrameInfo.nWidth * step_coef_.at(pixel_format_);
+    p_img_msg->encoding = image_encodings_.at(pixel_format_);
+  }
+  catch(const std::exception& e)
+  {
+    RCLCPP_ERROR(get_logger(), "Image encoding error: %s", e.what());
+    return;
+  }
+
+  p_img_msg->data.resize(p_img_msg->height * p_img_msg->step);
+
+  // convert camera image to User need
+  MV_CC_PIXEL_CONVERT_PARAM convert_param{};
+  convert_param.nWidth = frame.stFrameInfo.nWidth;
+  convert_param.nHeight = frame.stFrameInfo.nHeight;
+  convert_param.enSrcPixelType = frame.stFrameInfo.enPixelType;
+  convert_param.pSrcData = frame.pBufAddr.get();
+  convert_param.nSrcDataLen = frame.stFrameInfo.nFrameLen;
+  convert_param.enDstPixelType = pixel_format_;
+  convert_param.pDstBuffer = p_img_msg->data.data();
+  convert_param.nDstBufferSize = static_cast<unsigned int>(p_img_msg->data.size());
+
+  MV_CC_ConvertPixelType(hCamera_, &convert_param);
+
+  if (convert_param.nDstLen < p_img_msg->data.size())
+  {
+    RCLCPP_ERROR(get_logger(), "nFrameLen < data.size(), len=%d", convert_param.nDstLen);
+    return;
+  }
+
+  {
+    std::lock_guard<std::mutex> lock(record_mtx_);
+    record_image_ = std::make_shared<cv::Mat>(cv_bridge::toCvShare(p_img_msg)->image);
+    is_ready_to_record_.store(true);
     record_cv_.notify_one();
   }
 }
@@ -345,9 +451,9 @@ void HIK::captureLoop()
       传入等待时间只是单纯的查看是否有可用缓存, 如果有可用缓存会立即返回
       GetImageBuffer在有图的时候只会占用非常少的时间用来查询
     */
-    MV_FRAME_OUT out_frame;
+    MV_FRAME_OUT out_frame{};
 
-    if (MV_OK != MV_CC_GetImageBuffer(hCamera_, &out_frame, 0))
+    if (MV_OK != MV_CC_GetImageBuffer(hCamera_, &out_frame, 1000))
       continue;
 
     image_callback_ex(out_frame.pBufAddr, &out_frame.stFrameInfo, this);
@@ -490,7 +596,7 @@ void HIK::configRecord(void *hCamera)
 
   if (is_use_record_)
   {
-    record_thread_ = std::thread(&HIK::record_callback, this);
+    record_thread_ = std::thread(&HIK::record_thread, this);
   }
 }
 
@@ -603,6 +709,11 @@ HIK::~HIK()
   if (catpure_thread_.joinable())
   {
     catpure_thread_.join();
+  }
+
+  if (customer_.joinable())
+  {
+    customer_.join();
   }
 
   if (record_thread_.joinable() || is_use_record_)

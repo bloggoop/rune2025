@@ -15,25 +15,28 @@ def generate_launch_description():
         get_package_share_directory('camera_bridge'), 'config', 'camera_bridge.yaml')
     
     HIK123_config = {
-      "exposure_time": 5000.0, # can be changed
+      "exposure_time": 3000.0, # can be changed
       "gain": 16.0, # can be changed
-      "camera_acsn": 'DA0498835', # shouldn't be changed
+      "camera_acsn": 'DA5321050', # shouldn't be changed
       "camera_namespace": 'camera_bridge', # shouldn't be changed
       "use_sensor_data_qos": True,
       "fps": 10.0,
-      "use_callback": False
+      "use_callback": False,
+      "use_record": True,
+      "record_fps": 10,
+      "record_quality": 100
     }
     
     HIK456_config = {
-      "exposure_time": 5000.0, # can be changed
+      "exposure_time": 3000.0, # can be changed
       "gain": 16.0, # can be changed
-      "camera_acsn": 'DA3113952', # shouldn't be changed
+      "camera_acsn": 'DA4546710', # shouldn't be changed
       "camera_namespace": 'camera_bridge', # shouldn't be changed
       "use_sensor_data_qos": True,
-      "fps": 100.0,
-      "use_callback": True,
+      "fps": 10.0,
+      "use_callback": False,
       "use_record": True,
-      "record_fps": 30,
+      "record_fps": 10,
       "record_quality": 100
     }
 # ---------------------------------------- ComposableNode ---------------------------------------- #
@@ -43,13 +46,13 @@ def generate_launch_description():
         package='rclcpp_components',
         executable='component_container',
         composable_node_descriptions=[
-            # ComposableNode(
-            #     package='camera_bridge',
-            #     plugin='CameraBridge::HIK',
-            #     name='HIK123',
-            #     parameters=[HIK123_config],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
+            ComposableNode(
+                package='camera_bridge',
+                plugin='CameraBridge::HIK',
+                name='HIK123',
+                parameters=[HIK123_config],
+                extra_arguments=[{'use_intra_process_comms': True}]
+                ),
             ComposableNode(
                 package='camera_bridge',
                 plugin='CameraBridge::HIK',
@@ -59,6 +62,7 @@ def generate_launch_description():
                 )
         ],
         output='both',
+        ros_arguments=['--log-level', 'info'],
         on_exit=launch.actions.Shutdown()
     )
 

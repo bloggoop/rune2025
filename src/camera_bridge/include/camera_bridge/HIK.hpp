@@ -19,6 +19,10 @@
 //OpenCV
 #include "opencv2/opencv.hpp"
 
+//readerwriterqueue
+#include "camera_bridge/readerwriterqueue.h"
+#include "camera_bridge/readerwritercircularbuffer.h"
+
 #include <unordered_map>
 #include <functional>
 #include <sensor_msgs/image_encodings.hpp>
@@ -40,7 +44,7 @@ namespace CameraBridge
 class HIK : public rclcpp::Node
 {
 private:
-  std::unordered_map<int, std::string> CommonErrorCode_to_Str = {
+  const std::unordered_map<int, std::string> CommonErrorCode_to_Str = {
     {MV_OK, "Successed, no error"},
     {MV_E_HANDLE, "Error or invalid handle"},
     {MV_E_SUPPORT, "Not supported function"},
@@ -58,6 +62,10 @@ private:
     {MV_E_ENCRYPT, "Encryption error"},
     {MV_E_OPENFILE, "Open file error"},
     {MV_E_UNKNOW, "Unknown error"}
+  };
+  const std::unordered_map<int, std::string> ExceptionErrorCode_to_Str = {
+    {MV_EXCEPTION_DEV_DISCONNECT, ""},
+    {MV_EXCEPTION_VERSION_CHECK, ""},
   };
   std::unordered_map<MvGvspPixelType, int> step_coef_ = {
     {PixelType_Gvsp_BayerRG8, 1},
@@ -78,6 +86,12 @@ private:
     {PixelType_Gvsp_BGR8_Packed, sensor_msgs::image_encodings::BGR8}
   };
 
+  struct Frame
+  {
+    std::unique_ptr<unsigned char[]> pBufAddr;
+    MV_FRAME_OUT_INFO_EX stFrameInfo;
+  };
+
   void *hCamera_ = nullptr;
   MV_CC_DEVICE_INFO *device_info_ = nullptr;
   MV_CC_DEVICE_INFO_LIST device_list_{};
@@ -90,6 +104,9 @@ private:
 
   std::thread catpure_thread_;
 
+  moodycamel::BlockingReaderWriterCircularBuffer<Frame> frame_queue_{15};
+  std::thread customer_;
+
   bool is_use_record_ = false;
   int record_fps_ = 30;
   int record_quality_ = 80;
@@ -101,11 +118,12 @@ private:
   cv::Size video_size_;
   std::condition_variable record_cv_;
   std::atomic<bool> is_ready_to_record_ = false;
-  sensor_msgs::msg::Image::SharedPtr record_image_msg_;
+  // sensor_msgs::msg::Image::SharedPtr record_image_msg_;
+  std::shared_ptr<cv::Mat> record_image_;
   std::thread record_thread_;
 
-  void record_callback();
-  void record_image_async(const sensor_msgs::msg::Image::UniquePtr& record_image_msg);
+  void record_thread();
+  void record_callback(const Frame& frame);
   inline const std::string getNowDate()
   {
     // 获取当前时间点
@@ -142,6 +160,15 @@ private:
   {
     static_cast<HIK*>(pUser)->image_callback_ex(pData, pFrameInfo, pUser);
   }
+  void __stdcall exception_callback(unsigned int nMsgType, void *pUser);
+  inline static void __stdcall exception_callback_static(unsigned int nMsgType, void *pUser)
+  {
+    static_cast<HIK*>(pUser)->exception_callback(nMsgType, pUser);
+  }
+
+  void image_callback(const Frame& frame);
+
+  void image_customer();
 
 
   // TODO: Remove Test
