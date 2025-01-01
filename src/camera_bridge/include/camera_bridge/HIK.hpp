@@ -33,6 +33,7 @@
 #include <mutex>
 #include <condition_variable>
 #include <atomic>
+#include <optional>
 
 #include <fstream>
 
@@ -93,7 +94,7 @@ private:
   };
 
   void *hCamera_ = nullptr;
-  MV_CC_DEVICE_INFO *device_info_ = nullptr;
+  MV_CC_DEVICE_INFO device_info_{};
   MV_CC_DEVICE_INFO_LIST device_list_{};
   MvGvspPixelType pixel_format_ = PixelType_Gvsp_BGR8_Packed;
 
@@ -105,7 +106,7 @@ private:
   std::thread catpure_thread_;
 
   moodycamel::BlockingReaderWriterCircularBuffer<Frame> frame_queue_{15};
-  std::thread customer_;
+  std::thread image_customer_;
 
   bool is_use_record_ = false;
   int record_fps_ = 30;
@@ -118,7 +119,6 @@ private:
   cv::Size video_size_;
   std::condition_variable record_cv_;
   std::atomic<bool> is_ready_to_record_ = false;
-  // sensor_msgs::msg::Image::SharedPtr record_image_msg_;
   std::shared_ptr<cv::Mat> record_image_;
   std::thread record_thread_;
 
@@ -147,13 +147,14 @@ private:
   void declareParams();
   void checkParams();
 
+  std::optional<MV_CC_DEVICE_INFO> searchCameraByAscn(const MV_CC_DEVICE_INFO_LIST& device_info_list, const std::string& camera_acsn);
   void openCamera(void **hCamera, MV_CC_DEVICE_INFO *device_info);
   void configCamera(void *hCamera, MV_CC_DEVICE_INFO *device_info);
   void configRecord(void *hCamera);
 
   rcl_interfaces::msg::SetParametersResult parametersCallback(const std::vector<rclcpp::Parameter> &parameters);
 
-  void captureLoop();
+  void capture();
 
   void __stdcall image_callback_ex(unsigned char *pData, MV_FRAME_OUT_INFO_EX *pFrameInfo, void *pUser);
   inline static void __stdcall image_callback_ex_static(unsigned char *pData, MV_FRAME_OUT_INFO_EX *pFrameInfo, void *pUser)
@@ -169,12 +170,6 @@ private:
   void image_callback(const Frame& frame);
 
   void image_customer();
-
-
-  // TODO: Remove Test
-  std::ofstream data_ofs_;
-  static constexpr bool use_output_stamp_ = false;
-  const std::string data_save_path_ = "/workspace/AutoAim/test_data/stamp.txt";
 
   bool is_first_grab_ = true;
   uint64_t device_to_host_ = 0;

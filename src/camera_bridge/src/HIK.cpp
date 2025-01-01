@@ -17,9 +17,7 @@ HIK::HIK(const rclcpp::NodeOptions& options)
   const std::string node_name = this->get_name();
   const std::string pub_image_topic = camera_namespace + "/" + node_name + "/image";
   pub_image_ = image_transport::create_camera_publisher(this, pub_image_topic, rclcpp::SensorDataQoS().get_rmw_qos_profile());
-
-  params_callback_handle_ = this->add_on_set_parameters_callback(
-    std::bind(&HIK::parametersCallback, this, std::placeholders::_1));
+  params_callback_handle_ = this->add_on_set_parameters_callback(std::bind(&HIK::parametersCallback, this, std::placeholders::_1));
 
   RCLCPP_INFO(get_logger(), "Start to enum cameras...");
   const int nRet = MV_CC_EnumDevices(MV_USB_DEVICE | MV_GIGE_DEVICE, &device_list_);
@@ -35,77 +33,32 @@ HIK::HIK(const rclcpp::NodeOptions& options)
     exit(101);
   }
 
-  RCLCPP_INFO(get_logger(), "Find %d cameras.", device_list_.nDeviceNum);
+  RCLCPP_DEBUG(get_logger(), "Find %d cameras.", device_list_.nDeviceNum);
 
-  // Search Camera by acsn
+  RCLCPP_DEBUG(get_logger(), "Search camera...");
   std::string camera_acsn = get_parameter("camera_acsn").as_string();
-  for (unsigned int i = 0; i < device_list_.nDeviceNum; i++)
+
+  const auto search_result = searchCameraByAscn(device_list_, camera_acsn);
+  if (search_result)
   {
-    RCLCPP_DEBUG(get_logger(), "[device %d]:\n", i);
-    MV_CC_DEVICE_INFO* pDeviceInfo = device_list_.pDeviceInfo[i];
-
-    if (NULL == pDeviceInfo)
-    {
-      continue;
-    }
-
-    if (!(pDeviceInfo->nTLayerType & (MV_USB_DEVICE | MV_GIGE_DEVICE)))
-    {
-      RCLCPP_WARN(get_logger(), "Not support.\n");
-      continue;
-    }
-
-    std::string chSerialNumber{};
-
-    if (pDeviceInfo->nTLayerType == MV_USB_DEVICE)
-    {
-      const auto info = pDeviceInfo->SpecialInfo.stUsb3VInfo;
-      chSerialNumber = reinterpret_cast<const char*>(info.chSerialNumber);
-      RCLCPP_DEBUG(get_logger(), "UserDefinedName: %s\n", info.chUserDefinedName);
-      RCLCPP_DEBUG(get_logger(), "Serial Number: %s\n", info.chSerialNumber);
-      RCLCPP_DEBUG(get_logger(), "Device Number: %d\n\n", info.nDeviceNumber);
-    }
-    else if (pDeviceInfo->nTLayerType == MV_GIGE_DEVICE)
-    {
-      const auto info = pDeviceInfo->SpecialInfo.stGigEInfo;
-      const unsigned int nCurrentIp = info.nCurrentIp;
-      const int ip_1 = ((nCurrentIp & 0xff000000) >> 24);
-      const int ip_2 = ((nCurrentIp & 0x00ff0000) >> 16);
-      const int ip_3 = ((nCurrentIp & 0x0000ff00) >> 8);
-      const int ip_4 = (nCurrentIp & 0x000000ff);
-
-      chSerialNumber = reinterpret_cast<const char*>(info.chSerialNumber);
-      RCLCPP_DEBUG(get_logger(), "UserDefinedName: %s\n", info.chUserDefinedName);
-      RCLCPP_DEBUG(get_logger(), "Serial Number: %s\n", info.chSerialNumber);
-      RCLCPP_DEBUG(get_logger(), "CurrentIp: %d.%d.%d.%d\n" , ip_1, ip_2, ip_3, ip_4);
-    }    
-
-    if (camera_acsn == chSerialNumber)
-    {
-      device_info_ = pDeviceInfo;
-      break;
-    }
-  }
-
-  if (nullptr == device_info_)
-  {
-    device_info_ = device_list_.pDeviceInfo[0];
-    if (MV_USB_DEVICE == device_info_->nTLayerType)
-    {
-      camera_acsn = reinterpret_cast<char*>(device_info_->SpecialInfo.stUsb3VInfo.chSerialNumber);
-    }
-    else if ((MV_GIGE_DEVICE == device_info_->nTLayerType))
-    {
-      camera_acsn = reinterpret_cast<char*>(device_info_->SpecialInfo.stGigEInfo.chSerialNumber);
-    }
-    RCLCPP_WARN(get_logger(), "Fail to find camera: %s, use first camera", camera_acsn.c_str());
+    RCLCPP_INFO(get_logger(), "Find Camera: %s", camera_acsn.c_str());
+    device_info_ = search_result.value();
   }
   else
   {
-    RCLCPP_INFO(get_logger(), "Find Camera: %s", camera_acsn.c_str());
+    RCLCPP_WARN(get_logger(), "Fail to find camera: %s, use first camera", camera_acsn.c_str());
+    device_info_ = *device_list_.pDeviceInfo[0];
+    if (MV_USB_DEVICE == device_info_.nTLayerType)
+    {
+      camera_acsn = reinterpret_cast<const char*>(device_info_.SpecialInfo.stUsb3VInfo.chSerialNumber);
+    }
+    else if ((MV_GIGE_DEVICE == device_info_.nTLayerType))
+    {
+      camera_acsn = reinterpret_cast<const char*>(device_info_.SpecialInfo.stGigEInfo.chSerialNumber);
+    }
   }
-
-  // Load Camera Params
+  
+  RCLCPP_DEBUG(get_logger(), "Load Camera Params...");
   const auto pkg_path = ament_index_cpp::get_package_share_directory("camera_bridge");
   camera_info_manager_ = std::make_shared<camera_info_manager::CameraInfoManager>(this, camera_acsn);
   const auto camera_info_url = "file://" + pkg_path + "/config/HIK/" + camera_acsn + ".yaml";
@@ -121,10 +74,10 @@ HIK::HIK(const rclcpp::NodeOptions& options)
     exit(101);
   }
 
-  RCLCPP_INFO(get_logger(), "Check Control Authority");
-  if(MV_CC_IsDeviceAccessible(device_info_, MV_ACCESS_Control))
+  RCLCPP_DEBUG(get_logger(), "Check Control Authority");
+  if(MV_CC_IsDeviceAccessible(&device_info_, MV_ACCESS_Control))
   {
-    RCLCPP_INFO(get_logger(), "Control Mode is accessible.");
+    RCLCPP_DEBUG(get_logger(), "Control Mode is accessible.");
   }
   else
   {
@@ -132,18 +85,16 @@ HIK::HIK(const rclcpp::NodeOptions& options)
     exit(100);
   }
 
-  RCLCPP_INFO(get_logger(), "Open camera...");
-  openCamera(&hCamera_, device_info_);
+  RCLCPP_DEBUG(get_logger(), "Open camera...");
+  openCamera(&hCamera_, &device_info_);
 
-  RCLCPP_INFO(get_logger(), "Config camera...");
-  configCamera(hCamera_, device_info_);
+  RCLCPP_DEBUG(get_logger(), "Config camera...");
+  configCamera(hCamera_, &device_info_);
   
-  configRecord(hCamera_);
-  
-  if constexpr (use_output_stamp_) // TODO: Remove test
+  is_use_record_ = get_parameter("use_record").as_bool();
+  if (is_use_record_)
   {
-    data_ofs_.open(data_save_path_);
-    data_ofs_<< "callback_stamp, host_stamp, device_stamp"<< std::endl;
+    configRecord(hCamera_);
   }
 
   const bool use_callback = get_parameter("use_callback").as_bool();
@@ -159,11 +110,14 @@ HIK::HIK(const rclcpp::NodeOptions& options)
   else
   {
     RCLCPP_INFO(get_logger(), "Start capture loop...");
-    customer_ = std::thread(&HIK::image_customer, this);
-    catpure_thread_ = std::thread(&HIK::captureLoop, this);
+    image_customer_ = std::thread(
+      [this](){ while (rclcpp::ok()) { this->image_customer(); } });
+
+    catpure_thread_ = std::thread(
+      [this](){ while (rclcpp::ok()) { this->capture(); } });
   }
 
-  RCLCPP_INFO(get_logger(), "Regist exception callback");
+  RCLCPP_DEBUG(get_logger(), "Regist exception callback");
   if (MV_OK != MV_CC_RegisterExceptionCallBack(hCamera_, exception_callback_static, this))
   {
     RCLCPP_ERROR(get_logger(), "Fail to Regist exception callback.");
@@ -241,13 +195,6 @@ void HIK::image_callback(const Frame& frame)
     return;
   }
 
-  // TODO: Remove test
-  if constexpr (use_output_stamp_)
-  {
-    const uint64_t now_stamp = this->now().nanoseconds();
-    data_ofs_<<now_stamp << ", " << host_stamp << ", " << dev_stamp <<std::endl;
-  }
-
   p_img_msg->header.frame_id = this->get_name();
   p_img_msg->header.stamp.nanosec = cap_stamp;
   p_img_msg->header.stamp.sec = cap_stamp / 1000000000ull;
@@ -291,35 +238,28 @@ void HIK::image_callback(const Frame& frame)
 
 void HIK::image_customer()
 {
-  while (rclcpp::ok())
+  Frame frame;
+  frame_queue_.wait_dequeue(frame);
+  
+  if (UNLIKELY(frame_queue_.size_approx() >= frame_queue_.max_capacity()))
   {
-    Frame frame;
-    frame_queue_.wait_dequeue(frame);
-    
-    if (UNLIKELY(frame_queue_.size_approx() >= frame_queue_.max_capacity()))
-    {
-      RCLCPP_WARN(get_logger(), "Queue is full: %ld", frame_queue_.size_approx());
-    }
+    RCLCPP_WARN(get_logger(), "Queue is full: %ld", frame_queue_.size_approx());
+  }
 
-    std::future<void> res1 = std::async(
+  std::future<void> res1 = std::async(
+    std::launch::async,
+    [this](const Frame& frame){ this->image_callback(frame); },
+    std::ref(frame));
+
+  const auto now_cap_stamp = std::chrono::high_resolution_clock::now();
+  const auto duration = std::chrono::duration_cast<std::chrono::duration<double>>(now_cap_stamp - last_record_cap_stamp_);
+  if(duration.count() >= 1.0 / record_fps_)
+  {
+    last_record_cap_stamp_ = now_cap_stamp;
+    std::future<void> res2 = std::async(
       std::launch::async,
-      [this](const Frame& frame){ this->image_callback(frame); },
+      [this](const Frame& frame){ this->record_callback(frame); },
       std::ref(frame));
-
-    const auto now_cap_stamp = std::chrono::high_resolution_clock::now();
-    const auto duration = std::chrono::duration_cast<std::chrono::duration<double>>(now_cap_stamp - last_record_cap_stamp_);
-    if(duration.count() >= 1.0 / record_fps_)
-    {
-      last_record_cap_stamp_ = now_cap_stamp;
-      std::future<void> res2 = std::async(
-        std::launch::async,
-        [this](const Frame& frame){ this->record_callback(frame); },
-        std::ref(frame));
-    }
-
-    
-
-    // image_callback(frame);
   }
 }
 
@@ -442,23 +382,81 @@ double HIK::getAvailableStorageInGB()
   return available_disk_size >> 30;
 }
 
-void HIK::captureLoop()
+void HIK::capture()
 {
-  while (rclcpp::ok())
+  /*
+    经测试, GetImageBuffer 并不会占用数据的传输时间(8位深*1440*1080=1.5M, 传输约3ms)
+    传入等待时间只是单纯的查看是否有可用缓存, 如果有可用缓存会立即返回
+    GetImageBuffer在有图的时候只会占用非常少的时间用来查询
+  */
+  MV_FRAME_OUT out_frame{};
+
+  if (MV_OK != MV_CC_GetImageBuffer(hCamera_, &out_frame, 1000))
+    return;
+
+  image_callback_ex(out_frame.pBufAddr, &out_frame.stFrameInfo, this);
+
+  MV_CC_FreeImageBuffer(hCamera_, &out_frame);
+}
+
+std::optional<MV_CC_DEVICE_INFO> HIK::searchCameraByAscn(const MV_CC_DEVICE_INFO_LIST& device_info_list, const std::string& camera_acsn)
+{
+  // Search Camera by acsn
+  MV_CC_DEVICE_INFO *device_info = nullptr;
+  for (unsigned int i = 0; i < device_info_list.nDeviceNum; i++)
   {
-    /*
-      经测试, GetImageBuffer 并不会占用数据的传输时间(8位深*1440*1080=1.5M, 传输约3ms)
-      传入等待时间只是单纯的查看是否有可用缓存, 如果有可用缓存会立即返回
-      GetImageBuffer在有图的时候只会占用非常少的时间用来查询
-    */
-    MV_FRAME_OUT out_frame{};
+    RCLCPP_DEBUG(get_logger(), "[device %d]:\n", i);
+    MV_CC_DEVICE_INFO* pDeviceInfo = device_info_list.pDeviceInfo[i];
 
-    if (MV_OK != MV_CC_GetImageBuffer(hCamera_, &out_frame, 1000))
+    if (nullptr == pDeviceInfo)
+    {
       continue;
+    }
 
-    image_callback_ex(out_frame.pBufAddr, &out_frame.stFrameInfo, this);
+    if (!(pDeviceInfo->nTLayerType & (MV_USB_DEVICE | MV_GIGE_DEVICE)))
+    {
+      RCLCPP_WARN(get_logger(), "Not support.\n");
+      continue;
+    }
 
-    MV_CC_FreeImageBuffer(hCamera_, &out_frame);
+    std::string chSerialNumber{};
+
+    if (pDeviceInfo->nTLayerType == MV_USB_DEVICE)
+    {
+      const auto info = pDeviceInfo->SpecialInfo.stUsb3VInfo;
+      chSerialNumber = reinterpret_cast<const char*>(info.chSerialNumber);
+      RCLCPP_DEBUG(get_logger(), "UserDefinedName: %s\n", info.chUserDefinedName);
+      RCLCPP_DEBUG(get_logger(), "Serial Number: %s\n", info.chSerialNumber);
+      RCLCPP_DEBUG(get_logger(), "Device Number: %d\n\n", info.nDeviceNumber);
+    }
+    else if (pDeviceInfo->nTLayerType == MV_GIGE_DEVICE)
+    {
+      const auto info = pDeviceInfo->SpecialInfo.stGigEInfo;
+      const unsigned int nCurrentIp = info.nCurrentIp;
+      const int ip_1 = ((nCurrentIp & 0xff000000) >> 24);
+      const int ip_2 = ((nCurrentIp & 0x00ff0000) >> 16);
+      const int ip_3 = ((nCurrentIp & 0x0000ff00) >> 8);
+      const int ip_4 = (nCurrentIp & 0x000000ff);
+
+      chSerialNumber = reinterpret_cast<const char*>(info.chSerialNumber);
+      RCLCPP_DEBUG(get_logger(), "UserDefinedName: %s\n", info.chUserDefinedName);
+      RCLCPP_DEBUG(get_logger(), "Serial Number: %s\n", info.chSerialNumber);
+      RCLCPP_DEBUG(get_logger(), "CurrentIp: %d.%d.%d.%d\n" , ip_1, ip_2, ip_3, ip_4);
+    }    
+
+    if (camera_acsn == chSerialNumber)
+    {
+      device_info = pDeviceInfo;
+    }
+  }
+
+  if (nullptr == device_info)
+  {
+    return std::nullopt;
+  }
+  else
+  {
+    return *device_info;
   }
 }
 
@@ -548,11 +546,6 @@ void HIK::configCamera(void *hCamera, MV_CC_DEVICE_INFO *device_info)
 
 void HIK::configRecord(void *hCamera)
 {
-  is_use_record_ = get_parameter("use_record").as_bool();
-
-  if (!is_use_record_)
-    return;
-
   if (!MV_CC_IsDeviceConnected(hCamera))
   {
     throw std::runtime_error("Device is not connected.");
@@ -594,10 +587,7 @@ void HIK::configRecord(void *hCamera)
     RCLCPP_INFO(get_logger(), "Record path not find, create: %s", record_path_.c_str());
   }
 
-  if (is_use_record_)
-  {
-    record_thread_ = std::thread(&HIK::record_thread, this);
-  }
+  record_thread_ = std::thread(&HIK::record_thread, this);
 }
 
 rcl_interfaces::msg::SetParametersResult HIK::parametersCallback(const std::vector<rclcpp::Parameter> &parameters)
@@ -711,9 +701,9 @@ HIK::~HIK()
     catpure_thread_.join();
   }
 
-  if (customer_.joinable())
+  if (image_customer_.joinable())
   {
-    customer_.join();
+    image_customer_.join();
   }
 
   if (record_thread_.joinable() || is_use_record_)
@@ -728,8 +718,6 @@ HIK::~HIK()
     MV_CC_DestroyHandle(hCamera_);
     hCamera_ = nullptr;
   }
-  // TODO: Remove test
-  data_ofs_.close();
 }
 } // namespace CameraBridge
 

@@ -14,11 +14,11 @@ def generate_launch_description():
     camera_bridge_config = os.path.join(
         get_package_share_directory('camera_bridge'), 'config', 'camera_bridge.yaml')
     
-    HIK123_config = {
-      "exposure_time": 3000.0, # can be changed
-      "gain": 16.0, # can be changed
-      "camera_acsn": 'DA5321050', # shouldn't be changed
-      "camera_namespace": 'camera_bridge', # shouldn't be changed
+    HIK_Right_config = {
+      "exposure_time": 3000.0,
+      "gain": 16.0,
+      "camera_acsn": 'DA4546710',
+      "camera_namespace": 'camera_bridge',
       "use_sensor_data_qos": True,
       "fps": 10.0,
       "use_callback": False,
@@ -27,11 +27,11 @@ def generate_launch_description():
       "record_quality": 100
     }
     
-    HIK456_config = {
-      "exposure_time": 3000.0, # can be changed
-      "gain": 16.0, # can be changed
-      "camera_acsn": 'DA4546710', # shouldn't be changed
-      "camera_namespace": 'camera_bridge', # shouldn't be changed
+    HIK_Left_config = {
+      "exposure_time": 3000.0,
+      "gain": 16.0,
+      "camera_acsn": 'DA5321050',
+      "camera_namespace": 'camera_bridge',
       "use_sensor_data_qos": True,
       "fps": 10.0,
       "use_callback": False,
@@ -49,15 +49,15 @@ def generate_launch_description():
             ComposableNode(
                 package='camera_bridge',
                 plugin='CameraBridge::HIK',
-                name='HIK123',
-                parameters=[HIK123_config],
+                name='HIK_Right',
+                parameters=[HIK_Right_config],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             ComposableNode(
                 package='camera_bridge',
                 plugin='CameraBridge::HIK',
-                name='HIK456',
-                parameters=[HIK456_config],
+                name='HIK_Left',
+                parameters=[HIK_Left_config],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 )
         ],
