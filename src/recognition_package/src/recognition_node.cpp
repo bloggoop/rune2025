@@ -55,14 +55,14 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
   const int node_status = this->declare_parameter<int>("NodeStatus", 1);
   node_status_ = (node_status == 1) ? NodeStatus::ON_ACTIVATE : NodeStatus::ON_DEACTIVATE;
 
+  time_ = this->create_wall_timer(
+    100ms,
+    std::bind(&RecognitionNode::paramsUpdater, this));
+
   if (debug_)
   {
     RCLCPP_WARN(this->get_logger(), "Debug Mode.");
     RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher...");
-    using std::chrono_literals::operator""ms;
-    time_ = this->create_wall_timer(
-      100ms,
-      std::bind(&RecognitionNode::paramsUpdater, this));
     pub_debug_expense_ = this->create_publisher<autoaim_sys_interfaces::msg::DebugExpense>(
       pub_debug_expense_topic_name_,
       10);
