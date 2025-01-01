@@ -23,21 +23,22 @@ from launch_ros.actions import Node
 def generate_launch_description():
     recognition_config = os.path.join(
         get_package_share_directory('recognition_package'), 'config', 'recognition_params.yaml')
-    sub_pub_topic_name = os.path.join(
+    reco_sub_pub_topic_name = os.path.join(
         get_package_share_directory('recognition_package'), 'config', 'sub_pub_topic_name.yaml')
 
     recognition_node = ComposableNodeContainer(
-        name='recognition_node',
+        name='recognition',
         namespace='',
-        package='recognition_package',
-        executable='recognition_module',
-        parameters=[recognition_config, sub_pub_topic_name],
+        package='rclcpp_components',
+        executable='component_container',
         composable_node_descriptions=[
             ComposableNode(
                 package='recognition_package',
                 plugin='rm::RecognitionNode',
-                name='RecognitionNode',
-                extra_arguments=[{'use_intra_process_comms': True}]),
+                name='recognition_package',
+                parameters=[recognition_config, reco_sub_pub_topic_name],
+                extra_arguments=[{'use_intra_process_comms': True}]
+                ),
         ],
         output='both',
         respawn=True,
