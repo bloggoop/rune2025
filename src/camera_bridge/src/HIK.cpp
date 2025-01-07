@@ -196,8 +196,8 @@ void HIK::image_callback(const Frame& frame)
   }
 
   p_img_msg->header.frame_id = this->get_name();
-  p_img_msg->header.stamp.nanosec = cap_stamp;
-  p_img_msg->header.stamp.sec = cap_stamp / 1000000000ull;
+  p_img_msg->header.stamp.nanosec = cap_stamp % 1000'000'000ull;
+  p_img_msg->header.stamp.sec = cap_stamp / 1000'000'000ull;
   p_img_msg->is_bigendian = false;
   p_img_msg->width = frame.stFrameInfo.nWidth;
   p_img_msg->height = frame.stFrameInfo.nHeight;
