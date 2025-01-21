@@ -110,12 +110,12 @@ HIK::HIK(const rclcpp::NodeOptions& options)
   else
   {
     RCLCPP_INFO(get_logger(), "Start capture loop...");
-    image_customer_ = std::thread(
-      [this](){ while (rclcpp::ok()) { this->image_customer(); } });
-
     catpure_thread_ = std::thread(
       [this](){ while (rclcpp::ok()) { this->capture(); } });
   }
+
+  image_customer_ = std::thread(
+      [this](){ while (rclcpp::ok()) { this->image_customer(); } });
 
   RCLCPP_DEBUG(get_logger(), "Regist exception callback");
   if (MV_OK != MV_CC_RegisterExceptionCallBack(hCamera_, exception_callback_static, this))
