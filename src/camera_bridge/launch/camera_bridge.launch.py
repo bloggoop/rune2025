@@ -22,7 +22,7 @@ def generate_launch_description():
       "use_sensor_data_qos": True,
       "fps": 10.0,
       "use_callback": False,
-      "use_record": True,
+      "use_record": False,
       "record_fps": 10,
       "record_quality": 100
     }
@@ -35,7 +35,22 @@ def generate_launch_description():
       "use_sensor_data_qos": True,
       "fps": 10.0,
       "use_callback": False,
-      "use_record": True,
+      "use_record": False,
+      "record_fps": 10,
+      "record_quality": 100
+    }
+
+    HIK_Main_config = {
+      "exposure_time": 3000.0,
+      "gain": 16.0,
+      "camera_acsn": 'DA5321050',
+      "camera_namespace": 'camera_bridge',
+      "use_sensor_data_qos": True,
+      "fps": 200.0,
+      "ReverseX": True,
+      "ReverseY": True,
+      "use_callback": False,
+      "use_record": False,
       "record_fps": 10,
       "record_quality": 100
     }
@@ -46,20 +61,27 @@ def generate_launch_description():
         package='rclcpp_components',
         executable='component_container',
         composable_node_descriptions=[
-            ComposableNode(
+          ComposableNode(
                 package='camera_bridge',
                 plugin='CameraBridge::HIK',
-                name='HIK_Right',
-                parameters=[HIK_Right_config],
+                name='HIK_Main',
+                parameters=[HIK_Main_config],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
-            ComposableNode(
-                package='camera_bridge',
-                plugin='CameraBridge::HIK',
-                name='HIK_Left',
-                parameters=[HIK_Left_config],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                )
+          #   ComposableNode(
+          #       package='camera_bridge',
+          #       plugin='CameraBridge::HIK',
+          #       name='HIK_Right',
+          #       parameters=[HIK_Right_config],
+          #       extra_arguments=[{'use_intra_process_comms': True}]
+          #       ),
+            # ComposableNode(
+            #     package='camera_bridge',
+            #     plugin='CameraBridge::HIK',
+            #     name='HIK_Left',
+            #     parameters=[HIK_Left_config],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     )
         ],
         output='both',
         ros_arguments=['--log-level', 'info'],
