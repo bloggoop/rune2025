@@ -542,6 +542,12 @@ void HIK::configCamera(void *hCamera, MV_CC_DEVICE_INFO *device_info)
   MV_CC_SetBayerFilterEnable(hCamera, true);
   // Bayer的插值方法 0-快速 1-均衡 2-最优（默认为最优）
   MV_CC_SetBayerCvtQuality(hCamera, 0);
+
+  const bool use_ReverseX = get_parameter("ReverseX").as_bool();
+  const bool use_ReverseY = get_parameter("ReverseY").as_bool();
+  MV_CC_SetBoolValue(hCamera, "ReverseX", use_ReverseX);
+  MV_CC_SetBoolValue(hCamera, "ReverseY", use_ReverseY);
+
 }
 
 void HIK::configRecord(void *hCamera)
@@ -646,6 +652,8 @@ void HIK::declareParams()
     declare_parameter("fps", 160.0);
     declare_parameter("use_sensor_data_qos", false);
     declare_parameter("use_callback", false);
+    declare_parameter("ReverseX", false);
+    declare_parameter("ReverseY", false);
     declare_parameter("use_record", false);
     declare_parameter("record_fps", 30);
     declare_parameter("record_quality", 80);
@@ -670,6 +678,8 @@ void HIK::checkParams()
       "fps",
       "use_sensor_data_qos",
       "use_callback",
+      "ReverseX",
+      "ReverseY",
       "use_record",
       "record_fps",
       "record_quality",
