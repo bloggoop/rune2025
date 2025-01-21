@@ -110,12 +110,12 @@ HIK::HIK(const rclcpp::NodeOptions& options)
   else
   {
     RCLCPP_INFO(get_logger(), "Start capture loop...");
-    image_customer_ = std::thread(
-      [this](){ while (rclcpp::ok()) { this->image_customer(); } });
-
     catpure_thread_ = std::thread(
       [this](){ while (rclcpp::ok()) { this->capture(); } });
   }
+
+  image_customer_ = std::thread(
+      [this](){ while (rclcpp::ok()) { this->image_customer(); } });
 
   RCLCPP_DEBUG(get_logger(), "Regist exception callback");
   if (MV_OK != MV_CC_RegisterExceptionCallBack(hCamera_, exception_callback_static, this))
@@ -239,9 +239,10 @@ void HIK::image_callback(const Frame& frame)
 void HIK::image_customer()
 {
   Frame frame;
-  frame_queue_.wait_dequeue(frame);
+  if (!frame_queue_.try_dequeue(frame))
+    return;
   
-  if (UNLIKELY(frame_queue_.size_approx() >= frame_queue_.max_capacity()))
+  if (UNLIKELY(frame_queue_.size_approx() >= frame_queue_.max_capacity()-1))
   {
     RCLCPP_WARN(get_logger(), "Queue is full: %ld", frame_queue_.size_approx());
   }
@@ -536,12 +537,18 @@ void HIK::configCamera(void *hCamera, MV_CC_DEVICE_INFO *device_info)
   MV_CC_SetFloatValue(hCamera, "Gain", gain_db);
 
   // 需要设置设备图像缓存大小, 因为软触发的异步取图会有图像堆积
-  MV_CC_SetImageNodeNum(hCamera, 10);
+  MV_CC_SetImageNodeNum(hCamera, 1);
   // "Gamma";
 
   MV_CC_SetBayerFilterEnable(hCamera, true);
   // Bayer的插值方法 0-快速 1-均衡 2-最优（默认为最优）
   MV_CC_SetBayerCvtQuality(hCamera, 0);
+
+  const bool use_ReverseX = get_parameter("ReverseX").as_bool();
+  const bool use_ReverseY = get_parameter("ReverseY").as_bool();
+  MV_CC_SetBoolValue(hCamera, "ReverseX", use_ReverseX);
+  MV_CC_SetBoolValue(hCamera, "ReverseY", use_ReverseY);
+
 }
 
 void HIK::configRecord(void *hCamera)
@@ -646,6 +653,8 @@ void HIK::declareParams()
     declare_parameter("fps", 160.0);
     declare_parameter("use_sensor_data_qos", false);
     declare_parameter("use_callback", false);
+    declare_parameter("ReverseX", false);
+    declare_parameter("ReverseY", false);
     declare_parameter("use_record", false);
     declare_parameter("record_fps", 30);
     declare_parameter("record_quality", 80);
@@ -670,6 +679,8 @@ void HIK::checkParams()
       "fps",
       "use_sensor_data_qos",
       "use_callback",
+      "ReverseX",
+      "ReverseY",
       "use_record",
       "record_fps",
       "record_quality",
