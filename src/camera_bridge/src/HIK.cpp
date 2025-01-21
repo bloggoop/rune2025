@@ -239,9 +239,10 @@ void HIK::image_callback(const Frame& frame)
 void HIK::image_customer()
 {
   Frame frame;
-  frame_queue_.wait_dequeue(frame);
+  if (!frame_queue_.try_dequeue(frame))
+    return;
   
-  if (UNLIKELY(frame_queue_.size_approx() >= frame_queue_.max_capacity()))
+  if (UNLIKELY(frame_queue_.size_approx() >= frame_queue_.max_capacity()-1))
   {
     RCLCPP_WARN(get_logger(), "Queue is full: %ld", frame_queue_.size_approx());
   }
@@ -536,7 +537,7 @@ void HIK::configCamera(void *hCamera, MV_CC_DEVICE_INFO *device_info)
   MV_CC_SetFloatValue(hCamera, "Gain", gain_db);
 
   // 需要设置设备图像缓存大小, 因为软触发的异步取图会有图像堆积
-  MV_CC_SetImageNodeNum(hCamera, 10);
+  MV_CC_SetImageNodeNum(hCamera, 1);
   // "Gamma";
 
   MV_CC_SetBayerFilterEnable(hCamera, true);
