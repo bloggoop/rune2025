@@ -28,13 +28,13 @@ RecognitionNode::findLightbar(
   std::vector<std::vector<cv::Point>> light_contours{};
 
   // find lightbar contours
-  COMPUTE_EXPENSE(
-    debug_expense_.findContours, =,
+  debug_expense_.findContours = compute_expense([&](){
     cv::findContours(
       binary_img,
       light_contours,
       cv::RETR_EXTERNAL,
-      params_.find_contours_mode));
+      params_.find_contours_mode);
+  });
 
   for (const auto & light_contour : light_contours)
   {
@@ -49,8 +49,7 @@ RecognitionNode::findLightbar(
     {
       if (UNLIKELY(debug_params_.lightbar_area && debug_))
       {
-        COMPUTE_EXPENSE(
-          debug_expense_.debug, +=,
+        debug_expense_.debug += compute_expense([&](){
           drawContoursParameter(
             *debug_img_,
             light_contour,
@@ -58,7 +57,8 @@ RecognitionNode::findLightbar(
             light_contour[0],
             "area: ",
             contour_area,
-            cv::Scalar(255, 255, 255)));
+            cv::Scalar(255, 255, 255));
+        });
       }
       continue;
     }
@@ -79,8 +79,7 @@ RecognitionNode::findLightbar(
     {
       if (UNLIKELY(debug_params_.lightbar_fit_degree && debug_))
       {
-        COMPUTE_EXPENSE(
-          debug_expense_.debug, +=,
+        debug_expense_.debug += compute_expense([&](){
           drawContoursParameter(
             *debug_img_,
             light_contour,
@@ -88,31 +87,32 @@ RecognitionNode::findLightbar(
             light_contour[0],
             "fit_degree: ",
             contour_fit_degree,
-            cv::Scalar(255, 255, 255)));
+            cv::Scalar(255, 255, 255));
+        });
       }
       continue;
     }
 
     // 角度
     // TODO: 我觉得不应该有这种限制，倾斜的装甲板也应该识别
-//    const bool angle_in_range = 40.0 > light_rect.angle || 140.0 < light_rect.angle;
-//    if (!angle_in_range)
-//    {
-//      if (UNLIKELY(debug_params_.lightbar_angle && debug_))
-//      {
-//        COMPUTE_EXPENSE(
-//          debug_expense_.debug, +=,
-//          drawContoursParameter(
-//            *debug_img_,
-//            light_contour,
-//            cv::Scalar(144, 238, 144),
-//            light_contour[0],
-//            "angle: ",
-//            light_rect.angle,
-//            cv::Scalar(255, 255, 255)));
-//      }
-//      continue;
-//    }
+    //  const bool angle_in_range = 40.0 > light_rect.angle || 140.0 < light_rect.angle;
+    //  if (!angle_in_range)
+    //  {
+    //    if (UNLIKELY(debug_params_.lightbar_angle && debug_))
+    //    {
+    //     debug_expense_.debug += compute_expense([&](){
+    //       drawContoursParameter(
+    //         *debug_img_,
+    //         light_contour,
+    //         cv::Scalar(144, 238, 144),
+    //         light_contour[0],
+    //         "angle: ",
+    //         light_rect.angle,
+    //         cv::Scalar(255, 255, 255));
+    //     });
+    //    }
+    //    continue;
+    //  }
 
     // 修正角度
     if (90.0 < light_rect.angle) light_rect.angle -= 180.0;
@@ -163,8 +163,7 @@ RecognitionNode::findLightbar(
     {
       if (UNLIKELY(debug_params_.lightbar_h_w_ratio && debug_))
       {
-        COMPUTE_EXPENSE(
-          debug_expense_.debug, +=,
+        debug_expense_.debug += compute_expense([&](){
           drawContoursParameter(
             *debug_img_,
             light_contour,
@@ -172,7 +171,8 @@ RecognitionNode::findLightbar(
             light_contour[0],
             "h_w_ratio: ",
             h_w_ratio,
-            cv::Scalar(255, 255, 255)));
+            cv::Scalar(255, 255, 255));
+        });
       }
       continue;
     }
@@ -200,8 +200,7 @@ RecognitionNode::findLightbar(
     {
       if (UNLIKELY(debug_params_.enemy_lightbar && debug_))
       {
-        COMPUTE_EXPENSE(
-          debug_expense_.debug, +=,
+        debug_expense_.debug += compute_expense([&](){
           drawContoursParameter(
             *debug_img_,
             light_contour,
@@ -209,7 +208,8 @@ RecognitionNode::findLightbar(
             light_contour[0],
             "is_enemy: ",
             1,
-            cv::Scalar(255, 255, 255)));
+            cv::Scalar(255, 255, 255));
+        });
       }
       continue;
     }
@@ -226,8 +226,7 @@ RecognitionNode::findLightbar(
   if (UNLIKELY(debug_params_.rec && debug_))
   {
     // Debug 绘制灯条
-    COMPUTE_EXPENSE(
-      debug_expense_.debug, +=,
+    debug_expense_.debug += compute_expense([&](){
       for (const auto & lightbar : *lightbars)
       {
         cv::Point2f lightbar_points[4];
@@ -238,7 +237,8 @@ RecognitionNode::findLightbar(
         cv::line(*debug_img_, lightbar_points[1], lightbar_points[2], color, 2);
         cv::line(*debug_img_, lightbar_points[2], lightbar_points[3], color, 2);
         cv::line(*debug_img_, lightbar_points[3], lightbar_points[0], color, 2);
-      });
+      }
+    });
   }
 }
 }  // namespace rm

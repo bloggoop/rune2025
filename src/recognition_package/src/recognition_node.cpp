@@ -131,33 +131,35 @@ void RecognitionNode::detect(
     throw std::runtime_error("The src_img is empty");
   }
 
-  {
-    // 预处理
-    COMPUTE_EXPENSE(
-      debug_expense_.split, =,
-      cv::split(src_img, *channel_imgs_));
-    COMPUTE_EXPENSE(
-      debug_expense_.cvtColor, =,
-      cv::cvtColor(src_img, *gray_img_, cv::COLOR_BGR2GRAY));
-    COMPUTE_EXPENSE(
-      debug_expense_.threshold, =,
-      cv::threshold(
-        *gray_img_, *binary_img_,
-        params_.binarization_threshold_min, 255, cv::THRESH_BINARY));
-    COMPUTE_EXPENSE(
-      debug_expense_.findLightbar, =,
-      findLightbar(*binary_img_, lightbars_));
-    if (lightbars_->empty()) return;
+  debug_expense_.split = compute_expense([&](){
+    cv::split(src_img, *channel_imgs_);
+  });
 
-    COMPUTE_EXPENSE(
-      debug_expense_.matchLightbarCouple, =,
-      matchLightbarCouple(*lightbars_, lightbar_couples_));
-    if (lightbar_couples_->empty()) return;
+  debug_expense_.cvtColor = compute_expense([&](){
+    cv::cvtColor(src_img, *gray_img_, cv::COLOR_BGR2GRAY);
+  });
 
-    COMPUTE_EXPENSE(
-      debug_expense_.getArmor, =,
-      getArmor(*lightbar_couples_, armors));
-  }
+  debug_expense_.threshold = compute_expense([&](){
+    cv::threshold(
+      *gray_img_, *binary_img_,
+      params_.binarization_threshold_min, 255, cv::THRESH_BINARY);
+  });
+
+  debug_expense_.findLightbar = compute_expense([&](){
+    findLightbar(*binary_img_, lightbars_);
+  });
+
+  if (lightbars_->empty()) return;
+
+  debug_expense_.matchLightbarCouple = compute_expense([&](){
+    matchLightbarCouple(*lightbars_, lightbar_couples_);
+  });
+
+  if (lightbar_couples_->empty()) return;
+
+  debug_expense_.getArmor = compute_expense([&](){
+    getArmor(*lightbar_couples_, armors);
+  });
 }
 
 void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr & image_msg)
@@ -171,22 +173,22 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   // Publish Recognition image
   if (UNLIKELY(debug_params_.rec && debug_))
   {
-    COMPUTE_EXPENSE(
-      debug_expense_.debug, +=,
-      debug_rec_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *debug_img_).toImageMsg()));
+    debug_expense_.debug += compute_expense([&](){
+      debug_rec_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *debug_img_).toImageMsg());
+    });
   }
   // Debug
   if (UNLIKELY(debug_params_.src && debug_))
   {
-    COMPUTE_EXPENSE(
-      debug_expense_.debug, +=,
-      debug_src_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *src_image_).toImageMsg()));
+    debug_expense_.debug += compute_expense([&](){
+      debug_src_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *src_image_).toImageMsg());
+    });
   }
   if (UNLIKELY(debug_params_.rec && debug_))
   {
-    COMPUTE_EXPENSE(
-      debug_expense_.debug, +=,
-      *debug_img_ = src_image_->clone());
+    debug_expense_.debug += compute_expense([&](){
+      *debug_img_ = src_image_->clone();
+    });
   }
 
   if (UNLIKELY(src_image_->empty()))
@@ -295,9 +297,9 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   // Publish Recognition image
   if (UNLIKELY(debug_params_.rec && debug_))
   {
-    COMPUTE_EXPENSE(
-      debug_expense_.debug, +=,
-      debug_rec_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *debug_img_).toImageMsg()));
+    debug_expense_.debug += compute_expense([&](){
+      debug_rec_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *debug_img_).toImageMsg());
+    });
   }
   // Publish Debug Expense
   // Build message

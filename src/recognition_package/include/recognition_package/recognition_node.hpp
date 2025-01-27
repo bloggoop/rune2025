@@ -29,6 +29,7 @@
 #include <chrono>
 #include <string_view>
 #include <unordered_map>
+#include <type_traits>
 
 // ROS2
 #include <rclcpp/rclcpp.hpp>
@@ -51,20 +52,35 @@
 #include "recognition_package/SolvePose.hpp"
 // clang-format on
 
-#ifndef COMPUTE_EXPENSE
 /**
  * @brief 计算执行时间
- * @param time_cost 储存变量
- * @param op 储存方式
- * @param func 执行单元
+ * @param func 待计算函数
+ * @param args 参数
+ * @return 有返回值时返回结果和时间，无返回值时返回时间
  */
-#define COMPUTE_EXPENSE(time_cost, op, func) do{ \
-    const auto start_stamp = this->now(); \
-    func; \
-    const auto end_stamp = this->now(); \
-    time_cost op (end_stamp - start_stamp).to_chrono<std::chrono::microseconds>();\
-  }while(0)
-#endif
+template<typename Func, typename ...Args>
+auto compute_expense(Func&& func, Args&&...args)
+{
+  using ResultType = decltype(std::invoke(std::forward<Func>(func), std::forward<Args>(args)...));
+
+  const auto start = std::chrono::high_resolution_clock::now();
+
+  if constexpr (std::is_void_v<ResultType>)
+  {
+    std::invoke(std::forward<Func>(func), std::forward<Args>(args)...);
+    const auto end = std::chrono::high_resolution_clock::now();
+    
+    return std::chrono::duration_cast<std::chrono::microseconds>(end - start);
+  }
+  else
+  {
+    ResultType result = std::invoke(std::forward<Func>(func), std::forward<Args>(args)...);
+    const auto end = std::chrono::high_resolution_clock::now();
+
+    return std::make_pair(std::move(result), std::chrono::duration_cast<std::chrono::microseconds>(end - start));
+  }
+}
+
 
 namespace rm
 {
