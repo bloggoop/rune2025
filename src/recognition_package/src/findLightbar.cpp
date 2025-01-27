@@ -15,11 +15,11 @@ namespace rm
 {
 void
 RecognitionNode::findLightbar(
-  const std::shared_ptr<cv::Mat>   & binary_img,
-  const std::shared_ptr<LightBars> & lightbars)
+  const cv::Mat                    & binary_img,
+  const std::unique_ptr<LightBars> & lightbars)
 {
   // 检查输入
-  if (UNLIKELY(true == binary_img->empty()))
+  if (UNLIKELY(true == binary_img.empty()))
   {
     throw std::runtime_error("Input binary_img is empty");
   }
@@ -31,7 +31,7 @@ RecognitionNode::findLightbar(
   COMPUTE_EXPENSE(
     debug_expense_.findContours, =,
     cv::findContours(
-      *binary_img,
+      binary_img,
       light_contours,
       cv::RETR_EXTERNAL,
       params_.find_contours_mode));

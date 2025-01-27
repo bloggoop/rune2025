@@ -249,8 +249,10 @@ private:
       std::chrono::microseconds net_total;
   };
 
-#define MAKE_CONST_SHARED(type, name) const std::shared_ptr<type> name = std::make_shared<type>()
-#define DEFINE_SHARED(type, name) std::shared_ptr<type> name
+
+
+#define MAKE_CONST_UNIQUE(type, name) const std::unique_ptr<type> name = std::make_unique<type>()
+#define DEFINE_UNIQUE(type, name) std::unique_ptr<type> name
   // 定义话题名
   std::string sub_image_topic_name_                  = "/camera/front/capture";
   std::string sub_camera_info_topic_name_            = "/camera/front/camera_info";
@@ -267,16 +269,16 @@ private:
   bool         debug_       = false;                        /**< 调试模式 */
   DebugParams  debug_params_  {};                           /**< 调试参数 */
   DebugExpense debug_expense_ {};                           /**< 开销分析 */
-  MAKE_CONST_SHARED   (cv::Mat,         src_image_);        /**< 原图 */
-  MAKE_CONST_SHARED   (ImageChannels,   channel_imgs_);     /**< 通道图 */
-  MAKE_CONST_SHARED   (cv::Mat,         gray_img_);         /**< 灰度图 */
-  MAKE_CONST_SHARED   (cv::Mat,         binary_img_);       /**< 二值图 */
-  MAKE_CONST_SHARED   (LightBars,       lightbars_);        /**< 灯条组 */
-  MAKE_CONST_SHARED   (LightBarCouples, lightbar_couples_); /**< 灯条对组 */
-  MAKE_CONST_SHARED   (Armors,          armors_);           /**< 装甲板组 */
-  DEFINE_SHARED       (NumClassifier,   num_classifier_);   /**< 数字分类器 */
-  MAKE_CONST_SHARED   (SolvePose,       solve_);            /**< 姿态解算器 */
-  MAKE_CONST_SHARED   (cv::Mat,         debug_img_);        /**< 调试照片 */
+  MAKE_CONST_UNIQUE   (cv::Mat,         src_image_);        /**< 原图 */
+  MAKE_CONST_UNIQUE   (ImageChannels,   channel_imgs_);     /**< 通道图 */
+  MAKE_CONST_UNIQUE   (cv::Mat,         gray_img_);         /**< 灰度图 */
+  MAKE_CONST_UNIQUE   (cv::Mat,         binary_img_);       /**< 二值图 */
+  MAKE_CONST_UNIQUE   (LightBars,       lightbars_);        /**< 灯条组 */
+  MAKE_CONST_UNIQUE   (LightBarCouples, lightbar_couples_); /**< 灯条对组 */
+  MAKE_CONST_UNIQUE   (Armors,          armors_);           /**< 装甲板组 */
+  DEFINE_UNIQUE       (NumClassifier,   num_classifier_);   /**< 数字分类器 */
+  MAKE_CONST_UNIQUE   (SolvePose,       solve_);            /**< 姿态解算器 */
+  MAKE_CONST_UNIQUE   (cv::Mat,         debug_img_);        /**< 调试照片 */
   rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr                sub_image_;
   rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr           sub_camera_info_;
 
@@ -288,8 +290,8 @@ private:
   image_transport::Publisher                                              debug_src_image_pub_;
   image_transport::Publisher                                              debug_rec_image_pub_;
   image_transport::Publisher                                              debug_classifier_input_pub_;
-#undef MAKE_CONST_SHARED
-#undef DEFINE_SHARED
+#undef MAKE_CONST_UNIQUE
+#undef DEFINE_UNIQUE
 
   /**
      * @brief 识别
@@ -298,8 +300,8 @@ private:
      */
   void
   detect(
-    const std::shared_ptr<cv::Mat> & src_img,
-    const std::shared_ptr<Armors> & armors);
+    const cv::Mat & src_img,
+    const std::unique_ptr<Armors> & armors);
 
   /**
      * @brief 查找灯条
@@ -308,8 +310,8 @@ private:
      */
   void
   findLightbar(
-    const std::shared_ptr<cv::Mat> & binary_img,
-    const std::shared_ptr<LightBars> & lightbars);
+    const cv::Mat & binary_img,
+    const std::unique_ptr<LightBars> & lightbars);
 
   /**
      * @brief 匹配灯条对
@@ -318,8 +320,8 @@ private:
      */
   void
   matchLightbarCouple(
-    const std::shared_ptr<LightBars> & lightbars,
-    const std::shared_ptr<LightBarCouples> & lightbar_couples);
+    const LightBars & lightbars,
+    const std::unique_ptr<LightBarCouples> & lightbar_couples);
 
   /**
      * @brief 匹配装甲板
@@ -328,8 +330,8 @@ private:
      */
   void
   getArmor(
-    const std::shared_ptr<LightBarCouples> & lightbar_couples,
-    const std::shared_ptr<Armors> & armors);
+    const LightBarCouples & lightbar_couples,
+    const std::unique_ptr<Armors> & armors);
 
   /**
      * @brief 判断装甲板尺寸

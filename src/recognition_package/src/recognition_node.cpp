@@ -24,7 +24,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
   RCLCPP_INFO(this->get_logger(), "Check Params over.");
   RCLCPP_INFO(this->get_logger(), "Build Number Classifier...");
   // Build Number Classifier
-  num_classifier_ = std::make_shared<NumClassifier>(
+  num_classifier_ = std::make_unique<NumClassifier>(
     model_path_.model_01, model_path_.model_cla8, model_path_.model_all);
   num_classifier_->classifier_threshold() = params_.classifier_threshold;
 
@@ -118,15 +118,15 @@ void RecognitionNode::statusUpdate()
 }
 
 void RecognitionNode::detect(
-  const std::shared_ptr<cv::Mat>            & src_img,
-  const std::shared_ptr<std::vector<Armor>> & armors)
+  const cv::Mat                             & src_img,
+  const std::unique_ptr<std::vector<Armor>> & armors)
 {
   // clear
   armors_->clear();
   lightbars_->clear();
   lightbar_couples_->clear();
 
-  if (UNLIKELY(true == src_img->empty()))
+  if (UNLIKELY(true == src_img.empty()))
   {
     throw std::runtime_error("The src_img is empty");
   }
@@ -135,10 +135,10 @@ void RecognitionNode::detect(
     // 预处理
     COMPUTE_EXPENSE(
       debug_expense_.split, =,
-      cv::split(*src_img, *channel_imgs_));
+      cv::split(src_img, *channel_imgs_));
     COMPUTE_EXPENSE(
       debug_expense_.cvtColor, =,
-      cv::cvtColor(*src_img, *gray_img_, cv::COLOR_BGR2GRAY));
+      cv::cvtColor(src_img, *gray_img_, cv::COLOR_BGR2GRAY));
     COMPUTE_EXPENSE(
       debug_expense_.threshold, =,
       cv::threshold(
@@ -146,17 +146,17 @@ void RecognitionNode::detect(
         params_.binarization_threshold_min, 255, cv::THRESH_BINARY));
     COMPUTE_EXPENSE(
       debug_expense_.findLightbar, =,
-      findLightbar(binary_img_, lightbars_));
+      findLightbar(*binary_img_, lightbars_));
     if (lightbars_->empty()) return;
 
     COMPUTE_EXPENSE(
       debug_expense_.matchLightbarCouple, =,
-      matchLightbarCouple(lightbars_, lightbar_couples_));
+      matchLightbarCouple(*lightbars_, lightbar_couples_));
     if (lightbar_couples_->empty()) return;
 
     COMPUTE_EXPENSE(
       debug_expense_.getArmor, =,
-      getArmor(lightbar_couples_, armors));
+      getArmor(*lightbar_couples_, armors));
   }
 }
 
@@ -197,7 +197,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
 
   try
   {
-    detect(src_image_, armors_);
+    detect(*src_image_, armors_);
   }
   catch (const std::exception & e)
   {

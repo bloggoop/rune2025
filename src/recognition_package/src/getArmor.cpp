@@ -15,17 +15,17 @@ namespace rm
 {
 void
 RecognitionNode::getArmor(
-  const std::shared_ptr<LightBarCouples> & lightbar_couples,
-  const std::shared_ptr<Armors>          & armors)
+  const LightBarCouples                  & lightbar_couples,
+  const std::unique_ptr<Armors>          & armors)
 {
   // 检查输入
-  if (UNLIKELY(true == lightbar_couples->empty()))
+  if (UNLIKELY(true == lightbar_couples.empty()))
   {
     throw std::runtime_error("Input lightbar_couples is empty");
   }
 
   // 遍历灯条对
-  for (const auto & lightbar_couple : *lightbar_couples)
+  for (const auto & lightbar_couple : lightbar_couples)
   {
     Armor armor;
     armor.time_stamp = this->now();

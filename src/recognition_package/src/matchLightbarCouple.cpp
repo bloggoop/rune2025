@@ -15,18 +15,18 @@ namespace rm
 {
 void
 RecognitionNode::matchLightbarCouple(
-  const std::shared_ptr<LightBars>       & lightbars,
-  const std::shared_ptr<LightBarCouples> & lightbar_couples)
+  const LightBars                        & lightbars,
+  const std::unique_ptr<LightBarCouples> & lightbar_couples)
 {
-  if (UNLIKELY(lightbars->empty()))
+  if (UNLIKELY(lightbars.empty()))
   {
     throw std::runtime_error("The lightbars is empty");
   }
 
   // 筛选出灯条对
-  for (auto left_lightbar = lightbars->cbegin(); left_lightbar != lightbars->cend(); ++left_lightbar)
+  for (auto left_lightbar = lightbars.cbegin(); left_lightbar != lightbars.cend(); ++left_lightbar)
   {
-    for (auto right_lightbar = left_lightbar + 1; right_lightbar != lightbars->cend(); ++right_lightbar)
+    for (auto right_lightbar = left_lightbar + 1; right_lightbar != lightbars.cend(); ++right_lightbar)
     {
       cv::Point2f left_lightbar_points[4]{}, right_lightbar_points[4]{};
       left_lightbar->points(left_lightbar_points);
