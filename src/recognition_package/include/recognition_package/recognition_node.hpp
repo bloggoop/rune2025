@@ -52,6 +52,9 @@
 #include "recognition_package/SolvePose.hpp"
 // clang-format on
 
+
+namespace rm
+{
 /**
  * @brief 计算执行时间
  * @param func 待计算函数
@@ -81,9 +84,6 @@ auto compute_expense(Func&& func, Args&&...args)
   }
 }
 
-
-namespace rm
-{
 template <class T>
 concept Point2D = requires(T &t)
 {
