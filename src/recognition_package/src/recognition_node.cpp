@@ -16,10 +16,10 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
 : Node("recognition_node", options)
 {
   RCLCPP_INFO(this->get_logger(), "Recognition node start...");
-  RCLCPP_INFO(this->get_logger(), "Declare Params...");
+  RCLCPP_DEBUG(this->get_logger(), "Declare Params...");
   declareParams();
-  RCLCPP_INFO(this->get_logger(), "Declare Params over.");
-  RCLCPP_INFO(this->get_logger(), "Check Params...");
+  RCLCPP_DEBUG(this->get_logger(), "Declare Params over.");
+  RCLCPP_DEBUG(this->get_logger(), "Check Params...");
   checkParams();
   RCLCPP_INFO(this->get_logger(), "Check Params over.");
   RCLCPP_INFO(this->get_logger(), "Build Number Classifier...");
@@ -28,9 +28,9 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
     model_path_.model_01, model_path_.model_cla8, model_path_.model_all);
   num_classifier_->classifier_threshold() = params_.classifier_threshold;
 
-  RCLCPP_INFO(this->get_logger(), "Build Number Classifier over.");
+  RCLCPP_DEBUG(this->get_logger(), "Build Number Classifier over.");
   // Subscription image messages.
-  RCLCPP_INFO(this->get_logger(), "Create subscription and publisher...");
+  RCLCPP_DEBUG(this->get_logger(), "Create subscription and publisher...");
   sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(
     sub_image_topic_name_,
     rclcpp::SensorDataQoS(),
@@ -46,7 +46,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
   pub_units_ = this->create_publisher<autoaim_sys_interfaces::msg::Units>(
       pub_armors_topic_name_,
       10);
-  RCLCPP_INFO(this->get_logger(), "Create subscription and publisher over.");
+  RCLCPP_DEBUG(this->get_logger(), "Create subscription and publisher over.");
 
   using std::chrono_literals::operator""ms;
   status_time_ = this->create_wall_timer(
@@ -81,7 +81,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
     debug_classifier_input_pub_.shutdown();
     RCLCPP_INFO(this->get_logger(), "Clean Debug mode subscription and publisher over.");
   }
-  RCLCPP_INFO(this->get_logger(), "Constructor over.");
+  RCLCPP_DEBUG(this->get_logger(), "Constructor over.");
   RCLCPP_INFO(this->get_logger(), "Recognition node start.");
 }
 
