@@ -21,8 +21,11 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
   RCLCPP_DEBUG(this->get_logger(), "Declare Params over.");
   RCLCPP_DEBUG(this->get_logger(), "Check Params...");
   checkParams();
-  RCLCPP_INFO(this->get_logger(), "Check Params over.");
-  RCLCPP_INFO(this->get_logger(), "Build Number Classifier...");
+  RCLCPP_DEBUG(this->get_logger(), "Check Params over.");
+  RCLCPP_DEBUG(this->get_logger(), "Load Params...");
+  loadParams();
+  RCLCPP_DEBUG(this->get_logger(), "Load Params over.");
+  RCLCPP_DEBUG(this->get_logger(), "Build Number Classifier...");
   // Build Number Classifier
   num_classifier_ = std::make_unique<NumClassifier>(
     model_path_.model_01, model_path_.model_cla8, model_path_.model_all);
@@ -44,7 +47,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
 
   // Publish armors messages.
   pub_units_ = this->create_publisher<autoaim_sys_interfaces::msg::Units>(
-      pub_armors_topic_name_,
+      std::string{this->get_name()} + pub_armors_topic_name_,
       10);
   RCLCPP_DEBUG(this->get_logger(), "Create subscription and publisher over.");
 
@@ -64,11 +67,11 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
     RCLCPP_WARN(this->get_logger(), "Debug Mode.");
     RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher...");
     pub_debug_expense_ = this->create_publisher<autoaim_sys_interfaces::msg::DebugExpense>(
-      pub_debug_expense_topic_name_,
+      std::string{this->get_name()} + pub_debug_expense_topic_name_,
       10);
-    debug_src_image_pub_        = image_transport::create_publisher(this, pub_debug_src_topic_name_);
-    debug_rec_image_pub_        = image_transport::create_publisher(this, pub_debug_rec_topic_name_);
-    debug_classifier_input_pub_ = image_transport::create_publisher(this, pub_debug_classifier_input_topic_name_);
+    debug_src_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_src_topic_name_);
+    debug_rec_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_rec_topic_name_);
+    debug_classifier_input_pub_ = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_classifier_input_topic_name_);
     RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher over.");
   }
   else

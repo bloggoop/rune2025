@@ -42,6 +42,28 @@ def generate_launch_description():
       "record_quality": 100
     }
 
+    HIK_Main_Recognition_config = {
+        "sub_image_topic_name": "/camera_bridge/HIK_Main/image",
+        "sub_camera_info_topic_name": "/camera_bridge/HIK_Main/camera_info",
+        "pub_armors_topic_name": "/autoaim/camera/units",
+        "debug": {
+            "debug": True,                          # 调试模式
+            "src": False,                           # 显示原图
+            "rec": True,                            # 显示识别图
+            "classifier_input": False,              # 显示数字识别输入
+            "lightbar_area": False,                 # 显示面积筛除
+            "lightbar_fit_degree": False,           # 显示拟合度筛除
+            "lightbar_angle": False,                # 显示角度筛除
+            "lightbar_h_w_ratio": False,            # 显示长宽比筛除
+            "enemy_lightbar": False,                # 显示敌方灯条
+            "perpendicularity": False,              # 显示垂直度筛除
+            "angle_diff": False,                    # 显示灯条对角度筛除
+            "length_ratio": False,                  # 显示灯条对长度比筛除
+            "dist_length_ratio": False,             # 显示灯条对距离比筛除
+            'classifier': True,                     # 显示数字识别
+        }
+    }
+
     recognition_node = ComposableNodeContainer(
         name='recognition',
         namespace='',
@@ -58,8 +80,8 @@ def generate_launch_description():
             ComposableNode(
                 package='recognition_package',
                 plugin='rm::RecognitionNode',
-                name='recognition_package',
-                parameters=[recognition_config, reco_sub_pub_topic_name],
+                name='HIK_Main',
+                parameters=[HIK_Main_Recognition_config, recognition_config, reco_sub_pub_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
         ],

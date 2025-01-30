@@ -16,21 +16,100 @@ namespace rm
 void
 RecognitionNode::paramsUpdater()
 {
-  // clang-format off
-  debug_                                  = this->get_parameter("debug").as_bool();
-  debug_params_.src                       = this->get_parameter("debug_src").as_bool();
-  debug_params_.rec                       = this->get_parameter("debug_rec").as_bool();
-  debug_params_.classifier_input          = this->get_parameter("debug_classifier_input").as_bool();
-  debug_params_.lightbar_area             = this->get_parameter("debug_lightbar_area").as_bool();
-  debug_params_.lightbar_fit_degree       = this->get_parameter("debug_lightbar_fit_degree").as_bool();
-  debug_params_.lightbar_angle            = this->get_parameter("debug_lightbar_angle").as_bool();
-  debug_params_.lightbar_h_w_ratio        = this->get_parameter("debug_lightbar_h_w_ratio").as_bool();
-  debug_params_.enemy_lightbar            = this->get_parameter("debug_enemy_lightbar").as_bool();
-  debug_params_.perpendicularity          = this->get_parameter("debug_perpendicularity").as_bool();
-  debug_params_.angle_diff                = this->get_parameter("debug_angle_diff").as_bool();
-  debug_params_.length_ratio              = this->get_parameter("debug_length_ratio").as_bool();
-  debug_params_.dist_length_ratio         = this->get_parameter("debug_dist_length_ratio").as_bool();
-  debug_params_.classifier                = this->get_parameter("debug_classifier").as_bool();
+  loadParams();
+  if (num_classifier_)
+  {
+    num_classifier_->classifier_threshold() = params_.classifier_threshold;
+  }
+}
+
+template<typename T>
+const rclcpp::ParameterValue default_value = rclcpp::ParameterValue(T{});
+
+void
+RecognitionNode::declareParams()
+{
+  try
+  {
+    using ParamsMap = std::map<std::string, rclcpp::ParameterValue>;
+
+    const ParamsMap debug_params{
+      {"debug",               default_value<bool>},
+      {"src",                 default_value<bool>},
+      {"rec",                 default_value<bool>},
+      {"classifier_input",    default_value<bool>},
+      {"lightbar_area",       default_value<bool>},
+      {"lightbar_fit_degree", default_value<bool>},
+      {"lightbar_angle",      default_value<bool>},
+      {"lightbar_h_w_ratio",  default_value<bool>},
+      {"enemy_lightbar",      default_value<bool>},
+      {"perpendicularity",    default_value<bool>},
+      {"angle_diff",          default_value<bool>},
+      {"length_ratio",        default_value<bool>},
+      {"dist_length_ratio",   default_value<bool>},
+      {"classifier",          default_value<bool>}
+    };
+    this->declare_parameters("debug", debug_params);
+
+    const ParamsMap params{
+      {"lightbar_color",             default_value<std::string>},
+      {"binarization_threshold_min", default_value<double>},
+      {"find_contour_method",        default_value<std::string>},
+      {"contour_h_w_ratio_min",      default_value<double>},
+      {"contour_h_w_ratio_max",      default_value<double>},
+      {"contour_area_min",           default_value<double>},
+      {"contour_area_max",           default_value<double>},
+      {"contour_fit_degree_min",     default_value<double>},
+      {"lightbar_length_min",        default_value<double>},
+      {"angle_diff_max",             default_value<double>},
+      {"length_ratio_min",           default_value<double>},
+      {"mean_length_dist_ratio_min", default_value<double>},
+      {"mean_length_dist_ratio_max", default_value<double>},
+      {"armor_perpendicularity_max", default_value<double>},
+      {"lightbar_length",            default_value<double>},
+      {"small_armor_width",          default_value<double>},
+      {"big_armor_width",            default_value<double>},
+      {"model_01_path",              default_value<std::string>},
+      {"model_cla8_path",            default_value<std::string>},
+      {"model_all_path",             default_value<std::string>},
+      {"classifier_threshold",       default_value<double>}
+    };
+    this->declare_parameters("", params);
+
+    const ParamsMap pub_params{
+      {"sub_image_topic_name",                  default_value<std::string>},
+      {"sub_camera_info_topic_name",            default_value<std::string>},
+      {"pub_armors_topic_name",                 default_value<std::string>},
+      {"pub_debug_src_topic_name",              default_value<std::string>},
+      {"pub_debug_rec_topic_name",              default_value<std::string>},
+      {"pub_debug_classifier_input_topic_name", default_value<std::string>},
+      {"pub_debug_expense_topic_name",          default_value<std::string>}
+    };
+    this->declare_parameters("", pub_params);
+  }
+  catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException & e)
+  {
+    RCLCPP_ERROR(this->get_logger(), "Declare Params error: %s", e.what());
+  }
+}
+
+void
+RecognitionNode::loadParams()
+{
+  debug_                                  = this->get_parameter("debug.debug").as_bool();
+  debug_params_.src                       = this->get_parameter("debug.src").as_bool();
+  debug_params_.rec                       = this->get_parameter("debug.rec").as_bool();
+  debug_params_.classifier_input          = this->get_parameter("debug.classifier_input").as_bool();
+  debug_params_.lightbar_area             = this->get_parameter("debug.lightbar_area").as_bool();
+  debug_params_.lightbar_fit_degree       = this->get_parameter("debug.lightbar_fit_degree").as_bool();
+  debug_params_.lightbar_angle            = this->get_parameter("debug.lightbar_angle").as_bool();
+  debug_params_.lightbar_h_w_ratio        = this->get_parameter("debug.lightbar_h_w_ratio").as_bool();
+  debug_params_.enemy_lightbar            = this->get_parameter("debug.enemy_lightbar").as_bool();
+  debug_params_.perpendicularity          = this->get_parameter("debug.perpendicularity").as_bool();
+  debug_params_.angle_diff                = this->get_parameter("debug.angle_diff").as_bool();
+  debug_params_.length_ratio              = this->get_parameter("debug.length_ratio").as_bool();
+  debug_params_.dist_length_ratio         = this->get_parameter("debug.dist_length_ratio").as_bool();
+  debug_params_.classifier                = this->get_parameter("debug.classifier").as_bool();
 
   const auto enemy_color_str = this->get_parameter("lightbar_color").as_string();
   if ("Red" == enemy_color_str)
@@ -49,7 +128,7 @@ RecognitionNode::paramsUpdater()
 
   params_.binarization_threshold_min      = this->get_parameter("binarization_threshold_min").as_double();
 
-  static std::unordered_map<std::string, ContourModes> mode_map = {
+  const std::unordered_map<std::string, ContourModes> mode_map = {
     {"CHAIN_APPROX_NONE",      cv::CHAIN_APPROX_NONE},
     {"CHAIN_APPROX_SIMPLE",    cv::CHAIN_APPROX_SIMPLE},
     {"CHAIN_APPROX_TC89_KCOS", cv::CHAIN_APPROX_TC89_KCOS},
@@ -67,8 +146,11 @@ RecognitionNode::paramsUpdater()
   params_.mean_length_dist_ratio_max      = this->get_parameter("mean_length_dist_ratio_max").as_double();
   params_.armor_perpendicularity_max      = this->get_parameter("armor_perpendicularity_max").as_double();
 
+  model_path_.model_01                    = this->get_parameter("model_01_path").as_string();
+  model_path_.model_cla8                  = this->get_parameter("model_cla8_path").as_string();
+  model_path_.model_all                   = this->get_parameter("model_all_path").as_string();
+
   params_.classifier_threshold            = this->get_parameter("classifier_threshold").as_double();
-  num_classifier_->classifier_threshold() = params_.classifier_threshold;
 
   params_.lightbar_length                 = this->get_parameter("lightbar_length").as_double();
   params_.small_armor_width               = this->get_parameter("small_armor_width").as_double();
@@ -119,76 +201,6 @@ RecognitionNode::paramsUpdater()
     pub_debug_rec_topic_name_               = this->get_parameter("pub_debug_rec_topic_name").as_string();
     pub_debug_classifier_input_topic_name_  = this->get_parameter("pub_debug_classifier_input_topic_name").as_string();
     pub_debug_expense_topic_name_           = this->get_parameter("pub_debug_expense_topic_name").as_string();
-
-  // clang-format on
-}
-
-void
-RecognitionNode::declareParams()
-{
-  try
-  {
-    // clang-format off
-    debug_                                  = this->declare_parameter<bool>("debug", false);
-    debug_params_.src                       = this->declare_parameter<bool>("debug_src", false);
-    debug_params_.rec                       = this->declare_parameter<bool>("debug_rec", false);
-    debug_params_.classifier_input          = this->declare_parameter<bool>("debug_classifier_input", false);
-    debug_params_.lightbar_area             = this->declare_parameter<bool>("debug_lightbar_area", false);
-    debug_params_.lightbar_fit_degree       = this->declare_parameter<bool>("debug_lightbar_fit_degree", false);
-    debug_params_.lightbar_angle            = this->declare_parameter<bool>("debug_lightbar_angle", false);
-    debug_params_.lightbar_h_w_ratio        = this->declare_parameter<bool>("debug_lightbar_h_w_ratio", false);
-    debug_params_.enemy_lightbar            = this->declare_parameter<bool>("debug_enemy_lightbar", false);
-    debug_params_.perpendicularity          = this->declare_parameter<bool>("debug_perpendicularity", false);
-    debug_params_.angle_diff                = this->declare_parameter<bool>("debug_angle_diff", false);
-    debug_params_.length_ratio              = this->declare_parameter<bool>("debug_length_ratio", false);
-    debug_params_.dist_length_ratio         = this->declare_parameter<bool>("debug_dist_length_ratio", false);
-    debug_params_.classifier                = this->declare_parameter<bool>("debug_classifier", false);
-
-    const auto enemy_color_str = this->declare_parameter("lightbar_color", "Blue");
-    enemy_color_ = ("Red" == enemy_color_str) ? LightColor::RED : LightColor::BLUE;
-
-    params_.binarization_threshold_min      = this->declare_parameter<double>("binarization_threshold_min", 0.0);
-    static std::unordered_map<std::string, ContourModes> mode_map = {
-    {"CHAIN_APPROX_NONE",      cv::CHAIN_APPROX_NONE},
-    {"CHAIN_APPROX_SIMPLE",    cv::CHAIN_APPROX_SIMPLE},
-    {"CHAIN_APPROX_TC89_KCOS", cv::CHAIN_APPROX_TC89_KCOS},
-    {"CHAIN_APPROX_TC89_L1",   cv::CHAIN_APPROX_TC89_L1}};
-    params_.find_contours_mode              = mode_map.at(this->declare_parameter("find_contour_method", "CHAIN_APPROX_NONE"));
-    params_.contour_h_w_ratio_min           = this->declare_parameter<double>("contour_h_w_ratio_min", 0.0);
-    params_.contour_h_w_ratio_max           = this->declare_parameter<double>("contour_h_w_ratio_max", 0.0);
-    params_.contour_area_min                = this->declare_parameter<double>("contour_area_min", 0.0);
-    params_.contour_area_max                = this->declare_parameter<double>("contour_area_max", 0.0);
-    params_.contour_fit_degree_min          = this->declare_parameter<double>("contour_fit_degree_min", 0.0);
-    params_.lightbar_length_min             = this->declare_parameter<double>("lightbar_length_min", 0.0);
-    params_.angle_diff_max                  = this->declare_parameter<double>("angle_diff_max", 0.0);
-    params_.length_ratio_min                = this->declare_parameter<double>("length_ratio_min", 0.0);
-    params_.mean_length_dist_ratio_min      = this->declare_parameter<double>("mean_length_dist_ratio_min", 0.0);
-    params_.mean_length_dist_ratio_max      = this->declare_parameter<double>("mean_length_dist_ratio_max", 0.0);
-    params_.armor_perpendicularity_max      = this->declare_parameter<double>("armor_perpendicularity_max", 0.0);
-
-    params_.lightbar_length                 = this->declare_parameter<double>("lightbar_length", 0.0);
-    params_.small_armor_width               = this->declare_parameter<double>("small_armor_width", 0.0);
-    params_.big_armor_width                 = this->declare_parameter<double>("big_armor_width", 0.0);
-
-    model_path_.model_01                    = this->declare_parameter("model_01_path", "");
-    model_path_.model_cla8                  = this->declare_parameter("model_cla8_path", "");
-    model_path_.model_all                   = this->declare_parameter("model_all_path", "");
-    params_.classifier_threshold            = this->declare_parameter<double>("classifier_threshold", 0.0);
-
-    // 订阅-发布话题名
-    sub_image_topic_name_                   = this->declare_parameter("sub_image_topic_name",                  "");
-    sub_camera_info_topic_name_             = this->declare_parameter("sub_camera_info_topic_name",            "");
-    pub_armors_topic_name_                  = this->declare_parameter("pub_armors_topic_name",                 "");
-    pub_debug_src_topic_name_               = this->declare_parameter("pub_debug_src_topic_name",              "");
-    pub_debug_rec_topic_name_               = this->declare_parameter("pub_debug_rec_topic_name",              "");
-    pub_debug_classifier_input_topic_name_  = this->declare_parameter("pub_debug_classifier_input_topic_name", "");
-    pub_debug_expense_topic_name_           = this->declare_parameter("pub_debug_expense_topic_name",          "");
-    // clang-format on
-  }
-  catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException & e)
-  {
-    RCLCPP_ERROR(this->get_logger(), "Declare Params error: %s", e.what());
-  }
 }
 
 void
@@ -196,65 +208,17 @@ RecognitionNode::checkParams()
 {
   try
   {
-    // clang-format off
-    std::vector<rclcpp::Parameter> show_params = this->get_parameters(
-      {"debug",
-       "debug_src",
-       "debug_rec",
-       "debug_classifier_input",
-       "debug_lightbar_area",
-       "debug_lightbar_fit_degree",
-       "debug_lightbar_angle",
-       "debug_lightbar_h_w_ratio",
-       "debug_enemy_lightbar",
-       "debug_perpendicularity",
-       "debug_angle_diff",
-       "debug_length_ratio",
-       "debug_dist_length_ratio",
-       "debug_classifier",
-       "binarization_threshold_min",
-       "find_contour_method",
-       "contour_h_w_ratio_min",
-       "contour_h_w_ratio_max",
-       "contour_area_min",
-       "contour_area_max",
-       "contour_fit_degree_min",
-       "lightbar_length_min",
-       "lightbar_color",
-       "angle_diff_max",
-       "length_ratio_min",
-       "mean_length_dist_ratio_min",
-       "mean_length_dist_ratio_max",
-       "armor_perpendicularity_max",
-       "lightbar_length",
-       "small_armor_width",
-       "big_armor_width",
-       "model_01_path",
-       "model_cla8_path",
-       "model_all_path",
-       "classifier_threshold",
-       "sub_image_topic_name",
-       "sub_camera_info_topic_name",
-       "pub_armors_topic_name",
-       "pub_debug_src_topic_name",
-       "pub_debug_rec_topic_name",
-       "pub_debug_classifier_input_topic_name",
-       "pub_debug_expense_topic_name"});
-    // clang-format on
-    for (const auto & param : show_params)
+    const auto params_name = this->list_parameters({}, 1).names;
+    if (params_name.empty())
     {
-      if ("double" == param.get_type_name())
-      {
-        RCLCPP_INFO(this->get_logger(), "%s = %f", param.get_name().c_str(), param.as_double());
-      }
-      else if ("bool" == param.get_type_name())
-      {
-        RCLCPP_INFO(this->get_logger(), "%s = %d", param.get_name().c_str(), param.as_bool());
-      }
-      else if ("string" == param.get_type_name())
-      {
-        RCLCPP_INFO(this->get_logger(), "%s = %s", param.get_name().c_str(), param.as_string().c_str());
-      }
+      RCLCPP_WARN(this->get_logger(), "No Parameters Loaded.");
+      return;
+    }
+
+    std::vector<rclcpp::Parameter> show_params = this->get_parameters(params_name);
+    for (const auto& param : show_params)
+    {
+      RCLCPP_DEBUG(this->get_logger(), "%s = %s", param.get_name().c_str(), param.value_to_string().c_str());
     }
   }
   catch (const rclcpp::exceptions::ParameterNotDeclaredException & e)

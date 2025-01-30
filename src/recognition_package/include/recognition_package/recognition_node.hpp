@@ -33,6 +33,7 @@
 
 // ROS2
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp/parameter.hpp>
 #include <image_transport/image_transport.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
