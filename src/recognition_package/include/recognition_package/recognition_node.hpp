@@ -51,6 +51,8 @@
 
 #include "recognition_package/NumClassifier.hpp"
 #include "recognition_package/SolvePose.hpp"
+
+#include "recognition_package/readerwritercircularbuffer.h"
 // clang-format on
 
 
@@ -310,6 +312,9 @@ private:
 #undef MAKE_CONST_UNIQUE
 #undef DEFINE_UNIQUE
 
+  moodycamel::BlockingReaderWriterCircularBuffer<sensor_msgs::msg::Image::SharedPtr> image_buffer_{15};
+  std::jthread image_thread_;
+
   /**
      * @brief 识别
      * @param src_img 原图
@@ -382,7 +387,7 @@ private:
      * @param image_msg 图像消息
      */
   void
-  imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr & image_msg);
+  imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr& image_msg);
 
   /**
      * @brief 相机参数回调函数
@@ -397,6 +402,10 @@ private:
      * @brief 从ROS2参数服务器定义参数
      */
   void declareParams();
+  /**
+     * @brief 从ROS2参数服务器加载参数
+     */
+  void loadParams();
   /**
      * @brief 从ROS2参数服务器更新参数
      */

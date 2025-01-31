@@ -34,10 +34,43 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
   RCLCPP_DEBUG(this->get_logger(), "Build Number Classifier over.");
   // Subscription image messages.
   RCLCPP_DEBUG(this->get_logger(), "Create subscription and publisher...");
+  
+  const bool is_use_buffer = this->get_parameter("is_use_buffer").as_bool();
+  std::function<void(const sensor_msgs::msg::Image::SharedPtr)>  image_callback;
+  if (is_use_buffer)
+  {
+    image_callback = [this](const sensor_msgs::msg::Image::SharedPtr msg)
+    {
+      image_buffer_.try_enqueue(std::move(msg));
+    };
+    image_thread_ = std::jthread([this] {
+      while (rclcpp::ok())
+      {
+        sensor_msgs::msg::Image::SharedPtr image_msg;
+        this->image_buffer_.wait_dequeue(image_msg);
+
+        if (this->image_buffer_.max_capacity()-1 <= this->image_buffer_.size_approx())
+        {
+          RCLCPP_WARN(this->get_logger(), "Image buffer is full.");
+        }
+        
+        imageCallback(image_msg);
+      }
+    });
+  }
+  else
+  {
+    image_callback = [this](const sensor_msgs::msg::Image::SharedPtr msg)
+    {
+      imageCallback(std::move(msg));
+    };
+  }
+
   sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(
     sub_image_topic_name_,
     rclcpp::SensorDataQoS(),
-    std::bind(&RecognitionNode::imageCallback, this, std::placeholders::_1));
+    image_callback
+    );
 
   // Subscription camera_info_ messages.
   sub_camera_info_ = this->create_subscription<sensor_msgs::msg::CameraInfo>(
@@ -165,7 +198,7 @@ void RecognitionNode::detect(
   });
 }
 
-void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr & image_msg)
+void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr& image_msg)
 {
   const auto total_start_stamp = this->now();
   debug_expense_.debug = std::chrono::microseconds::zero();

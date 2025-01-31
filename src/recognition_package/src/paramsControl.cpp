@@ -72,7 +72,8 @@ RecognitionNode::declareParams()
       {"model_01_path",              default_value<std::string>},
       {"model_cla8_path",            default_value<std::string>},
       {"model_all_path",             default_value<std::string>},
-      {"classifier_threshold",       default_value<double>}
+      {"classifier_threshold",       default_value<double>},
+      {"is_use_buffer",               default_value<bool>}
     };
     this->declare_parameters("", params);
 
