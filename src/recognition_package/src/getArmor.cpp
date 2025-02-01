@@ -15,17 +15,17 @@ namespace rm
 {
 void
 RecognitionNode::getArmor(
-  const std::shared_ptr<LightBarCouples> & lightbar_couples,
-  const std::shared_ptr<Armors>          & armors)
+  const LightBarCouples                  & lightbar_couples,
+  const std::unique_ptr<Armors>          & armors)
 {
   // 检查输入
-  if (UNLIKELY(true == lightbar_couples->empty()))
+  if (UNLIKELY(true == lightbar_couples.empty()))
   {
     throw std::runtime_error("Input lightbar_couples is empty");
   }
 
   // 遍历灯条对
-  for (const auto & lightbar_couple : *lightbar_couples)
+  for (const auto & lightbar_couple : lightbar_couples)
   {
     Armor armor;
     armor.time_stamp = this->now();
@@ -123,12 +123,12 @@ RecognitionNode::getArmor(
     // Debug
     if (UNLIKELY(debug_params_.classifier_input && debug_))
     {
-      COMPUTE_EXPENSE(
-        debug_expense_.debug, +=,
+      debug_expense_.debug += compute_expense([&](){
         std_msgs::msg::Header header;
         header.frame_id = "armor";
         header.stamp = this->now();
-        debug_classifier_input_pub_.publish(cv_bridge::CvImage(header, "mono8", classifier_input).toImageMsg()););
+        debug_classifier_input_pub_.publish(cv_bridge::CvImage(header, "mono8", classifier_input).toImageMsg());
+      });
     }
 
     if ("No" == label) continue;
@@ -140,8 +140,7 @@ RecognitionNode::getArmor(
     // Debug画图
     if (UNLIKELY(debug_params_.rec && debug_))
     {
-      COMPUTE_EXPENSE(
-        debug_expense_.debug, +=,
+      debug_expense_.debug += compute_expense([&](){
         cv::line(
           *debug_img_,
           armor.lightbar_angle_points[0], armor.lightbar_angle_points[1],
@@ -168,13 +167,13 @@ RecognitionNode::getArmor(
           *debug_img_,
           camera_info_.camera_matrix, camera_info_.dist_coeffs,
           armor.r_vec, armor.t_vec,
-          50, 10););
+          50, 10);
+      });
     }
 
     if (UNLIKELY(debug_params_.classifier && debug_))
     {
-      COMPUTE_EXPENSE(
-        debug_expense_.debug, +=,
+      debug_expense_.debug += compute_expense([&](){
         const std::string size_name = ArmorSize::SMALL == armor.armor_size ? "Small" : "Big";
         cv::putText(
           *debug_img_,
@@ -190,7 +189,8 @@ RecognitionNode::getArmor(
           *debug_img_,
           "CM:   " + std::to_string(confidence),
           armor.center_2d + cv::Point2d(-100, 30 + 80),
-          cv::FONT_HERSHEY_TRIPLEX, 1.0, cv::Scalar(255, 0, 255)););
+          cv::FONT_HERSHEY_TRIPLEX, 1.0, cv::Scalar(255, 0, 255));
+      });
     }
   }
 }

@@ -16,25 +16,61 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
 : Node("recognition_node", options)
 {
   RCLCPP_INFO(this->get_logger(), "Recognition node start...");
-  RCLCPP_INFO(this->get_logger(), "Declare Params...");
+  RCLCPP_DEBUG(this->get_logger(), "Declare Params...");
   declareParams();
-  RCLCPP_INFO(this->get_logger(), "Declare Params over.");
-  RCLCPP_INFO(this->get_logger(), "Check Params...");
+  RCLCPP_DEBUG(this->get_logger(), "Declare Params over.");
+  RCLCPP_DEBUG(this->get_logger(), "Check Params...");
   checkParams();
-  RCLCPP_INFO(this->get_logger(), "Check Params over.");
-  RCLCPP_INFO(this->get_logger(), "Build Number Classifier...");
+  RCLCPP_DEBUG(this->get_logger(), "Check Params over.");
+  RCLCPP_DEBUG(this->get_logger(), "Load Params...");
+  loadParams();
+  RCLCPP_DEBUG(this->get_logger(), "Load Params over.");
+  RCLCPP_DEBUG(this->get_logger(), "Build Number Classifier...");
   // Build Number Classifier
-  num_classifier_ = std::make_shared<NumClassifier>(
+  num_classifier_ = std::make_unique<NumClassifier>(
     model_path_.model_01, model_path_.model_cla8, model_path_.model_all);
   num_classifier_->classifier_threshold() = params_.classifier_threshold;
 
-  RCLCPP_INFO(this->get_logger(), "Build Number Classifier over.");
+  RCLCPP_DEBUG(this->get_logger(), "Build Number Classifier over.");
   // Subscription image messages.
-  RCLCPP_INFO(this->get_logger(), "Create subscription and publisher...");
+  RCLCPP_DEBUG(this->get_logger(), "Create subscription and publisher...");
+  
+  const bool is_use_buffer = this->get_parameter("is_use_buffer").as_bool();
+  std::function<void(const sensor_msgs::msg::Image::SharedPtr)>  image_callback;
+  if (is_use_buffer)
+  {
+    image_callback = [this](const sensor_msgs::msg::Image::SharedPtr msg)
+    {
+      image_buffer_.try_enqueue(std::move(msg));
+    };
+    image_thread_ = std::jthread([this] {
+      while (rclcpp::ok())
+      {
+        sensor_msgs::msg::Image::SharedPtr image_msg;
+        this->image_buffer_.wait_dequeue(image_msg);
+
+        if (this->image_buffer_.max_capacity()-1 <= this->image_buffer_.size_approx())
+        {
+          RCLCPP_WARN(this->get_logger(), "Image buffer is full.");
+        }
+        
+        imageCallback(image_msg);
+      }
+    });
+  }
+  else
+  {
+    image_callback = [this](const sensor_msgs::msg::Image::SharedPtr msg)
+    {
+      imageCallback(std::move(msg));
+    };
+  }
+
   sub_image_ = this->create_subscription<sensor_msgs::msg::Image>(
     sub_image_topic_name_,
     rclcpp::SensorDataQoS(),
-    std::bind(&RecognitionNode::imageCallback, this, std::placeholders::_1));
+    image_callback
+    );
 
   // Subscription camera_info_ messages.
   sub_camera_info_ = this->create_subscription<sensor_msgs::msg::CameraInfo>(
@@ -44,9 +80,9 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
 
   // Publish armors messages.
   pub_units_ = this->create_publisher<autoaim_sys_interfaces::msg::Units>(
-      pub_armors_topic_name_,
+      std::string{this->get_name()} + pub_armors_topic_name_,
       10);
-  RCLCPP_INFO(this->get_logger(), "Create subscription and publisher over.");
+  RCLCPP_DEBUG(this->get_logger(), "Create subscription and publisher over.");
 
   using std::chrono_literals::operator""ms;
   status_time_ = this->create_wall_timer(
@@ -55,20 +91,20 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
   const int node_status = this->declare_parameter<int>("NodeStatus", 1);
   node_status_ = (node_status == 1) ? NodeStatus::ON_ACTIVATE : NodeStatus::ON_DEACTIVATE;
 
+  time_ = this->create_wall_timer(
+    100ms,
+    std::bind(&RecognitionNode::paramsUpdater, this));
+
   if (debug_)
   {
     RCLCPP_WARN(this->get_logger(), "Debug Mode.");
     RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher...");
-    using std::chrono_literals::operator""ms;
-    time_ = this->create_wall_timer(
-      100ms,
-      std::bind(&RecognitionNode::paramsUpdater, this));
     pub_debug_expense_ = this->create_publisher<autoaim_sys_interfaces::msg::DebugExpense>(
-      pub_debug_expense_topic_name_,
+      std::string{this->get_name()} + pub_debug_expense_topic_name_,
       10);
-    debug_src_image_pub_        = image_transport::create_publisher(this, pub_debug_src_topic_name_);
-    debug_rec_image_pub_        = image_transport::create_publisher(this, pub_debug_rec_topic_name_);
-    debug_classifier_input_pub_ = image_transport::create_publisher(this, pub_debug_classifier_input_topic_name_);
+    debug_src_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_src_topic_name_);
+    debug_rec_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_rec_topic_name_);
+    debug_classifier_input_pub_ = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_classifier_input_topic_name_);
     RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher over.");
   }
   else
@@ -81,7 +117,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
     debug_classifier_input_pub_.shutdown();
     RCLCPP_INFO(this->get_logger(), "Clean Debug mode subscription and publisher over.");
   }
-  RCLCPP_INFO(this->get_logger(), "Constructor over.");
+  RCLCPP_DEBUG(this->get_logger(), "Constructor over.");
   RCLCPP_INFO(this->get_logger(), "Recognition node start.");
 }
 
@@ -118,49 +154,51 @@ void RecognitionNode::statusUpdate()
 }
 
 void RecognitionNode::detect(
-  const std::shared_ptr<cv::Mat>            & src_img,
-  const std::shared_ptr<std::vector<Armor>> & armors)
+  const cv::Mat                             & src_img,
+  const std::unique_ptr<std::vector<Armor>> & armors)
 {
   // clear
   armors_->clear();
   lightbars_->clear();
   lightbar_couples_->clear();
 
-  if (UNLIKELY(true == src_img->empty()))
+  if (UNLIKELY(true == src_img.empty()))
   {
     throw std::runtime_error("The src_img is empty");
   }
 
-  {
-    // 预处理
-    COMPUTE_EXPENSE(
-      debug_expense_.split, =,
-      cv::split(*src_img, *channel_imgs_));
-    COMPUTE_EXPENSE(
-      debug_expense_.cvtColor, =,
-      cv::cvtColor(*src_img, *gray_img_, cv::COLOR_BGR2GRAY));
-    COMPUTE_EXPENSE(
-      debug_expense_.threshold, =,
-      cv::threshold(
-        *gray_img_, *binary_img_,
-        params_.binarization_threshold_min, 255, cv::THRESH_BINARY));
-    COMPUTE_EXPENSE(
-      debug_expense_.findLightbar, =,
-      findLightbar(binary_img_, lightbars_));
-    if (lightbars_->empty()) return;
+  debug_expense_.split = compute_expense([&](){
+    cv::split(src_img, *channel_imgs_);
+  });
 
-    COMPUTE_EXPENSE(
-      debug_expense_.matchLightbarCouple, =,
-      matchLightbarCouple(lightbars_, lightbar_couples_));
-    if (lightbar_couples_->empty()) return;
+  debug_expense_.cvtColor = compute_expense([&](){
+    cv::cvtColor(src_img, *gray_img_, cv::COLOR_BGR2GRAY);
+  });
 
-    COMPUTE_EXPENSE(
-      debug_expense_.getArmor, =,
-      getArmor(lightbar_couples_, armors));
-  }
+  debug_expense_.threshold = compute_expense([&](){
+    cv::threshold(
+      *gray_img_, *binary_img_,
+      params_.binarization_threshold_min, 255, cv::THRESH_BINARY);
+  });
+
+  debug_expense_.findLightbar = compute_expense([&](){
+    findLightbar(*binary_img_, lightbars_);
+  });
+
+  if (lightbars_->empty()) return;
+
+  debug_expense_.matchLightbarCouple = compute_expense([&](){
+    matchLightbarCouple(*lightbars_, lightbar_couples_);
+  });
+
+  if (lightbar_couples_->empty()) return;
+
+  debug_expense_.getArmor = compute_expense([&](){
+    getArmor(*lightbar_couples_, armors);
+  });
 }
 
-void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr & image_msg)
+void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr& image_msg)
 {
   const auto total_start_stamp = this->now();
   debug_expense_.debug = std::chrono::microseconds::zero();
@@ -171,22 +209,22 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   // Publish Recognition image
   if (UNLIKELY(debug_params_.rec && debug_))
   {
-    COMPUTE_EXPENSE(
-      debug_expense_.debug, +=,
-      debug_rec_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *debug_img_).toImageMsg()));
+    debug_expense_.debug += compute_expense([&](){
+      debug_rec_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *debug_img_).toImageMsg());
+    });
   }
   // Debug
   if (UNLIKELY(debug_params_.src && debug_))
   {
-    COMPUTE_EXPENSE(
-      debug_expense_.debug, +=,
-      debug_src_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *src_image_).toImageMsg()));
+    debug_expense_.debug += compute_expense([&](){
+      debug_src_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *src_image_).toImageMsg());
+    });
   }
   if (UNLIKELY(debug_params_.rec && debug_))
   {
-    COMPUTE_EXPENSE(
-      debug_expense_.debug, +=,
-      *debug_img_ = src_image_->clone());
+    debug_expense_.debug += compute_expense([&](){
+      *debug_img_ = src_image_->clone();
+    });
   }
 
   if (UNLIKELY(src_image_->empty()))
@@ -197,7 +235,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
 
   try
   {
-    detect(src_image_, armors_);
+    detect(*src_image_, armors_);
   }
   catch (const std::exception & e)
   {
@@ -295,9 +333,9 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   // Publish Recognition image
   if (UNLIKELY(debug_params_.rec && debug_))
   {
-    COMPUTE_EXPENSE(
-      debug_expense_.debug, +=,
-      debug_rec_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *debug_img_).toImageMsg()));
+    debug_expense_.debug += compute_expense([&](){
+      debug_rec_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *debug_img_).toImageMsg());
+    });
   }
   // Publish Debug Expense
   // Build message
