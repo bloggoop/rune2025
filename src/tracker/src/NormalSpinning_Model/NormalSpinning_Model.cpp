@@ -91,8 +91,6 @@ void NormalSpinning_Model::unitsCallback
     const auto& camera_unit = camera_units->units.at(unit_id);
     const auto& odom_unit = odom_units->units.at(unit_id);
     auto& unit_tracker = unit_trackers_.at(unit_id);
-    // Balance Infantry only have two armors
-    if (odom_unit.unit_type == "BalanceInfantry") continue;
 
     // Protect
     if (camera_unit.armors.empty() || odom_unit.armors.empty())

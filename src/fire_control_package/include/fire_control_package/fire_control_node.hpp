@@ -114,48 +114,48 @@ class FireControlNode : public rclcpp::Node
   struct LinearResultUnit
   {
     bool is_ok = false;
-    rclcpp::Time observe_stamp{};
-    rclcpp::Time now_stamp{};
-    rclcpp::Time hit_stamp{};
-    autoaim_sys_interfaces::msg::TargetState observe_state{};
-    autoaim_sys_interfaces::msg::TargetState now_state{};
-    autoaim_sys_interfaces::msg::TargetState hit_state{};
-    double aim_yaw{};
-    double aim_pitch{};
-    double bullet_flight_time{};
+    rclcpp::Time observe_stamp;
+    rclcpp::Time now_stamp;
+    rclcpp::Time hit_stamp;
+    autoaim_sys_interfaces::msg::TargetState observe_state;
+    autoaim_sys_interfaces::msg::TargetState now_state;
+    autoaim_sys_interfaces::msg::TargetState hit_state;
+    double aim_yaw;
+    double aim_pitch;
+    double bullet_flight_time;
   };
   struct SpinResultUnit
   {
     bool is_ok = false;
     std::string unit_type;
-    autoaim_sys_interfaces::msg::SpinningState observe_state{};
-    autoaim_sys_interfaces::msg::SpinningState now_state{};
-    autoaim_sys_interfaces::msg::SpinningState hit_state{};
-    autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state{}; // 瞄准的装甲板当前时刻的状态
-    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state{}; // 瞄准的装甲板击中时刻的状态
-    rclcpp::Time observe_stamp{};
-    rclcpp::Time now_stamp{};
-    rclcpp::Time hit_stamp{};
+    autoaim_sys_interfaces::msg::SpinningState observe_state;
+    autoaim_sys_interfaces::msg::SpinningState now_state;
+    autoaim_sys_interfaces::msg::SpinningState hit_state;
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state; // 瞄准的装甲板当前时刻的状态
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state; // 瞄准的装甲板击中时刻的状态
+    rclcpp::Time observe_stamp;
+    rclcpp::Time now_stamp;
+    rclcpp::Time hit_stamp;
     double relativeAngle;
-    double aim_yaw{};
-    double aim_pitch{};
-    double bullet_flight_time{};
+    double aim_yaw;
+    double aim_pitch;
+    double bullet_flight_time;
   };
 
   struct RuneResultUnit
   {
     bool is_ok = false;
     std::string rune_type;
-    [[maybe_unused]] autoaim_sys_interfaces::msg::TargetState observe_state{};
-    [[maybe_unused]] autoaim_sys_interfaces::msg::TargetState now_state{};
-    autoaim_sys_interfaces::msg::TargetState hit_state{};
-    [[maybe_unused]] rclcpp::Time observe_stamp{};
-    [[maybe_unused]] rclcpp::Time now_stamp{};
-    rclcpp::Time hit_stamp{};
+    autoaim_sys_interfaces::msg::TargetState observe_state;
+    autoaim_sys_interfaces::msg::TargetState now_state;
+    autoaim_sys_interfaces::msg::TargetState hit_state;
+    rclcpp::Time observe_stamp;
+    rclcpp::Time now_stamp;
+    rclcpp::Time hit_stamp;
 
-    double aim_yaw{};
-    double aim_pitch{};
-    double bullet_flight_time{};
+    double aim_yaw;
+    double aim_pitch;
+    double bullet_flight_time;
   };
   
 
@@ -250,7 +250,6 @@ private:
 
   rclcpp::Subscription<rm_msg::TrackedUnits>::SharedPtr sub_tracker_units_;
   rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_spinning_units_;
-  rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_balance_spinning_units_;
   rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_outpost_spinning_units_;
   rclcpp::Subscription<rm_msg::TrackedRune>::SharedPtr          sub_tracker_rune_units_;
   rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr send_serial_data_;
@@ -272,7 +271,6 @@ private:
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
-  void tracked_balance_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units);
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
   void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
   void invincible_stateCallback(const rm_msg::InvincibleState::ConstSharedPtr& invincible_states);

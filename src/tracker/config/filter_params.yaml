@@ -9,7 +9,6 @@
     cv_model_measurement_sigma_theta: 6.25e-6
     cv_model_measurement_sigma_phi: 1.125e-5
     cv_model_one_armor_chi_square_threshold: 0.06
-    cv_model_two_armor_chi_square_threshold: 0.06
     cv_model_three_armor_chi_square_threshold: 0.03
     cv_model_four_armor_chi_square_threshold: 0.06
 

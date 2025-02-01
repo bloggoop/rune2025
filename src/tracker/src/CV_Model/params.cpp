@@ -24,7 +24,6 @@ void CV_Model::declareParams()
     this->declare_parameter<double>("cv_model_measurement_sigma_phi", 0.0);
     this->declare_parameter<double>("cv_model_measurement_sigma_theta", 0.0);
     this->declare_parameter<double>("cv_model_one_armor_chi_square_threshold", 0.0);
-    this->declare_parameter<double>("cv_model_two_armor_chi_square_threshold", 0.0);
     this->declare_parameter<double>("cv_model_three_armor_chi_square_threshold", 0.0);
     this->declare_parameter<double>("cv_model_four_armor_chi_square_threshold", 0.0);
 
@@ -56,7 +55,6 @@ void CV_Model::checkParams()
       {"debug",
        "cv_model_chi_square_threshold",
        "cv_model_one_armor_chi_square_threshold",
-       "cv_model_two_armor_chi_square_threshold",
        "cv_model_three_armor_chi_square_threshold",
        "cv_model_four_armor_chi_square_threshold",
        "cv_model_process_sigma_x",

@@ -367,9 +367,9 @@ std::string RecognitionNode::getUnitType(const std::string& armor_label, const A
     |------------|-------------|----------------|
     | BIG        | One         | Hero           |
     | BIG        | Two         | Impossible     |
-    | BIG        | Three       | BalanceInfantry|
-    | BIG        | Four        | BalanceInfantry|
-    | BIG        | Five        | BalanceInfantry|
+    | BIG        | Three       | Impossible     |
+    | BIG        | Four        | Impossible     |
+    | BIG        | Five        | Impossible     |
     | BIG        | Outpost     | Impossible     |
     | BIG        | Sentry      | Impossible     |
     | BIG        | Base        | BaseUnder      |
@@ -387,7 +387,7 @@ std::string RecognitionNode::getUnitType(const std::string& armor_label, const A
   if (ArmorSize::BIG == armor_size)
   {
     if (armor_label == "One") return "Hero";
-    if (armor_label == "Three" || armor_label == "Four" || armor_label == "Five") return "BalanceInfantry";
+    if (armor_label == "Three" || armor_label == "Four" || armor_label == "Five") return "Impossible";
     if (armor_label == "Base") return "BaseUnder";
   }
   else
