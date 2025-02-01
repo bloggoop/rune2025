@@ -65,7 +65,7 @@ namespace rm
  * @return 有返回值时返回结果和时间，无返回值时返回时间
  */
 template<typename Func, typename ...Args>
-auto compute_expense(Func&& func, Args&&...args)
+inline auto compute_expense(Func&& func, Args&&...args)
 {
   using ResultType = decltype(std::invoke(std::forward<Func>(func), std::forward<Args>(args)...));
 
