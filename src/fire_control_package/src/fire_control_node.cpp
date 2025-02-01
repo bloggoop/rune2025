@@ -29,14 +29,6 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
       std::bind(&FireControlNode::tracked_spinning_unitsCallback,
         this,
         std::placeholders::_1));
-  sub_tracker_balance_spinning_units_ =
-    this->create_subscription<rm_msg::TrackedSpinningUnits>(
-      "/tracker/balance_spinning_model/odom_tracked_units",
-      rclcpp::SensorDataQoS(),
-      std::bind(
-        &FireControlNode::tracked_balance_spinning_unitsCallback,
-        this,
-        std::placeholders::_1));
   
   sub_tracker_outpost_spinning_units_ =
     this->create_subscription<rm_msg::TrackedSpinningUnits>(
@@ -192,12 +184,6 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       armor[1] = getArmor(result.hit_state.theta + M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta + M_PI / 2);
       armor[2] = getArmor(result.hit_state.theta + M_PI,     result.hit_state.z1, result.hit_state.r1, result.now_state.theta + M_PI);
       armor[3] = getArmor(result.hit_state.theta - M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta - M_PI / 2);
-    }
-    if (trackType == "BalanceInfantry")
-    {
-      armor_cnt = 2;
-      armor[0] = getArmor(result.hit_state.theta,        result.hit_state.center_z, result.hit_state.r1, result.now_state.theta);
-      armor[1] = getArmor(result.hit_state.theta + M_PI, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta + M_PI);
     }
     if (trackType == "Outpost")
     {
@@ -825,18 +811,6 @@ void FireControlNode::tracked_spinning_unitsCallback(
     if (tracked_units->tracked_units.at(unit_id).is_tracked)
     {
       spinning_target_status_.tracked_units.at(unit_id) = tracked_units->tracked_units.at(unit_id);
-    }
-  }
-}
-void FireControlNode::tracked_balance_spinning_unitsCallback(
-  const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units)
-{
-  // only infantry 3 to 5
-  for (int unit_id = 2; unit_id < 4; ++unit_id)
-  {
-    if (balance_spinning_units->tracked_units.at(unit_id).is_tracked)
-    {
-      spinning_target_status_.tracked_units.at(unit_id) = balance_spinning_units->tracked_units.at(unit_id);
     }
   }
 }
