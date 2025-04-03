@@ -9,14 +9,21 @@ OutpostSpinning_Model::OutpostSpinning_Model(const rclcpp::NodeOptions & options
   RCLCPP_INFO(this->get_logger(), "OutpostTracker node start...");
   declareParams();
   checkParams();
+
+  // Build ROS2 Components
+  const std::string pub_odom_units_topic = get_parameter("pub_odom_units_topic_name").as_string();
+  const std::string pub_odom_tracked_units_topic = get_parameter("pub_odom_tracked_units_topic_name").as_string();
+  const std::string sub_camera_units_topic = get_parameter("sub_camera_units_topic_name").as_string();
+  const std::string sub_odom_units_topic = get_parameter("sub_odom_units_topic_name").as_string();
+  const std::string sub_camera2odom_topic = get_parameter("sub_camera2odom_topic_name").as_string();
   //pub
   pub_odom_units_ =
       this->create_publisher<autoaim_sys_interfaces::msg::Units>(
-      PubOdomUnits_topicname_,
+      pub_odom_units_topic,
       10);
   pub_odom_tracked_units_ =
       this->create_publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>(
-      PubOdomTrackedUnits_topicname_,
+      pub_odom_tracked_units_topic,
       10);
 
   pub_debug_yaw_ =
@@ -29,9 +36,9 @@ OutpostSpinning_Model::OutpostSpinning_Model(const rclcpp::NodeOptions & options
       "debug_id",
       10);
   //sub
-  camera_units_sub_.subscribe(this, SubCameraUnits_topicname_);
-  odom_units_sub_.subscribe(this, SubOdomUnits_topicname_);
-  camera2odom_sub_.subscribe(this, SubCamera2Odom_topicname_);
+  camera_units_sub_.subscribe(this, sub_camera_units_topic);
+  odom_units_sub_.subscribe(this, sub_odom_units_topic);
+  camera2odom_sub_.subscribe(this, sub_camera2odom_topic);
   sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), camera_units_sub_, odom_units_sub_, camera2odom_sub_);
   sync_->registerCallback(&OutpostSpinning_Model::unitsCallback, this);
 

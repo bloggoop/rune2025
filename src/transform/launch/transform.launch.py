@@ -10,7 +10,10 @@ from launch_ros.descriptions import ComposableNode
 from launch_ros.actions import Node
 
 def generate_launch_description():
-    transform_param = {
+    filter_config = os.path.join(
+        get_package_share_directory('tracker'), 'config', 'filter_params.yaml')
+    
+    transform_topic_name = {
         "sub_camera_units_topic_name": "/autoaim/camera/units",
         "pub_odom_units_topic_name": "/autoaim/odom/units",
         "pub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
@@ -20,18 +23,32 @@ def generate_launch_description():
         "target_frame": "odom_frame"
     }
 
-    trasform_node = ComposableNodeContainer(
-        name='trasform_node',
+    transform_node = ComposableNodeContainer(
+        name='transform_node',
         namespace='',
         package='rclcpp_components',
         executable='component_container',
         composable_node_descriptions=[
             ComposableNode(
-                package='transform',
-                plugin='rm::transform::Coordinate',
-                name='Coordinate',
-                parameters=[transform_param],
-                extra_arguments=[{'use_intra_process_comms': False}]
+                package='tracker',
+                plugin='rm::tracker::CV_Model',
+                name='CV_Model',
+                parameters=[filter_config, transform_topic_name],
+                extra_arguments=[{'use_intra_process_comms': True}]
+                ),
+            ComposableNode(
+                package='tracker',
+                plugin='rm::tracker::NormalSpinning_Model',
+                name='NormalSpinning_Model',
+                parameters=[filter_config, transform_topic_name],
+                extra_arguments=[{'use_intra_process_comms': True}]
+                ),
+            ComposableNode(
+                package='tracker',
+                plugin='rm::tracker::OutpostSpinning_Model',
+                name='OutpostSpinning_Model',
+                parameters=[filter_config, transform_topic_name],
+                extra_arguments=[{'use_intra_process_comms': True}]
                 ),
         ],
         output='both',
@@ -39,4 +56,4 @@ def generate_launch_description():
         on_exit=launch.actions.Shutdown()
     )
 
-    return LaunchDescription([trasform_node])
+    return LaunchDescription([transform_node])
