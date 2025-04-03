@@ -16,14 +16,26 @@ Coordinate::Coordinate(const rclcpp::NodeOptions& options)
 {
   RCLCPP_INFO(get_logger(), "Coordinate Transform Node Started...");
 
+  declareParams();
+  loadParams();
+
+  // Build ROS2 Components
+  const std::string sub_camera_units_topic = get_parameter("sub_camera_units_topic_name").as_string();
+  const std::string pub_odom_units_topic   = get_parameter("pub_odom_units_topic_name").as_string();
+  const std::string pub_camera2odom_topic  = get_parameter("pub_camera2odom_topic_name").as_string();
+  const std::string pub_time_match_debug_yaw_topic = get_parameter("pub_debug_time_match_yaw_topic_name").as_string();
+  const std::string pub_time_match_debug_pitch_topic = get_parameter("pub_debug_time_match_pitch_topic_name").as_string();
+  source_frame_                            = get_parameter("source_frame").as_string();
+  target_frame_                            = get_parameter("target_frame").as_string();
+
   pub_odom_units_ =
     this->create_publisher<autoaim_sys_interfaces::msg::Units>(
-      PubOdomUnits_topicname_,
+      pub_odom_units_topic,
       10);
 
   pub_camera2odom_ =
     this->create_publisher<geometry_msgs::msg::TransformStamped>(
-      PubCamera2Odom_topicname_,
+      pub_camera2odom_topic,
       10);
 
   // TF2
@@ -39,12 +51,12 @@ Coordinate::Coordinate(const rclcpp::NodeOptions& options)
   tf2_listener_ =
     std::make_shared<tf2_ros::TransformListener>(*tf2_buffer_);
   // Subscribe
-  units_sub_.subscribe(this, SubCameraUnits_topicname_);
+  units_sub_.subscribe(this, sub_camera_units_topic);
   tf2_filter_ =
       std::make_shared<tf2_ros::MessageFilter<autoaim_sys_interfaces::msg::Units>>(
           units_sub_,
           *tf2_buffer_,
-          "odom_frame",
+          target_frame_,
           100,
           this->get_node_logging_interface(),
           this->get_node_clock_interface(),
@@ -55,11 +67,11 @@ Coordinate::Coordinate(const rclcpp::NodeOptions& options)
   // Debug for Time Match
   pub_debug_time_match_yaw_ =
     this->create_publisher<std_msgs::msg::Float64>(
-      PubTimeMatchDebugYaw_topicname_,
+      pub_time_match_debug_yaw_topic,
       10);
   pub_debug_time_match_pitch_ =
     this->create_publisher<std_msgs::msg::Float64>(
-      PubTimeMatchDebugPitch_topicname_,
+      pub_time_match_debug_pitch_topic,
       10);
 }
 
@@ -79,8 +91,8 @@ void Coordinate::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSh
     {
       camera2odom_transform =
         tf2_buffer_->lookupTransform(
-          "odom_frame",
-          "camera_frame",
+          target_frame_,
+          source_frame_,
           camera_units->header.stamp);
     }
     catch (const tf2::TransformException &ex)
@@ -98,7 +110,7 @@ void Coordinate::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSh
   // Camera Units to Odom Units
   {
     autoaim_sys_interfaces::msg::Units odom_units;
-    odom_units.header.frame_id = "odom_frame";
+    odom_units.header.frame_id = target_frame_;
     odom_units.header.stamp = camera_units->header.stamp;
 
     for (int i = 0; i < 8; ++i)
@@ -142,11 +154,11 @@ void Coordinate::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSh
 
         geometry_msgs::msg::PoseStamped odom_frame_pose;
         odom_frame_pose.header.stamp = camera_units->header.stamp;
-        odom_frame_pose.header.frame_id = "odom_frame";
+        odom_frame_pose.header.frame_id = target_frame_;
 
         try
         {
-          tf2_buffer_->transform(camera_frame_pose, odom_frame_pose, "odom_frame");
+          tf2_buffer_->transform(camera_frame_pose, odom_frame_pose, target_frame_);
         }
         catch (const tf2::TransformException &ex)
         {
@@ -165,11 +177,11 @@ void Coordinate::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSh
 
           geometry_msgs::msg::PoseStamped odom_frame_pose;
           odom_frame_pose.header.stamp = camera_units->header.stamp;
-          odom_frame_pose.header.frame_id = "odom_frame";
+          odom_frame_pose.header.frame_id = target_frame_;
 
           try
           {
-            tf2_buffer_->transform(camera_frame_pose, odom_frame_pose, "odom_frame");
+            tf2_buffer_->transform(camera_frame_pose, odom_frame_pose, target_frame_);
           }
           catch (const tf2::TransformException &ex)
           {
@@ -245,6 +257,58 @@ void Coordinate::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSh
       pub_debug_time_match_yaw_->publish(odom_yaw);
       pub_debug_time_match_pitch_->publish(odom_pitch);
     }
+  }
+}
+
+void Coordinate::declareParams()
+{
+  try
+  {
+    using ParamsMap = std::map<std::string, rclcpp::ParameterValue>;
+    using P = rclcpp::ParameterValue;
+
+    const ParamsMap params{
+      {"sub_camera_units_topic_name",           P("/autoaim/camera/units")},
+      {"pub_odom_units_topic_name",             P("/autoaim/odom/units")},
+      {"pub_camera2odom_topic_name",            P("/autoaim/transform/camera2odom")},
+      {"pub_debug_time_match_yaw_topic_name",   P("/autoaim/debug/odom/yaw")},
+      {"pub_debug_time_match_pitch_topic_name", P("/autoaim/debug/odom/pitch")},
+      {"source_frame",                          P("camera_frame")},
+      {"target_frame",                          P("odom_frame")},
+    };
+
+    declare_parameters("", params);
+  }
+  catch(const rclcpp::exceptions::UninitializedStaticallyTypedParameterException& e)
+  {
+    RCLCPP_ERROR(get_logger(), "Declare Params error: %s", e.what());
+    exit(101);
+  }
+  
+}
+
+void Coordinate::loadParams()
+{
+  try
+  {
+    const auto params_name = list_parameters({}, 1).names;
+    if (params_name.empty())
+    {
+      RCLCPP_ERROR(get_logger(), "No Parameters Loaded.");
+      exit(101);
+    }
+
+    const auto show_params = get_parameters(params_name);
+
+    for (const auto& param : show_params)
+    {
+      RCLCPP_INFO(get_logger(), "%s = %s", param.get_name().c_str(), param.value_to_string().c_str());
+    }
+  }
+  catch(const rclcpp::exceptions::ParameterNotDeclaredException& e)
+  {
+    RCLCPP_ERROR(get_logger(), "Load Params error: %s", e.what());
+    exit(101);
   }
 }
 
