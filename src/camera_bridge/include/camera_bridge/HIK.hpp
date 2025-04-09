@@ -124,6 +124,7 @@ private:
 
   double exposure_time_ = 2000.0;
   double gain_ = 16.0;
+  bool is_use_camera_stamp_ = false;
 
   void record_thread();
   void record_callback(const Frame& frame);

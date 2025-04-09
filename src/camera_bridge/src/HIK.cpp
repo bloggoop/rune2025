@@ -97,6 +97,16 @@ HIK::HIK(const rclcpp::NodeOptions& options)
     configRecord(hCamera_);
   }
 
+  is_use_camera_stamp_ = get_parameter("use_camera_stamp").as_bool();
+  if (is_use_camera_stamp_)
+  {
+    RCLCPP_INFO(get_logger(), "Use camera stamp.");
+  }
+  else
+  {
+    RCLCPP_INFO(get_logger(), "Use system time.");
+  }
+
   const bool use_callback = get_parameter("use_callback").as_bool();
   if (use_callback)
   {
@@ -197,8 +207,16 @@ void HIK::image_callback(const Frame& frame)
   }
 
   p_img_msg->header.frame_id = this->get_name();
-  p_img_msg->header.stamp.nanosec = cap_stamp % 1000'000'000ull;
-  p_img_msg->header.stamp.sec = cap_stamp / 1000'000'000ull;
+  if (is_use_camera_stamp_)
+  {
+    p_img_msg->header.stamp.nanosec = cap_stamp % 1000'000'000ull;
+    p_img_msg->header.stamp.sec = cap_stamp / 1000'000'000ull;
+  }
+  else
+  {
+    p_img_msg->header.stamp = this->now() - std::chrono::microseconds(int64(3*1e3 + exposure_time_*0.5));
+  }
+  
   p_img_msg->is_bigendian = false;
   p_img_msg->width = frame.stFrameInfo.nWidth;
   p_img_msg->height = frame.stFrameInfo.nHeight;
@@ -660,6 +678,7 @@ void HIK::declareParams()
       {"fps",                 P(160.0)},
       {"use_sensor_data_qos", P(false)},
       {"use_callback",        P(false)},
+      {"use_camera_stamp",    P(true)},
       {"ReverseX",            P(false)},
       {"ReverseY",            P(false)},
       {"use_record",          P(false)},
