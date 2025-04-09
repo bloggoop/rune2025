@@ -122,6 +122,9 @@ private:
   std::shared_ptr<cv::Mat> record_image_;
   std::thread record_thread_;
 
+  double exposure_time_ = 2000.0;
+  double gain_ = 16.0;
+
   void record_thread();
   void record_callback(const Frame& frame);
   inline const std::string getNowDate()

@@ -184,6 +184,7 @@ void HIK::image_callback(const Frame& frame)
   }
 
   cap_stamp = dev_stamp + device_to_host_;
+  cap_stamp -= int64(3*1e3 + exposure_time_*0.5) * 1000ull; // 3ms delay + exposure time(us) / 2
   last_device_stamp_ = dev_stamp;
   RCLCPP_DEBUG(get_logger(), "id: %d, dt: %lf ms", frame.stFrameInfo.nFrameNum, (cap_stamp - last_cap_stamp_) / 1e6);
   last_cap_stamp_ = cap_stamp;
@@ -528,13 +529,13 @@ void HIK::configCamera(void *hCamera, MV_CC_DEVICE_INFO *device_info)
   MV_CC_SetEnumValue(hCamera, "ExposureAuto", MV_EXPOSURE_AUTO_MODE_OFF);
   MV_CC_SetEnumValue(hCamera, "ExposureMode", MV_EXPOSURE_MODE_TIMED);
 
-  const double expo_us = get_parameter("exposure_time").as_double();
-  MV_CC_SetFloatValue(hCamera, "ExposureTime", expo_us);
+  exposure_time_ = get_parameter("exposure_time").as_double();
+  MV_CC_SetFloatValue(hCamera, "ExposureTime", exposure_time_);
 
   MV_CC_SetEnumValue(hCamera, "GainAuto", MV_GAIN_MODE_OFF);
 
-  const double gain_db = get_parameter("gain").as_double();
-  MV_CC_SetFloatValue(hCamera, "Gain", gain_db);
+  gain_ = get_parameter("gain").as_double();
+  MV_CC_SetFloatValue(hCamera, "Gain", gain_);
 
   // 需要设置设备图像缓存大小, 因为软触发的异步取图会有图像堆积
   MV_CC_SetImageNodeNum(hCamera, 1);
@@ -617,6 +618,7 @@ rcl_interfaces::msg::SetParametersResult HIK::parametersCallback(const std::vect
     const auto parameter_value = parameter.as_double();
     if ("exposure_time" == parameter_name)
     {
+      exposure_time_ = parameter_value;
       const int nRet = MV_CC_SetFloatValue(hCamera_, "ExposureTime", parameter_value);
       if (MV_OK != nRet)
       {
@@ -626,6 +628,7 @@ rcl_interfaces::msg::SetParametersResult HIK::parametersCallback(const std::vect
     }
     else if ("gain" == parameter_name)
     {
+      gain_ = parameter_value;
       const int nRet = MV_CC_SetFloatValue(hCamera_, "Gain", parameter_value);
       if (MV_OK != nRet)
       {
