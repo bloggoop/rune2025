@@ -15,26 +15,37 @@ void CV_Model::declareParams()
 {
   try
   {
-    debug_ = this->declare_parameter<bool>("debug", false);
-    this->declare_parameter<double>("cv_model_chi_square_threshold", 0.0);
-    this->declare_parameter<double>("cv_model_process_sigma_x", 0.0);
-    this->declare_parameter<double>("cv_model_process_sigma_y", 0.0);
-    this->declare_parameter<double>("cv_model_process_sigma_z", 0.0);
-    this->declare_parameter<double>("cv_model_measurement_sigma_x", 0.0);
-    this->declare_parameter<double>("cv_model_measurement_sigma_phi", 0.0);
-    this->declare_parameter<double>("cv_model_measurement_sigma_theta", 0.0);
-    this->declare_parameter<double>("cv_model_one_armor_chi_square_threshold", 0.0);
-    this->declare_parameter<double>("cv_model_three_armor_chi_square_threshold", 0.0);
-    this->declare_parameter<double>("cv_model_four_armor_chi_square_threshold", 0.0);
+    using ParamsMap = std::map<std::string, rclcpp::ParameterValue>;
+    using P = rclcpp::ParameterValue;
 
+    const ParamsMap params{
+      {"debug",                                     P(false)},
+      {"cv_model_chi_square_threshold",             P(0.0)},
+      {"cv_model_process_sigma_x",                  P(0.0)},
+      {"cv_model_process_sigma_y",                  P(0.0)},
+      {"cv_model_process_sigma_z",                  P(0.0)},
+      {"cv_model_measurement_sigma_x",              P(0.0)},
+      {"cv_model_measurement_sigma_phi",            P(0.0)},
+      {"cv_model_measurement_sigma_theta",          P(0.0)},
+      {"cv_model_one_armor_chi_square_threshold",   P(0.0)},
+      {"cv_model_three_armor_chi_square_threshold", P(0.0)},
+      {"cv_model_four_armor_chi_square_threshold",  P(0.0)},
+      {"pub_odom_units_topic_name",                 P("")},
+      {"pub_odom_tracked_units_topic_name",         P("")},
+      {"sub_camera_units_topic_name",               P("")},
+      {"sub_odom_units_topic_name",                 P("")},
+      {"sub_camera2odom_topic_name",                P("")},
+      {"debug_topic",                               P("")}
+    };
 
-    // SubUnits_topicname_ = this->declare_parameter<std::string>("sub_units_topic_name", "");
-    PubOdomUnits_topicname_ = this->declare_parameter<std::string>("pub_odom_units_topic_name", "");
-    PubOdomTrackedUnits_topicname_ = this->declare_parameter<std::string>("pub_odom_tracked_units_topic_name", "");
+    declare_parameters("", params);
+
+    debug_ = this->get_parameter("debug").as_bool();
   }
   catch (const rclcpp::exceptions::UninitializedStaticallyTypedParameterException& e)
   {
     RCLCPP_ERROR(this->get_logger(), "Declare Params error: %s", e.what());
+    exit(101);
   }
 }
 
@@ -51,41 +62,24 @@ void CV_Model::checkParams()
 {
   try
   {
-    std::vector<rclcpp::Parameter> show_params = this->get_parameters(
-      {"debug",
-       "cv_model_chi_square_threshold",
-       "cv_model_one_armor_chi_square_threshold",
-       "cv_model_three_armor_chi_square_threshold",
-       "cv_model_four_armor_chi_square_threshold",
-       "cv_model_process_sigma_x",
-       "cv_model_process_sigma_y",
-       "cv_model_process_sigma_z",
-       "cv_model_measurement_sigma_x",
-       "cv_model_measurement_sigma_theta",
-       "cv_model_measurement_sigma_phi",
-      //  "sub_units_topic_name",
-       "pub_odom_units_topic_name",
-       "pub_odom_tracked_units_topic_name"});
-
-    for (const auto & param : show_params)
+    const auto params_name = list_parameters({}, 1).names;
+    if (params_name.empty())
     {
-      if ("double" == param.get_type_name())
-      {
-        RCLCPP_INFO(this->get_logger(), "%s = %f", param.get_name().c_str(), param.as_double());
-      }
-      else if ("bool" == param.get_type_name())
-      {
-        RCLCPP_INFO(this->get_logger(), "%s = %d", param.get_name().c_str(), param.as_bool());
-      }
-      else if ("string" == param.get_type_name())
-      {
-        RCLCPP_INFO(this->get_logger(), "%s = %s", param.get_name().c_str(), param.as_string().c_str());
-      }
+      RCLCPP_ERROR(get_logger(), "No Parameters Loaded.");
+      exit(101);
+    }
+
+    const auto show_params = get_parameters(params_name);
+
+    for (const auto& param : show_params)
+    {
+      RCLCPP_INFO(get_logger(), "%s = %s", param.get_name().c_str(), param.value_to_string().c_str());
     }
   }
-  catch (const rclcpp::exceptions::ParameterNotDeclaredException& e)
+  catch(const rclcpp::exceptions::ParameterNotDeclaredException& e)
   {
-    RCLCPP_ERROR(this->get_logger(), "Load Params error: %s", e.what());
+    RCLCPP_ERROR(get_logger(), "Load Params error: %s", e.what());
+    exit(101);
   }
 }
 } // namespace rm::tracker
