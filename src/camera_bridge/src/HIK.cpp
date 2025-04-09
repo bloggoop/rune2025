@@ -649,23 +649,30 @@ void HIK::declareParams()
 {
   try
   {
-    declare_parameter("exposure_time", 2000.0);
-    declare_parameter("gain", 16.0);
-    declare_parameter("camera_acsn", "null");
-    declare_parameter("camera_namespace", "null");
-    declare_parameter("fps", 160.0);
-    declare_parameter("use_sensor_data_qos", false);
-    declare_parameter("use_callback", false);
-    declare_parameter("ReverseX", false);
-    declare_parameter("ReverseY", false);
-    declare_parameter("use_record", false);
-    declare_parameter("record_fps", 30);
-    declare_parameter("record_quality", 80);
-    declare_parameter("reserve_storage", 40.0);
+    using ParamsMap = std::map<std::string, rclcpp::ParameterValue>;
+    using P = rclcpp::ParameterValue;
+
+    const ParamsMap params{
+      {"exposure_time",       P(2000.0)},
+      {"gain",                P(16.0)},
+      {"camera_acsn",         P("null")},
+      {"camera_namespace",    P("null")},
+      {"fps",                 P(160.0)},
+      {"use_sensor_data_qos", P(false)},
+      {"use_callback",        P(false)},
+      {"ReverseX",            P(false)},
+      {"ReverseY",            P(false)},
+      {"use_record",          P(false)},
+      {"record_fps",          P(30)},
+      {"record_quality",      P(80)},
+      {"reserve_storage",     P(40.0)}
+    };
+
+    declare_parameters("", params);
   }
-  catch(const rclcpp::exceptions::InvalidParameterTypeException& e)
+  catch(const std::runtime_error& e)
   {
-    RCLCPP_ERROR(get_logger(), "Declare Params error: %s", e.what());
+    RCLCPP_FATAL(get_logger(), "Declare Params error: %s", e.what());
     exit(101);
   }
 }
@@ -674,36 +681,23 @@ void HIK::checkParams()
 {
   try
   {
-    const std::vector<rclcpp::Parameter> show_params = get_parameters({
-      "exposure_time",
-      "gain",
-      "camera_acsn",
-      "camera_namespace",
-      "fps",
-      "use_sensor_data_qos",
-      "use_callback",
-      "ReverseX",
-      "ReverseY",
-      "use_record",
-      "record_fps",
-      "record_quality",
-      "reserve_storage"});
+    const auto params_name = list_parameters({}, 1).names;
+    if (params_name.empty())
+    {
+      RCLCPP_ERROR(get_logger(), "No Parameters Loaded.");
+      exit(101);
+    }
 
-    std::stringstream ss;
-    ss << "Params:\n";
-    ss << std::left << std::setw(20) << "Parameter Name" << "Value\n";
-    ss << std::string(40, '-') << "\n"; // 打印分隔线
+    const auto show_params = get_parameters(params_name);
+
     for (const auto& param : show_params)
     {
-      ss << std::left << std::setw(20)
-         << param.get_name() 
-         << param.value_to_string() << "\n";
+      RCLCPP_INFO(get_logger(), "%s = %s", param.get_name().c_str(), param.value_to_string().c_str());
     }
-    RCLCPP_INFO(get_logger(), "%s", ss.str().c_str());
   }
-  catch (const rclcpp::exceptions::ParameterNotDeclaredException & e)
+  catch(const std::runtime_error& e)
   {
-    RCLCPP_ERROR(get_logger(), "Load Params error: %s", e.what());
+    RCLCPP_FATAL(get_logger(), "Load Params error: %s", e.what());
     exit(101);
   }
 }
