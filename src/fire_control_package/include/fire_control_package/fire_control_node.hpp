@@ -84,6 +84,16 @@ class FireControlNode : public rclcpp::Node
     Infantry: 2
   */
   static constexpr int ROBOT_TYPE = 2;
+  std::vector<std::array<double, 3>> select_trajectory_armor{};
+  std::vector<std::pair<double, double>> select_armor{};
+  std::vector<std::array<double, 3>> select_yaw{};
+  std::vector<std::vector<std::pair<double, double>>> armor_yaw_data{};//储存四块云台yaw的数据
+  std::vector<std::vector<std::pair<double, double>>> gimbal_yaw_data{};//储存四块装甲板yaw的数据
+  std::vector<std::array<double, 3>> select_pitch;
+  std::vector<std::pair<double, double>> armor_r;
+  rclcpp::Time test_time; //获取角度开始时间
+  int next_armor_id = 0;
+  int compare_id = 0;
   struct EulerAngle
   {
     double roll;
@@ -133,6 +143,7 @@ class FireControlNode : public rclcpp::Node
     autoaim_sys_interfaces::msg::SpinningState hit_state{};
     autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state{}; // 瞄准的装甲板当前时刻的状态
     autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state{}; // 瞄准的装甲板击中时刻的状态
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_predict_state{};
     rclcpp::Time observe_stamp{};
     rclcpp::Time now_stamp{};
     rclcpp::Time hit_stamp{};
@@ -271,12 +282,15 @@ private:
   std::shared_ptr<BulletSolve>            bullet_solve_;
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
+  void get_yaw_queue(rm_msg::TrackedSpinningUnits spinning_target_status_,int unit_id);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
   void tracked_balance_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units);
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
   void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
   void invincible_stateCallback(const rm_msg::InvincibleState::ConstSharedPtr& invincible_states);
   void updateLockId();
+  double get_yaw(rclcpp::Time time);
+  double get_pitch(rclcpp::Time time);
   int getLockIdForSentry
   (int last_lock_id,
    const rclcpp::Time& now_stamp,

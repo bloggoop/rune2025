@@ -825,20 +825,197 @@ void FireControlNode::tracked_spinning_unitsCallback(
     if (tracked_units->tracked_units.at(unit_id).is_tracked)
     {
       spinning_target_status_.tracked_units.at(unit_id) = tracked_units->tracked_units.at(unit_id);
+      get_yaw_queue(spinning_target_status_,unit_id);
     }
   }
 }
-void FireControlNode::tracked_balance_spinning_unitsCallback(
-  const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units)
-{
-  // only infantry 3 to 5
-  for (int unit_id = 2; unit_id < 4; ++unit_id)
-  {
-    if (balance_spinning_units->tracked_units.at(unit_id).is_tracked)
-    {
-      spinning_target_status_.tracked_units.at(unit_id) = balance_spinning_units->tracked_units.at(unit_id);
-    }
+void FireControlNode::get_yaw_queue(rm_msg::TrackedSpinningUnits spinning_target_status_,int unit_id)
+{ 
+  
+  next_armor_id = -1;
+  compare_id = -1;
+  select_armor.clear();   
+  select_yaw.clear();
+  select_pitch.clear();
+  armor_r.clear();
+  armor_yaw_data.clear();  
+  gimbal_yaw_data.clear();
+  select_trajectory_armor.clear();
+  size_t num_armors = 4;   
+  size_t num_samples = 1000;
+  armor_yaw_data.reserve(num_armors);
+  gimbal_yaw_data.reserve(num_armors);
+  select_trajectory_armor.reserve(num_armors);
+  select_armor.reserve(num_samples);
+  select_yaw.reserve(num_samples);
+  select_pitch.reserve(num_samples);
+  armor_r.reserve(num_samples);
+  for (size_t i = 0; i < num_armors; ++i) {
+    std::vector<std::pair<double, double>> inner_vector;
+    inner_vector.reserve(num_samples);
+    armor_yaw_data.push_back(inner_vector);
+    gimbal_yaw_data.push_back(inner_vector);
   }
+  SpinResultUnit result;
+  const auto trackType = spinning_target_status_.tracked_units.at(unit_id).unit_type;
+  result.observe_state = spinning_target_status_.tracked_units.at(unit_id).spinning_state;
+  result.observe_stamp = spinning_target_status_.tracked_units.at(unit_id).header.stamp;
+  result.now_stamp = this->now();
+  const double observe_2_now = (result.now_stamp - result.observe_stamp).seconds();
+  result.now_state = updateSpinStatus(result.observe_state, observe_2_now);
+  {  // 粗预测
+  const double now_2_fire = shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time;
+  const auto fire_state = updateSpinStatus(result.now_state, now_2_fire);
+  const double horizontal_center_dist = std::sqrt(
+  fire_state.center_x * fire_state.center_x +
+  fire_state.center_y * fire_state.center_y);
+  bullet_solve_->bulletCompensation(
+    horizontal_center_dist,
+    fire_state.z1,
+    0,
+    shoot_params_.bullet_speed,
+    result.bullet_flight_time);
+  }
+  { 
+
+  Eigen::Vector<double, 5> armor[4];
+  int armor_cnt = 0;
+  const double now_2_hit = shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time + result.bullet_flight_time;
+  result.hit_state = updateSpinStatus(result.now_state, now_2_hit);
+  const auto getArmor = [&result](double angle, double z, double r, double orgAngle)
+  {
+  r = std::clamp(r, 0., 1.);
+  return Eigen::Vector<double, 5>(
+    result.hit_state.center_x - r * std::cos(angle),
+    result.hit_state.center_y - r * std::sin(angle),
+    z,
+    r,
+    orgAngle);
+   };
+  if (
+  trackType == "Hero" ||
+  trackType == "Engineer" ||
+  trackType == "Sentry" ||
+  trackType == "ODWInfantry")
+  {
+  armor_cnt = 4;
+  armor[0] = getArmor(result.hit_state.theta,            result.hit_state.z1, result.hit_state.r1, result.now_state.theta);
+  armor[1] = getArmor(result.hit_state.theta + M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta + M_PI / 2);
+  armor[2] = getArmor(result.hit_state.theta + M_PI,     result.hit_state.z1, result.hit_state.r1, result.now_state.theta + M_PI);
+  armor[3] = getArmor(result.hit_state.theta - M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta - M_PI / 2);
+  }
+  if (trackType == "Outpost")
+   {
+   armor_cnt = 3;
+   armor[0] = getArmor(result.hit_state.theta,                result.hit_state.center_z, result.hit_state.r1, result.now_state.theta);
+   armor[1] = getArmor(result.hit_state.theta + M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta + M_PI * 2 / 3);
+   armor[2] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
+   }
+   test_time =this->now();
+   for (double  i =0.0 ;i< 5.0;i +=0.01)
+   {
+    int x = i *100;
+    rclcpp::Time  each_yaw_time = this->now();
+    constexpr int steps_num = 2;
+    Eigen::Vector3d aim_position{}; 
+    for (int step = 0; step < steps_num; ++step)
+     { 
+     const double now_2_hit = result.bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time;
+     result.aim_armor_hit_state = updateSpinStatus(result.now_state, now_2_hit);
+     }
+    result.aim_armor_hit_predict_state = updateSpinStatus(result.aim_armor_hit_state,i);
+     for (int armor_id = 0; armor_id < 4; ++armor_id)
+     {
+     double yaw;
+     if( armor_id == 3)
+      {
+        yaw =result.aim_armor_hit_predict_state.theta - M_PI / 2;
+     
+      }
+     else 
+      {
+        yaw = result.aim_armor_hit_predict_state.theta + armor_id * M_PI / 2;
+      }
+     if (yaw >= M_PI) 
+      {
+      yaw = yaw - 2*M_PI;
+      }
+    armor_yaw_data[armor_id].emplace_back(x,yaw);
+    const auto& s = result.aim_armor_hit_predict_state;
+    aim_position.x() = s.center_x - armor[armor_id][3] * cos(yaw);
+    aim_position.y() = s.center_y - armor[armor_id][3] * sin(yaw);
+    aim_position.z() = armor[armor_id][2];
+    const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
+    double pitch = bullet_solve_->bulletCompensation(
+    horizontal_dist, aim_position.z(), 0, shoot_params_.bullet_speed, result.bullet_flight_time);
+    gimbal_yaw_data[armor_id].emplace_back(x,std::atan2(aim_position.y(), aim_position.x()));
+    Eigen::Vector2d tarVec(result.aim_armor_hit_predict_state.center_x, result.aim_armor_hit_predict_state.center_y);
+    Eigen::Vector2d armorVec(aim_position.x(), aim_position.y());
+    armorVec = tarVec - armorVec;
+    tarVec.normalize(), armorVec.normalize();
+    const double rltA = acos(tarVec.dot(armorVec));
+    if((rltA>= -M_PI/4 ) && (rltA <= M_PI/4))
+
+      {
+        if(compare_id != armor_id)
+        {
+          next_armor_id ++;
+          compare_id = armor_id;
+        }
+      // select_armor.emplace_back(i,std::atan2(aim_position.y(), aim_position.x()));
+      select_trajectory_armor.emplace_back(std::array<double, 3>{i, std::atan2(aim_position.y(), aim_position.x()), static_cast<double>(next_armor_id)});
+      select_yaw.emplace_back(std::array<double, 3>{i, yaw, static_cast<double>(next_armor_id)});
+      select_pitch.emplace_back(std::array<double, 3>{i, pitch, static_cast<double>(next_armor_id)});
+      armor_r.emplace_back(x,armor[armor_id][3]);
+
+      }
+    
+     }
+   } 
+  }
+}
+double linearInterpolation(double x0, double y0, double x1, double y1, double x) {
+  return y0 + (y1 - y0) * (x - x0) / (x1 - x0);
+}
+double FireControlNode::get_yaw(rclcpp::Time time)
+{ 
+  auto& data = select_trajectory_armor;
+  auto it= std::lower_bound(data.begin(), data.end(), (time-test_time).seconds(),
+        [](const std::array<double, 3>& a, double b) {
+            return a[0] < b;
+        });
+  auto right_time = it;
+  auto left_time = it -1;
+  const auto& left_data = *left_time;   
+  const auto& right_data = *right_time; 
+  double x0 = left_data[0]; 
+  double y0 = left_data[1];  
+  double id_0 = left_data[2];
+  double x1 = right_data[0]; 
+  double y1 = right_data[1]; 
+  double id_1 = right_data[2];
+  if(id_1 != id_0) return y0;
+  else return linearInterpolation(x0,y0,x1,y1,(time-test_time).seconds());
+}
+double FireControlNode::get_pitch(rclcpp::Time time)
+{ 
+  auto& data = select_pitch;
+  auto it= std::lower_bound(data.begin(), data.end(), (time-test_time).seconds(),
+        [](const std::array<double, 3>& a, double b) {
+            return a[0] < b;
+        });
+  auto right_time = it;
+  auto left_time = it -1;
+  const auto& left_data = *left_time;   
+  const auto& right_data = *right_time; 
+  double x0 = left_data[0];  
+  double y0 = left_data[1];  
+  double id_0 = left_data[2];
+  double x1 = right_data[0]; 
+  double y1 = right_data[1]; 
+  double id_1 = right_data[2];
+  if(id_1 != id_0) return y0;
+  else return linearInterpolation(x0,y0,x1,y1,(time-test_time).seconds());
 }
 void FireControlNode::tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units)
 {
