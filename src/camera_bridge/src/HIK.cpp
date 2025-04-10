@@ -124,8 +124,17 @@ HIK::HIK(const rclcpp::NodeOptions& options)
       [this](){ while (rclcpp::ok()) { this->capture(); } });
   }
 
-  image_customer_ = std::thread(
+  is_use_queue_ = get_parameter("use_queue").as_bool();
+  if (is_use_queue_)
+  {
+    image_customer_ = std::thread(
       [this](){ while (rclcpp::ok()) { this->image_customer(); } });
+    RCLCPP_INFO(get_logger(), "Queue buff Mode.");
+  }
+  else
+  {
+    RCLCPP_INFO(get_logger(), "Direct Mode.");
+  }
 
   RCLCPP_DEBUG(get_logger(), "Regist exception callback");
   if (MV_OK != MV_CC_RegisterExceptionCallBack(hCamera_, exception_callback_static, this))
@@ -168,7 +177,15 @@ void __stdcall HIK::image_callback_ex(unsigned char *pData, MV_FRAME_OUT_INFO_EX
   
   frame.pBufAddr = std::make_unique<unsigned char[]>(frame.stFrameInfo.nFrameLen);
   std::copy_n(pData, frame.stFrameInfo.nFrameLen, frame.pBufAddr.get());
-  frame_queue_.try_enqueue(std::move(frame));
+  
+  if (is_use_queue_)
+  {
+    frame_queue_.try_enqueue(std::move(frame));
+  }
+  else
+  {
+    node->image_callback(frame);
+  }
 }
 
 void HIK::image_callback(const Frame& frame)
@@ -636,6 +653,7 @@ void HIK::declareParams()
       {"fps",                 P(160.0)},
       {"use_sensor_data_qos", P(false)},
       {"use_callback",        P(false)},
+      {"use_queue",           P{false}},
       {"use_camera_stamp",    P(true)},
       {"ReverseX",            P(false)},
       {"ReverseY",            P(false)},

@@ -50,6 +50,7 @@ def generate_launch_description():
       "ReverseX": True,
       "ReverseY": True,
       "use_callback": False,
+      "use_queue": True,
       "use_camera_stamp": True,
       "use_record": False,
       "record_fps": 10,

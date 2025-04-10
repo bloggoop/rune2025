@@ -123,6 +123,7 @@ private:
   double exposure_time_ = 2000.0;
   double gain_ = 16.0;
   bool is_use_camera_stamp_ = false;
+  bool is_use_queue_ = false;
 
   void record_thread();
   inline const std::string getNowDate()
