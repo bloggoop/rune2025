@@ -199,32 +199,49 @@ void HIK::image_callback(const Frame& frame)
   RCLCPP_DEBUG(get_logger(), "id: %d, dt: %lf ms", frame.stFrameInfo.nFrameNum, (cap_stamp - last_cap_stamp_) / 1e6);
   last_cap_stamp_ = cap_stamp;
 
-  sensor_msgs::msg::Image::UniquePtr p_img_msg = std::make_unique<sensor_msgs::msg::Image>();
-  if (UNLIKELY(frame.stFrameInfo.nFrameLen > p_img_msg->data.max_size()))
+  // COW: detach on Writing
+  {
+    sensor_msgs::msg::Image::SharedPtr old_img_msg = std::atomic_load(&img_msg_);
+    if (!img_msg_.unique())
+    {
+      sensor_msgs::msg::Image::SharedPtr new_img_msg = std::make_shared<sensor_msgs::msg::Image>(*old_img_msg);
+      bool is_exchanged = false;
+      do
+      {
+        old_img_msg = std::atomic_load(&img_msg_);
+        if (old_img_msg.unique())
+        {
+          break;
+        }
+        is_exchanged = std::atomic_compare_exchange_strong(&img_msg_, &old_img_msg, new_img_msg);
+      } while (!is_exchanged);
+    }
+  }
+  if (UNLIKELY(frame.stFrameInfo.nFrameLen > img_msg_->data.max_size()))
   {
     RCLCPP_ERROR_ONCE(get_logger(), "image bytes exceed max available size");
     return;
   }
 
-  p_img_msg->header.frame_id = this->get_name();
+  img_msg_->header.frame_id = this->get_name();
   if (is_use_camera_stamp_)
   {
-    p_img_msg->header.stamp.nanosec = cap_stamp % 1000'000'000ull;
-    p_img_msg->header.stamp.sec = cap_stamp / 1000'000'000ull;
+    img_msg_->header.stamp.nanosec = cap_stamp % 1000'000'000ull;
+    img_msg_->header.stamp.sec = cap_stamp / 1000'000'000ull;
   }
   else
   {
-    p_img_msg->header.stamp = this->now() - std::chrono::microseconds(int64(3*1e3 + exposure_time_*0.5));
+    img_msg_->header.stamp = this->now() - std::chrono::microseconds(int64(3*1e3 + exposure_time_*0.5));
   }
   
-  p_img_msg->is_bigendian = false;
-  p_img_msg->width = frame.stFrameInfo.nWidth;
-  p_img_msg->height = frame.stFrameInfo.nHeight;
+  img_msg_->is_bigendian = false;
+  img_msg_->width = frame.stFrameInfo.nWidth;
+  img_msg_->height = frame.stFrameInfo.nHeight;
 
   try
   {
-    p_img_msg->step = frame.stFrameInfo.nWidth * step_coef_.at(pixel_format_);
-    p_img_msg->encoding = image_encodings_.at(pixel_format_);
+    img_msg_->step = frame.stFrameInfo.nWidth * step_coef_.at(pixel_format_);
+    img_msg_->encoding = image_encodings_.at(pixel_format_);
   }
   catch(const std::exception& e)
   {
@@ -232,7 +249,7 @@ void HIK::image_callback(const Frame& frame)
     return;
   }
 
-  p_img_msg->data.resize(p_img_msg->height * p_img_msg->step);
+  img_msg_->data.resize(img_msg_->height * img_msg_->step);
 
   // convert camera image to User need
   MV_CC_PIXEL_CONVERT_PARAM convert_param{};
@@ -242,17 +259,17 @@ void HIK::image_callback(const Frame& frame)
   convert_param.pSrcData = frame.pBufAddr.get();
   convert_param.nSrcDataLen = frame.stFrameInfo.nFrameLen;
   convert_param.enDstPixelType = pixel_format_;
-  convert_param.pDstBuffer = p_img_msg->data.data();
-  convert_param.nDstBufferSize = static_cast<unsigned int>(p_img_msg->data.size());
+  convert_param.pDstBuffer = img_msg_->data.data();
+  convert_param.nDstBufferSize = static_cast<unsigned int>(img_msg_->data.size());
 
   MV_CC_ConvertPixelType(hCamera_, &convert_param);
-  if (convert_param.nDstLen < p_img_msg->data.size())
+  if (convert_param.nDstLen < img_msg_->data.size())
   {
     RCLCPP_ERROR(get_logger(), "nFrameLen < data.size(), len=%d", convert_param.nDstLen);
     return;
   }
 
-  pub_image_.publish(std::move(p_img_msg), camera_info_);
+  pub_image_.publish(img_msg_, camera_info_);
 }
 
 void HIK::image_customer()
@@ -266,33 +283,18 @@ void HIK::image_customer()
     RCLCPP_WARN(get_logger(), "Queue is full: %ld", frame_queue_.size_approx());
   }
 
-  std::future<void> res1 = std::async(
-    std::launch::async,
-    [this](const Frame& frame){ this->image_callback(frame); },
-    std::ref(frame));
-
-  const auto now_cap_stamp = std::chrono::high_resolution_clock::now();
-  const auto duration = std::chrono::duration_cast<std::chrono::duration<double>>(now_cap_stamp - last_record_cap_stamp_);
-  if(duration.count() >= 1.0 / record_fps_)
-  {
-    last_record_cap_stamp_ = now_cap_stamp;
-    std::future<void> res2 = std::async(
-      std::launch::async,
-      [this](const Frame& frame){ this->record_callback(frame); },
-      std::ref(frame));
-  }
+  this->image_callback(frame);
 }
 
 void HIK::record_thread()
 {
   using namespace std::chrono_literals;
-  std::this_thread::sleep_for(1s);
+  rclcpp::sleep_for(1s);
 
   while (rclcpp::ok())
   {
     const std::string video_file_path = record_path_ + getNowDate() + ".mp4";
-    cv::VideoWriter recorder;
-    recorder.open(
+    recorder_.open(
       video_file_path,
       cv::CAP_ANY,
       cv::VideoWriter::fourcc('m', 'p', '4', 'v'),
@@ -300,7 +302,7 @@ void HIK::record_thread()
       video_size_,
       true);
     
-    if (!recorder.isOpened())
+    if (!recorder_.isOpened())
     {
       RCLCPP_ERROR_ONCE(this->get_logger(), "Failed to open video file for recording.");
       std::this_thread::sleep_for(1s);
@@ -318,76 +320,31 @@ void HIK::record_thread()
     auto start_stamp = std::chrono::high_resolution_clock::now();
     while (rclcpp::ok())
     {
-      std::unique_lock<std::mutex> lock(record_mtx_);
-      record_cv_.wait(lock, [this] { return is_ready_to_record_.load(); });
-      is_ready_to_record_.store(false);
-
-      recorder.write(*record_image_);
+      const auto now_cap_stamp = std::chrono::high_resolution_clock::now();
+      const auto duration = std::chrono::duration_cast<std::chrono::duration<double>>(now_cap_stamp - last_record_cap_stamp_);
+      
+      if(duration.count() >= 1.0 / record_fps_)
+      {
+        sensor_msgs::msg::Image::SharedPtr img_msg = std::atomic_load(&img_msg_);
+        if (img_msg->data.empty())
+        {
+          RCLCPP_WARN(get_logger(), "Image data is empty.");
+          continue;
+        }
+        record_image_.data = img_msg->data.data();
+        recorder_ << record_image_;
+        last_record_cap_stamp_ = now_cap_stamp;
+      }
 
       const auto now_stamp = std::chrono::high_resolution_clock::now();      
       if ((now_stamp - start_stamp) > 15s)
       {
         start_stamp = now_stamp;
-        recorder.release();
+        recorder_.release();
         break;
       }
     }
   }  
-}
-
-void HIK::record_callback(const Frame& frame)
-{
-  sensor_msgs::msg::Image::SharedPtr p_img_msg = std::make_shared<sensor_msgs::msg::Image>();
-  if (UNLIKELY(frame.stFrameInfo.nFrameLen > p_img_msg->data.max_size()))
-  {
-    RCLCPP_ERROR_ONCE(get_logger(), "image bytes exceed max available size");
-    return;
-  }
-
-  p_img_msg->header.frame_id = this->get_name();
-  p_img_msg->header.stamp = this->now();
-  p_img_msg->is_bigendian = false;
-  p_img_msg->width = frame.stFrameInfo.nWidth;
-  p_img_msg->height = frame.stFrameInfo.nHeight;
-
-  try
-  {
-    p_img_msg->step = frame.stFrameInfo.nWidth * step_coef_.at(pixel_format_);
-    p_img_msg->encoding = image_encodings_.at(pixel_format_);
-  }
-  catch(const std::exception& e)
-  {
-    RCLCPP_ERROR(get_logger(), "Image encoding error: %s", e.what());
-    return;
-  }
-
-  p_img_msg->data.resize(p_img_msg->height * p_img_msg->step);
-
-  // convert camera image to User need
-  MV_CC_PIXEL_CONVERT_PARAM convert_param{};
-  convert_param.nWidth = frame.stFrameInfo.nWidth;
-  convert_param.nHeight = frame.stFrameInfo.nHeight;
-  convert_param.enSrcPixelType = frame.stFrameInfo.enPixelType;
-  convert_param.pSrcData = frame.pBufAddr.get();
-  convert_param.nSrcDataLen = frame.stFrameInfo.nFrameLen;
-  convert_param.enDstPixelType = pixel_format_;
-  convert_param.pDstBuffer = p_img_msg->data.data();
-  convert_param.nDstBufferSize = static_cast<unsigned int>(p_img_msg->data.size());
-
-  MV_CC_ConvertPixelType(hCamera_, &convert_param);
-
-  if (convert_param.nDstLen < p_img_msg->data.size())
-  {
-    RCLCPP_ERROR(get_logger(), "nFrameLen < data.size(), len=%d", convert_param.nDstLen);
-    return;
-  }
-
-  {
-    std::lock_guard<std::mutex> lock(record_mtx_);
-    record_image_ = std::make_shared<cv::Mat>(cv_bridge::toCvShare(p_img_msg)->image);
-    is_ready_to_record_.store(true);
-    record_cv_.notify_one();
-  }
 }
 
 double HIK::getAvailableStorageInGB()
@@ -582,6 +539,7 @@ void HIK::configRecord(void *hCamera)
   MV_CC_GetIntValue(hCamera, "Width", &image_width);
   MV_CC_GetIntValue(hCamera, "Height", &image_height);
   video_size_ = cv::Size(image_width.nCurValue, image_height.nCurValue);
+  record_image_ = cv::Mat(video_size_,CV_8UC3);
 
   record_fps_ = get_parameter("record_fps").as_int();
   if (record_fps_ <= 0)
@@ -736,6 +694,7 @@ HIK::~HIK()
   if (record_thread_.joinable() || is_use_record_)
   {
     record_thread_.join();
+    recorder_.release();
   }
 
   if (hCamera_ != nullptr)
