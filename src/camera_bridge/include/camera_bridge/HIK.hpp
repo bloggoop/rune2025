@@ -111,7 +111,6 @@ private:
 
   bool is_use_record_ = false;
   int record_fps_ = 30;
-  int record_quality_ = 80;
   double reserve_storage_ = 40.0;
   std::string record_path_;
   std::chrono::high_resolution_clock::time_point last_record_cap_stamp_;

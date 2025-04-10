@@ -564,12 +564,6 @@ void HIK::configRecord(void *hCamera)
     RCLCPP_ERROR(get_logger(), "Invalid record_fps: %d, use default: 30", record_fps_);
     record_fps_ = 30;
   }
-  record_quality_ = get_parameter("record_quality").as_int();
-  if (record_quality_ <= 0)
-  {
-    RCLCPP_ERROR(get_logger(), "Invalid record_quality: %d, use default: 80%%", record_quality_);
-    record_quality_ = 80;
-  }
 
   reserve_storage_ = get_parameter("reserve_storage").as_double();
   if (reserve_storage_ <= 0)
@@ -659,7 +653,6 @@ void HIK::declareParams()
       {"ReverseY",            P(false)},
       {"use_record",          P(false)},
       {"record_fps",          P(30)},
-      {"record_quality",      P(80)},
       {"reserve_storage",     P(40.0)}
     };
 
