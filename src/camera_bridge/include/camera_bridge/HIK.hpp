@@ -107,23 +107,24 @@ private:
 
   moodycamel::BlockingReaderWriterCircularBuffer<Frame> frame_queue_{15};
   std::thread image_customer_;
+  sensor_msgs::msg::Image::SharedPtr img_msg_ = std::make_shared<sensor_msgs::msg::Image>();
 
   bool is_use_record_ = false;
   int record_fps_ = 30;
-  int record_quality_ = 80;
   double reserve_storage_ = 40.0;
   std::string record_path_;
   std::chrono::high_resolution_clock::time_point last_record_cap_stamp_;
-  std::shared_ptr<cv::VideoWriter> record_writer_;
-  std::mutex record_mtx_;
+  cv::Mat record_image_;
   cv::Size video_size_;
-  std::condition_variable record_cv_;
-  std::atomic<bool> is_ready_to_record_ = false;
-  std::shared_ptr<cv::Mat> record_image_;
   std::thread record_thread_;
+  cv::VideoWriter recorder_;
+
+  double exposure_time_ = 2000.0;
+  double gain_ = 16.0;
+  bool is_use_camera_stamp_ = false;
+  bool is_use_queue_ = false;
 
   void record_thread();
-  void record_callback(const Frame& frame);
   inline const std::string getNowDate()
   {
     // 获取当前时间点

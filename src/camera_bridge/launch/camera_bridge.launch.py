@@ -24,7 +24,6 @@ def generate_launch_description():
       "use_callback": False,
       "use_record": False,
       "record_fps": 10,
-      "record_quality": 100
     }
     
     HIK_Left_config = {
@@ -37,22 +36,22 @@ def generate_launch_description():
       "use_callback": False,
       "use_record": False,
       "record_fps": 10,
-      "record_quality": 100
     }
 
     HIK_Main_config = {
-      "exposure_time": 3000.0,
+      "exposure_time": 1200.0,
       "gain": 16.0,
       "camera_acsn": 'DA5321050',
       "camera_namespace": 'camera_bridge',
       "use_sensor_data_qos": True,
-      "fps": 200.0,
+      "fps": 160.0,
       "ReverseX": True,
       "ReverseY": True,
       "use_callback": False,
-      "use_record": False,
+      "use_queue": True,
+      "use_camera_stamp": True,
+      "use_record": True,
       "record_fps": 10,
-      "record_quality": 100
     }
 # ---------------------------------------- ComposableNode ---------------------------------------- #
     camera_bridge = ComposableNodeContainer(
