@@ -297,7 +297,7 @@ void HIK::image_customer()
   
   if (UNLIKELY(frame_queue_.size_approx() >= frame_queue_.max_capacity()-1))
   {
-    RCLCPP_WARN(get_logger(), "Queue is full: %ld", frame_queue_.size_approx());
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000, "Queue is full: %ld", frame_queue_.size_approx());
   }
 
   this->image_callback(frame);
