@@ -175,19 +175,24 @@ private:
   void receiveCallback(const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data);
 
   void HandleUploadCMD_1(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
-  void HandleUploadCMD_2([[maybe_unused]]const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+  void HandleUploadCMD_2(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   void HandleUploadCMD_3(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   void HandleUploadCMD_4(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+  void HandleUploadCMD_5(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+  void HandleUploadCMD_6(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+
   using HandleFunction = std::function<void(const rclcpp::Time&, const std::vector<uint8_t>&)>;
   const std::unordered_map<uint8_t, HandleFunction> handle_packet_ = {
     {1U, std::bind(&InformationNode::HandleUploadCMD_1, this, std::placeholders::_1, std::placeholders::_2)},
     {2U, std::bind(&InformationNode::HandleUploadCMD_2, this, std::placeholders::_1, std::placeholders::_2)},
     {3U, std::bind(&InformationNode::HandleUploadCMD_3, this, std::placeholders::_1, std::placeholders::_2)},
-    {4U, std::bind(&InformationNode::HandleUploadCMD_4, this, std::placeholders::_1, std::placeholders::_2)}};
+    {4U, std::bind(&InformationNode::HandleUploadCMD_4, this, std::placeholders::_1, std::placeholders::_2)},
+    {5U, std::bind(&InformationNode::HandleUploadCMD_5, this, std::placeholders::_1, std::placeholders::_2)},
+    {6U, std::bind(&InformationNode::HandleUploadCMD_6, this, std::placeholders::_1, std::placeholders::_2)}};
 
   void modifyAutoAimMode(uint8_t autoaim_mode);
-  void modifyParameters(uint8_t my_team);
-  void modifyParameters(uint8_t autoaim_status, uint8_t my_team, uint8_t AllowToAttackOutpost,uint8_t AllowToAttackEngineer);
+  void modifyMyTeamColor(uint8_t my_team_color);
+  void modifyParameters(uint8_t AllowToAttackOutpost,uint8_t AllowToAttackEngineer);
   // TF2
   std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf2_broadcaster_;
