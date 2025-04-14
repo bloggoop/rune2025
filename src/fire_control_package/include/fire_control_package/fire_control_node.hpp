@@ -84,16 +84,6 @@ class FireControlNode : public rclcpp::Node
     Infantry: 2
   */
   static constexpr int ROBOT_TYPE = 2;
-  std::vector<std::array<double, 3>> select_trajectory_armor{};
-  std::vector<std::pair<double, double>> select_armor{};
-  std::vector<std::array<double, 3>> select_yaw{};
-  std::vector<std::vector<std::pair<double, double>>> armor_yaw_data{};//储存四块云台yaw的数据
-  std::vector<std::vector<std::pair<double, double>>> gimbal_yaw_data{};//储存四块装甲板yaw的数据
-  std::vector<std::array<double, 3>> select_pitch;
-  std::vector<std::pair<double, double>> armor_r;
-  rclcpp::Time test_time; //获取角度开始时间
-  int next_armor_id = 0;
-  int compare_id = 0;
   struct EulerAngle
   {
     double roll;
@@ -235,6 +225,22 @@ public:
   explicit FireControlNode(const rclcpp::NodeOptions & options);
 
 private:
+  //云台yaw的数据
+  std::vector<std::array<double, 3>> select_trajectory_armor{};  
+  //选择装甲板的yaw的数据      
+  std::vector<std::array<double, 3>> select_yaw{};    
+  //储存四块云台yaw的数据                 
+  std::vector<std::vector<std::pair<double, double>>> armor_yaw_data{};
+  //储存四块装甲板yaw的数据
+  std::vector<std::vector<std::pair<double, double>>> gimbal_yaw_data{};
+  //云台pitch数据
+  std::vector<std::array<double, 3>> select_pitch{};     
+  //获取角度开始时间             
+  rclcpp::Time test_time; 
+  //下一块装甲板id
+  int next_armor_id = 0;
+  //用来对比的id
+  int compare_id = 0;
   // ID Lock
   int id_lock_ = -1;
   rclcpp::Time id_lock_stamp_ = this->now();
