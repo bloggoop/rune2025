@@ -133,7 +133,7 @@ class FireControlNode : public rclcpp::Node
     autoaim_sys_interfaces::msg::SpinningState hit_state{};
     autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state{}; // 瞄准的装甲板当前时刻的状态
     autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state{}; // 瞄准的装甲板击中时刻的状态
-    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_predict_state{};
+    autoaim_sys_interfaces::msg::SpinningState aim_hit_predict_state{};//对面车体通过yaw队列更新后的状态
     rclcpp::Time observe_stamp{};
     rclcpp::Time now_stamp{};
     rclcpp::Time hit_stamp{};
@@ -236,7 +236,7 @@ private:
   //云台pitch数据
   std::vector<std::array<double, 3>> select_pitch{};     
   //获取角度开始时间             
-  rclcpp::Time test_time; 
+  rclcpp::Time getyawstart_time; 
   //下一块装甲板id
   int next_armor_id = 0;
   //用来对比的id
@@ -288,7 +288,7 @@ private:
   std::shared_ptr<BulletSolve>            bullet_solve_;
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
-  void get_yaw_queue(rm_msg::TrackedSpinningUnits spinning_target_status_,int unit_id);
+  void get_yaw_queue(int unit_id);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
   void tracked_balance_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units);
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);

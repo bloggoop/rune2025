@@ -825,11 +825,11 @@ void FireControlNode::tracked_spinning_unitsCallback(
     if (tracked_units->tracked_units.at(unit_id).is_tracked)
     {
       spinning_target_status_.tracked_units.at(unit_id) = tracked_units->tracked_units.at(unit_id);
-      get_yaw_queue(spinning_target_status_,unit_id);
+      get_yaw_queue(unit_id);
     }
   }
 }
-void FireControlNode::get_yaw_queue(rm_msg::TrackedSpinningUnits spinning_target_status_,int unit_id)
+void FireControlNode::get_yaw_queue(int unit_id)
 {
   next_armor_id = -1;
   compare_id = -1; 
@@ -906,7 +906,7 @@ void FireControlNode::get_yaw_queue(rm_msg::TrackedSpinningUnits spinning_target
     armor[1] = getArmor(result.hit_state.theta + M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta + M_PI * 2 / 3);
     armor[2] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
   }
-  test_time =this->now();
+  getyawstart_time =this->now();
   for (double  i =0.0 ;i< 5.0;i +=0.01)
   {
    int x = i *100;
@@ -918,24 +918,24 @@ void FireControlNode::get_yaw_queue(rm_msg::TrackedSpinningUnits spinning_target
     const double now_2_hit = result.bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time;
     result.aim_armor_hit_state = updateSpinStatus(result.now_state, now_2_hit);
    }
-   result.aim_armor_hit_predict_state = updateSpinStatus(result.aim_armor_hit_state,i);
+   result.aim_hit_predict_state = updateSpinStatus(result.aim_armor_hit_state,i);
    for (int armor_id = 0; armor_id < 4; ++armor_id)
    {
     double yaw;
-    if( armor_id == 3)
+    if(armor_id == 3)
     {
-      yaw =result.aim_armor_hit_predict_state.theta - M_PI / 2;
+      yaw =result.aim_hit_predict_state.theta - M_PI / 2;
     }
     else 
     {
-      yaw = result.aim_armor_hit_predict_state.theta + armor_id * M_PI / 2;
+      yaw = result.aim_hit_predict_state.theta + armor_id * M_PI / 2;
     }
     if (yaw >= M_PI) 
     {
     yaw = yaw - 2*M_PI;
     }
     armor_yaw_data[armor_id].emplace_back(x,yaw);
-    const auto& s = result.aim_armor_hit_predict_state;
+    const auto& s = result.aim_hit_predict_state;
     aim_position.x() = s.center_x - armor[armor_id][3] * cos(yaw);
     aim_position.y() = s.center_y - armor[armor_id][3] * sin(yaw);
     aim_position.z() = armor[armor_id][2];
@@ -943,7 +943,7 @@ void FireControlNode::get_yaw_queue(rm_msg::TrackedSpinningUnits spinning_target
     double pitch = bullet_solve_->bulletCompensation(
     horizontal_dist, aim_position.z(), 0, shoot_params_.bullet_speed, result.bullet_flight_time);
     gimbal_yaw_data[armor_id].emplace_back(x,std::atan2(aim_position.y(), aim_position.x()));
-    Eigen::Vector2d tarVec(result.aim_armor_hit_predict_state.center_x, result.aim_armor_hit_predict_state.center_y);
+    Eigen::Vector2d tarVec(result.aim_hit_predict_state.center_x, result.aim_hit_predict_state.center_y);
     Eigen::Vector2d armorVec(aim_position.x(), aim_position.y());
     armorVec = tarVec - armorVec;
     tarVec.normalize(), armorVec.normalize();
@@ -970,36 +970,32 @@ double linearInterpolation(double x0, double y0, double x1, double y1, double x)
 double FireControlNode::get_yaw(rclcpp::Time time)
 { 
   auto& data = select_trajectory_armor;
-  auto it= std::lower_bound(data.begin(), data.end(), (time-test_time).seconds(),
+  auto it= std::lower_bound(data.begin(), data.end(), (time-getyawstart_time).seconds(),
         [](const std::array<double, 3>& a, double b) {
             return a[0] < b;
         });
-  auto right_time = it;
-  auto left_time = it -1;
-  const auto& left_data = *left_time;   
-  const auto& right_data = *right_time; 
+  const auto& left_data = *(it-1);  
+  const auto& right_data = *it; 
   double x0 = left_data[0]; 
   double y0 = left_data[1];  
   double id_0 = left_data[2];
   double x1 = right_data[0]; 
   double y1 = right_data[1]; 
   double id_1 = right_data[2];
-  
+
   if(id_1 != id_0) return y0;
   
-  return linearInterpolation(x0,y0,x1,y1,(time-test_time).seconds());
+  return linearInterpolation(x0,y0,x1,y1,(time-getyawstart_time).seconds());
 }
 double FireControlNode::get_pitch(rclcpp::Time time)
 { 
   auto& data = select_pitch;
-  auto it= std::lower_bound(data.begin(), data.end(), (time-test_time).seconds(),
+  auto it= std::lower_bound(data.begin(), data.end(), (time-getyawstart_time).seconds(),
         [](const std::array<double, 3>& a, double b) {
             return a[0] < b;
         });
-  auto right_time = it;
-  auto left_time = it -1;
-  const auto& left_data = *left_time;   
-  const auto& right_data = *right_time; 
+  const auto& left_data = *(it);   
+  const auto& right_data = *(it-1); 
   double x0 = left_data[0];  
   double y0 = left_data[1];  
   double id_0 = left_data[2];
@@ -1009,7 +1005,7 @@ double FireControlNode::get_pitch(rclcpp::Time time)
 
   if(id_1 != id_0) return y0;
   
-  return linearInterpolation(x0,y0,x1,y1,(time-test_time).seconds());
+  return linearInterpolation(x0,y0,x1,y1,(time-getyawstart_time).seconds());
 }
 void FireControlNode::tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units)
 {
