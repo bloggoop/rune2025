@@ -352,18 +352,25 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::FireControlDebug>::SharedPtr pub_debug_msg_;
   autoaim_sys_interfaces::msg::FireControlDebug debug_msg_;
   
-  constexpr inline double rad2deg(double rad) { return rad / M_PI * 180.0; }
-  constexpr inline double deg2rad(double deg) { return deg / 180.0 * M_PI; }
-  static inline double std_rad(double angle)
+  static constexpr double rad2deg(double rad) noexcept
+  {
+    constexpr double RAD_TO_DEG = 180.0 / M_PI;
+    return rad * RAD_TO_DEG;
+  }
+  static constexpr double deg2rad(double deg) noexcept
+  {
+    constexpr double DEG_TO_RAD = M_PI * 180.0;
+    return deg * DEG_TO_RAD;
+  }
+  static constexpr double std_rad(double angle) noexcept
   {
     const double result = std::fmod(angle + M_PI, 2.0 * M_PI);
     if (result <= 0.0) return result + M_PI;
     return result - M_PI;
   }
-  // constexpr inline double c(const double a, const double b) { return std::sqrt(a * a + b * b); }
-  // constexpr inline double csq(const double a, const double b) { return a * a + b * b; }
+
   static inline rm_msg::TargetState updateLinearStatus(
-    const rm_msg::TargetState & status, const double dt)
+    const rm_msg::TargetState& status, const double dt) noexcept
   {
     auto s = status;
     s.x += s.dx * dt;
@@ -372,7 +379,7 @@ private:
     return s;
   }
   static inline rm_msg::SpinningState updateSpinStatus(
-    const rm_msg::SpinningState & status, const double dt)
+    const rm_msg::SpinningState& status, const double dt) noexcept
   {
     auto s = status;
     s.center_x += s.center_dx * dt;
