@@ -285,7 +285,7 @@ private:
   void updateLockId();
 
   using getLockIdFunction = std::function<int(int, const rclcpp::Time&, const rm_msg::TrackedUnits&, const rm_msg::TrackedSpinningUnits&)>;
-  const std::unordered_map<RobotType, getLockIdFunction> getLockIdFunctionMap = {
+  const std::unordered_map<RobotType, getLockIdFunction> getLockIdFunctionMap_ = {
     {RobotType::UnKnown,  [this](auto... args) { return getLockIdForInfantry(args...); }},
     {RobotType::Sentry,   [this](auto... args) { return getLockIdForSentry(args...); }},
     {RobotType::Hero,     [this](auto... args) { return getLockIdForHero(args...); }},

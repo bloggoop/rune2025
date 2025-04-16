@@ -730,7 +730,7 @@ void FireControlNode::updateLockId()
   // 根据不同的机器人类型选择不同的锁定策略
   try
   {
-    id_lock_ = getLockIdFunctionMap.at(ROBOT_TYPE)(id_lock_, now_stamp, linear_state, spinning_state);
+    id_lock_ = getLockIdFunctionMap_.at(ROBOT_TYPE)(id_lock_, now_stamp, linear_state, spinning_state);
   }
   catch(const std::out_of_range& e)
   {
