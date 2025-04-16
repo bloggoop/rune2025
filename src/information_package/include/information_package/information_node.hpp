@@ -183,12 +183,13 @@ private:
 
   using HandleFunction = std::function<void(const rclcpp::Time&, const std::vector<uint8_t>&)>;
   const std::unordered_map<uint8_t, HandleFunction> handle_packet_ = {
-    {1U, std::bind(&InformationNode::HandleUploadCMD_1, this, std::placeholders::_1, std::placeholders::_2)},
-    {2U, std::bind(&InformationNode::HandleUploadCMD_2, this, std::placeholders::_1, std::placeholders::_2)},
-    {3U, std::bind(&InformationNode::HandleUploadCMD_3, this, std::placeholders::_1, std::placeholders::_2)},
-    {4U, std::bind(&InformationNode::HandleUploadCMD_4, this, std::placeholders::_1, std::placeholders::_2)},
-    {5U, std::bind(&InformationNode::HandleUploadCMD_5, this, std::placeholders::_1, std::placeholders::_2)},
-    {6U, std::bind(&InformationNode::HandleUploadCMD_6, this, std::placeholders::_1, std::placeholders::_2)}};
+    {1U, [this](auto... args){ return HandleUploadCMD_1(args...); }},
+    {2U, [this](auto... args){ return HandleUploadCMD_2(args...); }},
+    {3U, [this](auto... args){ return HandleUploadCMD_3(args...); }},
+    {4U, [this](auto... args){ return HandleUploadCMD_4(args...); }},
+    {5U, [this](auto... args){ return HandleUploadCMD_5(args...); }},
+    {6U, [this](auto... args){ return HandleUploadCMD_6(args...); }}
+  };
 
   void modifyAutoAimMode(uint8_t autoaim_mode);
   void modifyMyTeamColor(uint8_t my_team_color);
