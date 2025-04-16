@@ -55,6 +55,13 @@ def generate_launch_description():
         'tracker_node.yaml' 
     )
 
+    #大符参数
+    openvino_config = os.path.join(
+        get_package_share_directory('rune'),
+        'config',
+        'OpenVINO_rune.yaml'
+    )
+
 # ---------------------------------------- ComposableNode ---------------------------------------- #
     sentry_auto_system = ComposableNodeContainer(
         name='sentry_auto_system_container',
@@ -125,13 +132,22 @@ def generate_launch_description():
                 ),
             
             ComposableNode(
-                package='rune',
-                plugin='rune::RecognitionNode',
-                name='recognition_node',
-                namespace='rune',
-                parameters=[rune_reco_config],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
+              package = 'rune',
+              plugin = 'rune::OpenVINO_node',
+              name = 'OpenVINO_node',
+              namespace = 'rune',
+              parameters = [openvino_config],
+              extra_arguments=[{'use_intra_process_comms': True}]
+            ),
+
+            # ComposableNode(
+            #     package='rune',
+            #     plugin='rune::RecognitionNode',
+            #     name='recognition_node',
+            #     namespace='rune',
+            #     parameters=[rune_reco_config],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
             
             ComposableNode(
                 package='tracker',
