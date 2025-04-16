@@ -87,7 +87,8 @@ class FireControlNode : public rclcpp::Node
   {
     Sentry = 0,
     Hero = 1,
-    Infantry = 2
+    Infantry = 2,
+    AirRobot = 3
   };
   static constexpr RobotType ROBOT_TYPE = RobotType::Infantry;
   struct EulerAngle

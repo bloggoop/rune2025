@@ -740,6 +740,10 @@ void FireControlNode::updateLockId()
   {
     id_lock_ = getLockIdForInfantry(id_lock_, now_stamp, linear_state, spinning_state);
   }
+  else if constexpr (ROBOT_TYPE == RobotType::AirRobot)
+  {
+    id_lock_ = getLockIdForInfantry(id_lock_, now_stamp, linear_state, spinning_state);
+  }
   else
   {
     RCLCPP_ERROR(this->get_logger(), "%s Handler is Unknown", getEnumValueNameString<ROBOT_TYPE>().c_str());
