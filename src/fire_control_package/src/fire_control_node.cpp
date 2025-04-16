@@ -728,25 +728,14 @@ void FireControlNode::updateLockId()
   }
 
   // 根据不同的机器人类型选择不同的锁定策略
-  if constexpr (ROBOT_TYPE == RobotType::Sentry)
+  try
   {
-    id_lock_ = getLockIdForSentry(id_lock_, now_stamp, linear_state, spinning_state);
+    id_lock_ = getLockIdFunctionMap.at(ROBOT_TYPE)(id_lock_, now_stamp, linear_state, spinning_state);
   }
-  else if constexpr (ROBOT_TYPE == RobotType::Hero)
+  catch(const std::out_of_range& e)
   {
-    id_lock_ = getLockIdForHero(id_lock_, now_stamp, linear_state, spinning_state);
-  }
-  else if constexpr (ROBOT_TYPE == RobotType::Infantry)
-  {
-    id_lock_ = getLockIdForInfantry(id_lock_, now_stamp, linear_state, spinning_state);
-  }
-  else if constexpr (ROBOT_TYPE == RobotType::AirRobot)
-  {
-    id_lock_ = getLockIdForInfantry(id_lock_, now_stamp, linear_state, spinning_state);
-  }
-  else
-  {
-    RCLCPP_ERROR(this->get_logger(), "%s Handler is Unknown", getEnumValueNameString<ROBOT_TYPE>().c_str());
+    getLockIdForInfantry(id_lock_, now_stamp, linear_state, spinning_state);
+    RCLCPP_ERROR(this->get_logger(), "%s getLockId Handler is empty(%s), use Infantry", getEnumValueNameString<ROBOT_TYPE>().c_str(), e.what());
   }
 }
 

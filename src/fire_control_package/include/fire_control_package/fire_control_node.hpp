@@ -85,6 +85,7 @@ class FireControlNode : public rclcpp::Node
   */
   enum class RobotType
   {
+    UnKnown = -1,
     Sentry = 0,
     Hero = 1,
     Infantry = 2,
@@ -282,6 +283,16 @@ private:
   void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
   void invincible_stateCallback(const rm_msg::InvincibleState::ConstSharedPtr& invincible_states);
   void updateLockId();
+
+  using getLockIdFunction = std::function<int(int, const rclcpp::Time&, const rm_msg::TrackedUnits&, const rm_msg::TrackedSpinningUnits&)>;
+  const std::unordered_map<RobotType, getLockIdFunction> getLockIdFunctionMap = {
+    {RobotType::UnKnown,  [this](auto... args) { return getLockIdForInfantry(args...); }},
+    {RobotType::Sentry,   [this](auto... args) { return getLockIdForSentry(args...); }},
+    {RobotType::Hero,     [this](auto... args) { return getLockIdForHero(args...); }},
+    {RobotType::Infantry, [this](auto... args) { return getLockIdForInfantry(args...); }},
+    {RobotType::AirRobot, [this](auto... args) { return getLockIdForInfantry(args...); }}
+  };
+  
   int getLockIdForSentry
   (int last_lock_id,
    const rclcpp::Time& now_stamp,
