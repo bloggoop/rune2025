@@ -297,7 +297,6 @@ private:
    const rm_msg::TrackedUnits& ls,
    const rm_msg::TrackedSpinningUnits& ss);
 
-  std::pair<double, double> getBigBulletOffset(double dtheta, double distance);
   LinearResultUnit computeLinearAim();
   SpinResultUnit computeSpinningAim();
   RuneResultUnit computeRuneAim();
