@@ -83,7 +83,13 @@ class FireControlNode : public rclcpp::Node
     Hero: 1
     Infantry: 2
   */
-  static constexpr int ROBOT_TYPE = 2;
+  enum class RobotType
+  {
+    Sentry = 0,
+    Hero = 1,
+    Infantry = 2
+  };
+  static constexpr RobotType ROBOT_TYPE = RobotType::Infantry;
   struct EulerAngle
   {
     double roll;
@@ -364,6 +370,90 @@ private:
     s.theta += s.dtheta * dt;
     s.theta = std_rad(s.theta);
     return s;
+  }
+
+  constexpr std::string_view trim(std::string_view sv)
+  {
+    const auto first = sv.find_first_not_of(" \t\n\r");
+    if (first == std::string_view::npos) return {};
+    const auto last = sv.find_last_not_of(" \t\n\r");
+    return sv.substr(first, last - first + 1);
+  }
+
+  template <auto V>
+  constexpr std::string getEnumValueNameString()
+  {
+    return std::string(getEnumValueNameStringView<V>());
+  }
+
+  template <auto V>
+  constexpr std::string_view getEnumValueNameStringView()
+  {
+    static_assert(std::is_enum_v<decltype(V)>, "Template parameter must be an enum value");
+    return extract_enum_name<V>();
+  }
+
+  template <auto V>
+  constexpr std::string_view extract_enum_name()
+  {
+    std::string_view pretty_function = __PRETTY_FUNCTION__;
+#if defined(__clang__) || defined(__GNUC__)
+    constexpr std::string_view prefix = "[with ";
+    const size_t prefix_pos = pretty_function.find(prefix);
+    if (prefix_pos == std::string_view::npos) return {};
+    
+    const size_t end_bracket = pretty_function.find(']', prefix_pos);
+    if (end_bracket == std::string_view::npos) return {};
+    
+    std::string_view args_str = pretty_function.substr(
+        prefix_pos + prefix.size(),
+        end_bracket - (prefix_pos + prefix.size())
+    );
+        
+    size_t start = 0;
+    // split args_str by ';'
+    while (start < args_str.size())
+    {
+      size_t semicolon_pos = args_str.find(';', start);
+      std::string_view param = trim(args_str.substr(
+        start,
+        (semicolon_pos == std::string_view::npos) ? args_str.size() - start : semicolon_pos - start
+      ));
+      
+      // 更新start位置
+      start = (semicolon_pos == std::string_view::npos) ? args_str.size() : semicolon_pos + 1;
+      
+      // 分割参数名和值
+      size_t equal_pos = param.find('=');
+      if (equal_pos == std::string_view::npos) continue;
+      
+      std::string_view name = trim(param.substr(0, equal_pos));
+      std::string_view value = trim(param.substr(equal_pos + 1));
+      
+      // split name and value
+      if (name == "auto V")
+      {
+        size_t last_colon = value.rfind("::");
+        return (last_colon == std::string_view::npos) ? value : value.substr(last_colon + 2);
+      }
+    }
+#elif defined(_MSC_VER)
+    constexpr std::string_view prefix = "extract_enum_name<";
+    const size_t prefix_pos = pretty_function.find(prefix);
+    if (prefix_pos == std::string_view::npos) return {};
+    
+    const size_t start_pos = prefix_pos + prefix.size();
+    const size_t end_pos = pretty_function.find('>', start_pos);
+    if (end_pos == std::string_view::npos) return {};
+    
+    std::string_view value = trim(pretty_function.substr(start_pos, end_pos - start_pos));
+    
+    size_t last_colon = value.rfind("::");
+    return (last_colon == std::string_view::npos) ? value : value.substr(last_colon + 2);
+#else
+#endif
+        
+    return {};
   }
 };
 }  // namespace rm

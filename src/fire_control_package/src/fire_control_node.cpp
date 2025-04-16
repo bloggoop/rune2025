@@ -6,8 +6,8 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
 : Node("tracker_node", options)
 {
   RCLCPP_INFO(this->get_logger(), "Fire Control Node start...");
-  RCLCPP_WARN(this->get_logger(), "ROBOT ID is %d", ROBOT_TYPE);
-
+  RCLCPP_WARN(this->get_logger(), "ROBOT ID is %s", getEnumValueNameString<ROBOT_TYPE>().c_str());
+  
   declareParams();
   updateParams();
   checkParams();
@@ -45,7 +45,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
       std::bind(&FireControlNode::tracked_rune_unitsCallback,
       this,
       std::placeholders::_1));
-  if constexpr (ROBOT_TYPE == 0)
+  if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {
     sub_invincible_state_ = 
     this->create_subscription<rm_msg::InvincibleState>(
@@ -406,14 +406,14 @@ void FireControlNode::controlGimbalCallback()
           spinning_target.aim_armor_hit_state.center_x * spinning_target.aim_armor_hit_state.center_x +
           spinning_target.aim_armor_hit_state.center_y * spinning_target.aim_armor_hit_state.center_y);
 
-      if constexpr (ROBOT_TYPE == 0)
+      if constexpr (ROBOT_TYPE == RobotType::Sentry)
       {
         if (id_lock_ == 0 || id_lock_ == 5 || id_lock_ == 1)
         {
           target_gimbal_orientation.yaw = aim_armor_yaw;
         }
       }
-      else if constexpr (ROBOT_TYPE == 1)
+      else if constexpr (ROBOT_TYPE == RobotType::Hero)
       {
         const auto [yaw_offset, pitch_offset] = getBigBulletOffset(
           spinning_target.aim_armor_hit_state.dtheta,
@@ -623,7 +623,7 @@ void FireControlNode::controlGimbalCallback()
       }
     }
   }
-  if constexpr (ROBOT_TYPE == 0)
+  if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {
     if(is_invincible[(id_lock_ < 5) ? id_lock_ : (id_lock_-1)])
         fire_command = FireCommand::CEASE_FIRE;
@@ -737,23 +737,21 @@ void FireControlNode::updateLockId()
   }
 
   // 根据不同的机器人类型选择不同的锁定策略
-  static_assert(ROBOT_TYPE == 0 || ROBOT_TYPE == 1 || ROBOT_TYPE == 2, "Unknown ROBOT_TYPE");
-  if constexpr (ROBOT_TYPE == 0)
+  if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {
     id_lock_ = getLockIdForSentry(id_lock_, now_stamp, linear_state, spinning_state);
   }
-  else if constexpr (ROBOT_TYPE == 1)
+  else if constexpr (ROBOT_TYPE == RobotType::Hero)
   {
     id_lock_ = getLockIdForHero(id_lock_, now_stamp, linear_state, spinning_state);
   }
-  else if constexpr (ROBOT_TYPE == 2)
+  else if constexpr (ROBOT_TYPE == RobotType::Infantry)
   {
     id_lock_ = getLockIdForInfantry(id_lock_, now_stamp, linear_state, spinning_state);
   }
   else
   {
-    // TODO: Wait for compiler update fix.
-    // static_assert(false, "Unknown ROBOT_TYPE");
+    RCLCPP_ERROR(this->get_logger(), "%s Handler is Unknown", getEnumValueNameString<ROBOT_TYPE>().c_str());
   }
 }
 
