@@ -150,14 +150,14 @@ def generate_launch_description():
                 plugin='rm::FireControlNode',
                 name='fire_control_package',
                 parameters=[fire_control_config],
-                extra_arguments=[{'use_intra_process_comms': True}]
+                extra_arguments=[{'use_intra_process_comms': False}]
                 ),
 
             ComposableNode(
                 package='bag_recorder',
                 plugin='rm::BagRecorder',
                 name='bag_recorder',
-                extra_arguments=[{'use_intra_process_comms': True}]
+                extra_arguments=[{'use_intra_process_comms': False}]
                 ),
             
             ComposableNode(
@@ -165,7 +165,7 @@ def generate_launch_description():
                 plugin='rm::transform::Coordinate',
                 name='coordinate',
                 parameters=[transform_topic_name],
-                extra_arguments=[{'use_intra_process_comms': True}]
+                extra_arguments=[{'use_intra_process_comms': False}]
                 ),
             
             ComposableNode(
@@ -173,7 +173,7 @@ def generate_launch_description():
                 plugin='rune::TransformNode',
                 name='transform_node',
                 namespace='rune',
-                extra_arguments=[{'use_intra_process_comms': True}]
+                extra_arguments=[{'use_intra_process_comms': False}]
                 ),
             
             # ComposableNode(
@@ -189,7 +189,7 @@ def generate_launch_description():
                 plugin='CameraBridge::HIK',
                 name='camera_frame',
                 parameters=[HIK_Main_config],
-                extra_arguments=[{'use_intra_process_comms': True}]
+                extra_arguments=[{'use_intra_process_comms': False}]
                 ),
 
             ComposableNode(
@@ -197,7 +197,7 @@ def generate_launch_description():
                 plugin='rm::InformationNode',
                 name='information_package',
                 parameters=[information_camera_config],
-                extra_arguments=[{'use_intra_process_comms': True}]
+                extra_arguments=[{'use_intra_process_comms': False}]
                 ),
             
             ComposableNode(
@@ -205,7 +205,7 @@ def generate_launch_description():
                 plugin='drivers::SerialBridge',
                 name='serial_bridge',
                 parameters=[serial_bridge_config],
-                extra_arguments=[{'use_intra_process_comms': True}],
+                extra_arguments=[{'use_intra_process_comms': False}],
                 ),
             
             ComposableNode(
@@ -230,7 +230,7 @@ def generate_launch_description():
                 plugin='rm::tracker::CV_Model',
                 name='CV_Model',
                 parameters=[filter_config, cv_model_tracker_topic_name],
-                extra_arguments=[{'use_intra_process_comms': True}]
+                extra_arguments=[{'use_intra_process_comms': False}]
                 ),
             ComposableNode(
                 package='tracker',
@@ -244,7 +244,7 @@ def generate_launch_description():
                 plugin='rm::tracker::OutpostSpinning_Model',
                 name='OutpostSpinning_Model',
                 parameters=[filter_config, outpost_spinning_model_tracker_topic_name],
-                extra_arguments=[{'use_intra_process_comms': True}]
+                extra_arguments=[{'use_intra_process_comms': False}]
                 ),
             
             ComposableNode(
