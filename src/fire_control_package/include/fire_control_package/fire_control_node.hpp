@@ -329,6 +329,7 @@ private:
 
 
   // 根据云台角度, 计算和目标的偏差, 得出是否可以开火
+  EulerAngle getAllowableRange(double aim_target_distance, ArmorSize armor_size);
   bool isGimbalOrientationInAllowableRange(
     double aim_target_distance,
     EulerAngle expect_orientation,
@@ -337,8 +338,7 @@ private:
   bool isGimbalOrientationInAllowableRange(
     EulerAngle expect_orientation,
     EulerAngle gimbal_orientation,
-    double yaw_range,
-    double pitch_range);
+    EulerAngle angle_range);
 
   EulerAngle getGimbalEulerAngle();
   EulerAngle Quaterniond2EulerAngle(const Eigen::Quaterniond & q);
