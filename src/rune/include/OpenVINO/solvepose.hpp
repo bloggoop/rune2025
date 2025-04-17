@@ -30,10 +30,10 @@ namespace rune
   inline std::array<cv::Point3f, NUM_KEYPOINTS_target> world_points_list_target = 
   {
     cv::Point3f(0,0,0),
-    cv::Point3f(-50,0,0),
+    cv::Point3f(0,-50,0),
+    cv::Point3f(50,0,0),
     cv::Point3f(0,50,0),
     cv::Point3f(50,0,0),
-    cv::Point3f(0,-50,0),
     cv::Point3f(16.452, -133.99,0),
     cv::Point3f(-16.452, -133.99,0),
     cv::Point3f(-16.452, 133.99,0),
