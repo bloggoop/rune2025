@@ -29,6 +29,77 @@ def generate_launch_description():
     fire_control_config = os.path.join(
         get_package_share_directory('fire_control_package'), 'config', 'fire_params.yaml')
     
+    transform_topic_name = {
+        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "pub_odom_units_topic_name": "/autoaim/odom/units",
+        "pub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
+        "pub_debug_time_match_yaw_topic_name": "/autoaim/debug/odom/yaw",
+        "pub_debug_time_match_pitch_topic_name": "/autoaim/debug/odom/pitch",
+        "source_frame": "camera_frame",
+        "target_frame": "odom_frame"
+    }
+
+    HIK_Main_config = {
+      "exposure_time": 1200.0,
+      "gain": 16.0,
+      "camera_acsn": 'DA5321050',
+      "camera_namespace": 'camera_bridge',
+      "use_sensor_data_qos": True,
+      "fps": 160.0,
+      "ReverseX": False,
+      "ReverseY": False,
+      "use_callback": False,
+      "use_queue": True,
+      "use_camera_stamp": True,
+      "use_record": False,
+      "record_fps": 10,
+    }
+
+    HIK_Main_Recognition_config = {
+        "sub_image_topic_name": "/camera_bridge/camera_frame/image",
+        "sub_camera_info_topic_name": "/camera_bridge/camera_frame/camera_info",
+        "pub_armors_topic_name": "/autoaim/camera/units",
+        "debug": {
+            "debug": True,                          # 调试模式
+            "src": False,                           # 显示原图
+            "rec": True,                            # 显示识别图
+            "classifier_input": False,              # 显示数字识别输入
+            "lightbar_area": False,                 # 显示面积筛除
+            "lightbar_fit_degree": False,           # 显示拟合度筛除
+            "lightbar_angle": False,                # 显示角度筛除
+            "lightbar_h_w_ratio": False,            # 显示长宽比筛除
+            "enemy_lightbar": False,                # 显示敌方灯条
+            "perpendicularity": False,              # 显示垂直度筛除
+            "angle_diff": False,                    # 显示灯条对角度筛除
+            "length_ratio": False,                  # 显示灯条对长度比筛除
+            "dist_length_ratio": False,             # 显示灯条对距离比筛除
+            'classifier': True,                     # 显示数字识别
+        },
+        "is_use_buffer": True,
+    }
+
+    cv_model_tracker_topic_name = {
+        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "sub_odom_units_topic_name": "/autoaim/odom/units",
+        "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
+        "pub_odom_units_topic_name": "/tracker/cv_model/odom_units",
+        "pub_odom_tracked_units_topic_name": "/tracker/cv_model/odom_tracked_units"
+    }
+    normal_spinning_model_tracker_topic_name = {
+        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "sub_odom_units_topic_name": "/autoaim/odom/units",
+        "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
+        "pub_odom_units_topic_name": "/tracker/normal_spinning_model/odom_units",
+        "pub_odom_tracked_units_topic_name": "/tracker/normal_spinning_model/odom_tracked_units"
+    }
+    outpost_spinning_model_tracker_topic_name = {
+        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "sub_odom_units_topic_name": "/autoaim/odom/units",
+        "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
+        "pub_odom_units_topic_name": "/tracker/outpost_spinning_model/odom_units",
+        "pub_odom_tracked_units_topic_name": "/tracker/outpost_spinning_model/odom_tracked_units"
+    }
+
 # ------------------------------------------ rune config ----------------------------------------- #
     # 比赛使用参数
     rune_reco_config = os.path.join(
@@ -93,6 +164,7 @@ def generate_launch_description():
                 package='transform',
                 plugin='rm::transform::Coordinate',
                 name='coordinate',
+                parameters=[transform_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             
@@ -104,11 +176,19 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             
+            # ComposableNode(
+            #     package='ros_camera',
+            #     plugin='rmCamera::CameraNode',
+            #     name='camera_node',
+            #     parameters=[camera_params_],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
+
             ComposableNode(
-                package='ros_camera',
-                plugin='rmCamera::CameraNode',
-                name='camera_node',
-                parameters=[camera_params_],
+                package='camera_bridge',
+                plugin='CameraBridge::HIK',
+                name='camera_frame',
+                parameters=[HIK_Main_config],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
 
@@ -132,7 +212,7 @@ def generate_launch_description():
                 package='recognition_package',
                 plugin='rm::RecognitionNode',
                 name='recognition_package',
-                parameters=[recognition_config, reco_sub_pub_topic_name],
+                parameters=[HIK_Main_Recognition_config, recognition_config, reco_sub_pub_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             
@@ -149,28 +229,21 @@ def generate_launch_description():
                 package='tracker',
                 plugin='rm::tracker::CV_Model',
                 name='CV_Model',
-                parameters=[filter_config, tracker_topic_name],
+                parameters=[filter_config, cv_model_tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             ComposableNode(
                 package='tracker',
                 plugin='rm::tracker::NormalSpinning_Model',
                 name='NormalSpinning_Model',
-                parameters=[filter_config, tracker_topic_name],
+                parameters=[filter_config, normal_spinning_model_tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
-                ),
-            ComposableNode(
-                package='tracker',
-                plugin='rm::tracker::BalanceSpinning_Model',
-                name='BalanceSpinning_Model',
-                parameters=[filter_config, tracker_topic_name],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
+                ),,
             ComposableNode(
                 package='tracker',
                 plugin='rm::tracker::OutpostSpinning_Model',
                 name='OutpostSpinning_Model',
-                parameters=[filter_config, tracker_topic_name],
+                parameters=[filter_config, outpost_spinning_model_tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             

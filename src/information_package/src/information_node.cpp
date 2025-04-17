@@ -34,7 +34,7 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
   rune_pre_param_client_modify_ =
     std::make_shared<AsyncParametersClientModify>(this, "/rune/prediction_node");
   camera_param_client_modify_ =
-    std::make_shared<AsyncParametersClientModify>(this, "camera_node");
+    std::make_shared<AsyncParametersClientModify>(this, "camera_frame");
   pub_invincible_state_ = 
     this->create_publisher<autoaim_sys_interfaces::msg::InvincibleState>("/information/invincible_state", rclcpp::SensorDataQoS());
   debug_dt_ =
