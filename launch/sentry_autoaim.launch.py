@@ -14,8 +14,6 @@ def generate_launch_description():
 # ---------------------------------------- autoaim config ---------------------------------------- #
     serial_bridge_config = os.path.join(
         get_package_share_directory('drivers'), 'config', 'serial_config.yaml')
-    information_config = os.path.join(
-        get_package_share_directory('information_package'), 'config', 'transform_params.yaml')
     information_camera_config = os.path.join(
         get_package_share_directory('information_package'), 'config', 'camera_params.yaml')
     camera_params_ = os.path.join(
@@ -53,6 +51,20 @@ def generate_launch_description():
         get_package_share_directory('rune'),
         'config',
         'tracker_node.yaml' 
+    )
+# ------------------------------------------ TF2 ----------------------------------------- #
+    gimbal2camera = Node(
+        package='tf2_ros',
+        executable='static_transform_publisher',
+        name='gimbal_to_camera',
+        arguments=['0.0', '0.0', '0.0', '0.0', '0.0', '0.0', 'gimbal_frame', 'camera_frame']
+    )
+
+    gimbal2VT = Node(
+        package='tf2_ros',
+        executable='static_transform_publisher',
+        name='gimbal_to_VT',
+        arguments=['0.0', '0.0', '0.0', '0.0', '0.0', '0.0', 'gimbal_frame', 'VT_frame']
     )
 
 # ---------------------------------------- ComposableNode ---------------------------------------- #
@@ -104,7 +116,7 @@ def generate_launch_description():
                 package='information_package',
                 plugin='rm::InformationNode',
                 name='information_package',
-                parameters=[information_config, information_camera_config],
+                parameters=[information_camera_config],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
             
@@ -185,4 +197,4 @@ def generate_launch_description():
         # respawn_delay=5,
     )
 
-    return LaunchDescription([sentry_auto_system])
+    return LaunchDescription([gimbal2camera, gimbal2VT, sentry_auto_system])

@@ -6,22 +6,6 @@ void InformationNode::declareParams()
 {
   try
   {
-    this->declare_parameter<double>("gimbal2camera/translation/x", 0.0);
-    this->declare_parameter<double>("gimbal2camera/translation/y", 0.0);
-    this->declare_parameter<double>("gimbal2camera/translation/z", 0.0);
-    this->declare_parameter<double>("gimbal2camera/rotation/x", 0.0);
-    this->declare_parameter<double>("gimbal2camera/rotation/y", 0.0);
-    this->declare_parameter<double>("gimbal2camera/rotation/z", 0.0);
-    this->declare_parameter<double>("gimbal2camera/rotation/w", 0.0);
-
-    this->declare_parameter<double>("gimbal2VT/translation/x", 0.0);
-    this->declare_parameter<double>("gimbal2VT/translation/y", 0.0);
-    this->declare_parameter<double>("gimbal2VT/translation/z", 0.0);
-    this->declare_parameter<double>("gimbal2VT/rotation/x", 0.0);
-    this->declare_parameter<double>("gimbal2VT/rotation/y", 0.0);
-    this->declare_parameter<double>("gimbal2VT/rotation/z", 0.0);
-    this->declare_parameter<double>("gimbal2VT/rotation/w", 0.0);
-
     this->declare_parameter<double>("autoaim_expo", 0.0);
     this->declare_parameter<double>("autoaim_gain", 0.0);
     this->declare_parameter<double>("rune_expo", 0.0);
@@ -39,20 +23,6 @@ void InformationNode::checkParams()
   {
     // clang-format off
     std::vector<rclcpp::Parameter> show_params = this->get_parameters({
-      "gimbal2camera/translation/x",
-      "gimbal2camera/translation/y",
-      "gimbal2camera/translation/z",
-      "gimbal2camera/rotation/x",
-      "gimbal2camera/rotation/y",
-      "gimbal2camera/rotation/z",
-      "gimbal2camera/rotation/w",
-      "gimbal2VT/translation/x",
-      "gimbal2VT/translation/y",
-      "gimbal2VT/translation/z",
-      "gimbal2VT/rotation/x",
-      "gimbal2VT/rotation/y",
-      "gimbal2VT/rotation/z",
-      "gimbal2VT/rotation/w",
       "autoaim_expo",
       "autoaim_gain",
       "rune_expo",
