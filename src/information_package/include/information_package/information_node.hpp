@@ -197,7 +197,6 @@ private:
   // TF2
   std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf2_broadcaster_;
-  std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
 
   // Params
   std::unordered_map<uint8_t, std::string> autoaim_mode_map_ = {
