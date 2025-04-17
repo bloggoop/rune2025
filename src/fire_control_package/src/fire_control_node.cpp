@@ -571,22 +571,10 @@ void FireControlNode::controlGimbalCallback()
       target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset); 
     }
 
-    //TODO: 打符不能像自瞄一样自动开火
-    // const bool is_gimbal_orientation_in_allowable_range =
-    //   isGimbalOrientationInAllowableRange(
-    //     target_gimbal_orientation,
-    //     now_gimbal_orientation,
-    //     deg2rad(5.0),
-    //     deg2rad(5.0));
-
-    // if (is_gimbal_orientation_in_allowable_range)
-    // {
-    //   fire_command = FireCommand::OPEN_FIRE;
-    // }
-
+    // 打符手动开火
     fire_command = FireCommand::CEASE_FIRE;
 
-      send_packet.shoot_frequency = static_cast<uint8_t>(4);
+    send_packet.shoot_frequency = static_cast<uint8_t>(4);
   }
   else
   {
