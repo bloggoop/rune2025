@@ -128,14 +128,18 @@ def generate_launch_description():
         package='tf2_ros',
         executable='static_transform_publisher',
         name='gimbal_to_camera',
-        arguments=['0.0', '0.0', '0.0', '0.0', '0.0', '0.0', 'gimbal_frame', 'camera_frame']
+        arguments=['--frame-id', 'gimbal_frame', '--child-frame-id', 'camera_frame',
+                   '--x', '0.0', '--y', '0.0', '--z', '0.0',
+                   '--qx', '0.0', '--qy', '0.0', '--qz', '0.0', '--qw', '1.0']
     )
 
     gimbal2VT = Node(
         package='tf2_ros',
         executable='static_transform_publisher',
         name='gimbal_to_VT',
-        arguments=['0.0', '0.0', '0.0', '0.0', '0.0', '0.0', 'gimbal_frame', 'VT_frame']
+        arguments=['--frame-id', 'gimbal_frame', '--child-frame-id', 'VT_frame',
+                   '--x', '0.0', '--y', '0.0', '--z', '0.0',
+                   '--qx', '0.0', '--qy', '0.0', '--qz', '0.0', '--qw', '1.0']
     )
 
 # ---------------------------------------- ComposableNode ---------------------------------------- #
