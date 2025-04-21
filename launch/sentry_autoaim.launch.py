@@ -30,7 +30,7 @@ def generate_launch_description():
         get_package_share_directory('fire_control_package'), 'config', 'fire_params.yaml')
     
     transform_topic_name = {
-        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
         "pub_odom_units_topic_name": "/autoaim/odom/units",
         "pub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
         "pub_debug_time_match_yaw_topic_name": "/autoaim/debug/odom/yaw",
@@ -79,21 +79,23 @@ def generate_launch_description():
     }
 
     cv_model_tracker_topic_name = {
-        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
         "sub_odom_units_topic_name": "/autoaim/odom/units",
         "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
         "pub_odom_units_topic_name": "/tracker/cv_model/odom_units",
-        "pub_odom_tracked_units_topic_name": "/tracker/cv_model/odom_tracked_units"
+        "pub_odom_tracked_units_topic_name": "/tracker/cv_model/odom_tracked_units",
+        "debug_topic": "/debug/cv_model"
     }
     normal_spinning_model_tracker_topic_name = {
-        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
         "sub_odom_units_topic_name": "/autoaim/odom/units",
         "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
         "pub_odom_units_topic_name": "/tracker/normal_spinning_model/odom_units",
         "pub_odom_tracked_units_topic_name": "/tracker/normal_spinning_model/odom_tracked_units"
     }
     outpost_spinning_model_tracker_topic_name = {
-        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "debug": False,
+        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
         "sub_odom_units_topic_name": "/autoaim/odom/units",
         "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
         "pub_odom_units_topic_name": "/tracker/outpost_spinning_model/odom_units",
