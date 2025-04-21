@@ -251,7 +251,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   // Publish units
   autoaim_sys_interfaces::msg::Units units;
   units.header.stamp    = image_msg->header.stamp;
-  units.header.frame_id = "camera_frame";
+  units.header.frame_id = image_msg->header.frame_id;
 
   // Build message
   for (const auto & armor : *armors_)
