@@ -51,7 +51,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
 
         if (this->image_buffer_.max_capacity()-1 <= this->image_buffer_.size_approx())
         {
-          RCLCPP_WARN(this->get_logger(), "Image buffer is full.");
+          RCLCPP_WARN_THROTTLE(this->get_logger(), *get_clock(), 5000, "Image buffer is full.");
         }
         
         imageCallback(image_msg);
