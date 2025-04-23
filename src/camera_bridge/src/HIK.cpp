@@ -354,7 +354,7 @@ void HIK::record_thread()
       }
 
       const auto now_stamp = std::chrono::high_resolution_clock::now();      
-      if ((now_stamp - start_stamp) > 15s)
+      if ((now_stamp - start_stamp) > 30s)
       {
         start_stamp = now_stamp;
         recorder_.release();
