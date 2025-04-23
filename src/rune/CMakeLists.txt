@@ -95,6 +95,7 @@ rclcpp_components_register_node(test_node
 
 ament_auto_package(
   INSTALL_TO_SHARE
+  models
   config
   launch
 )

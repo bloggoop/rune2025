@@ -121,7 +121,7 @@ namespace rune{
 
     //这个写这纯粹图方便
     float CrossMultplication(Eigen::Vector2f v1, Eigen::Vector2f v2);
-    OpenVINO_node::RuneRotationStatue judgeRotation(cv::Point R_center, cv::Point last_R_point);
+    OpenVINO_node::RuneRotationStatue judgeRotation(Eigen::Vector2f now_vec, Eigen::Vector2f last_vec);
 
   private:
     bool debug_ = true; /**< 总调试开关 */
@@ -131,6 +131,9 @@ namespace rune{
     NodeStatus node_status_;
 
     int error_rotation_count_{};
+    int rotation_count_ = 0;
+    Eigen::Vector2f last_vec_{0,0};
+    Eigen::Vector2f now_vec_{0,0};
     RuneRotationStatue rune_rotation_ = RuneRotationStatue::NONE;
     RuneRotationStatue last_rune_rotation_ = RuneRotationStatue::CCW;
 

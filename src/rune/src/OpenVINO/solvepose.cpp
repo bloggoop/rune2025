@@ -46,12 +46,12 @@ void SolvePose::update(const cv::Mat & camera_matrix, const std::vector<double> 
   dist_coeffs_   = dist_coeffs;
 }
 
-int SolvePose::jugle_points(std::vector<cv::Point3f> result) {
+// int SolvePose::jugle_points(std::vector<cv::Point3f> result) {
 
-}
+// }
 
 void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
-  const std::array<cv::Point2f, 4> & image_points,cv::Mat & r_vec_,cv::Mat & t_vec_)
+  const std::array<cv::Point2f, 4> & image_points,cv::Mat & r_vec_,cv::Mat & t_vec_,cv::Mat& img_rec)
 {
     if(camera_matrix_.empty() || dist_coeffs_.empty()) {
       std::throw_with_nested(std::runtime_error("Solvepose Error: camera_matrix or dist_coeffs is empty."));
@@ -60,5 +60,19 @@ void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
     if(r_vec_.empty() || t_vec_.empty()) {
       std::throw_with_nested(std::runtime_error("Solvepose Error: solvePnP failed."));
   }
+  // 画出image_points
+  // for (size_t i = 0; i < image_points.size(); i++)
+  // {
+  //   cv::circle(img_rec, image_points[i], 5, cv::Scalar(0, 255, 0), -1);
+  //   //标注对应的3维坐标系点
+  //   cv::putText(img_rec,
+  //               std::to_string(i),
+  //               image_points[i],
+  //               cv::FONT_HERSHEY_SIMPLEX,
+  //               0.5,
+  //               cv::Scalar(0, 255, 0),
+  //               1);
+  //   // std::cout<<object_points[i]<<std::endl;
+  // }
 }  
 }// namespace rune

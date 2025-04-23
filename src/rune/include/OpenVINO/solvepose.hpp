@@ -30,10 +30,10 @@ namespace rune
   inline std::array<cv::Point3f, NUM_KEYPOINTS_target> world_points_list_target = 
   {
     cv::Point3f(0,0,0),
-    cv::Point3f(0,-50,0),
-    cv::Point3f(50,0,0),
-    cv::Point3f(0,50,0),
-    cv::Point3f(50,0,0),
+    cv::Point3f( 0.0, -50.0, 0.0),
+    cv::Point3f(-50.0, 0.0,  0.0),
+    cv::Point3f( 0.0, 50.0,  0.0),
+    cv::Point3f( 50.0, 0.0,  0.0),
     cv::Point3f(16.452, -133.99,0),
     cv::Point3f(-16.452, -133.99,0),
     cv::Point3f(-16.452, 133.99,0),
@@ -48,7 +48,6 @@ private:
   Box box_1 = {1, 2, 3, 4};
   Box box_2 = {5, 6, 7, 8};
   std::array<Box, 2> boxs = {box_1, box_2};
-  
 
   cv::Mat r_vec_;
   cv::Mat t_vec_;
@@ -68,6 +67,6 @@ public:
   void solvePnP(const std::array<cv::Point3f, 4> & object_points,
                 const std::array<cv::Point2f, 4> & image_points,
                 cv::Mat & r_vec_,
-                cv::Mat & t_vec_);
+                cv::Mat & t_vec_, cv::Mat& img_rec);
 };
 }  // namespace rune

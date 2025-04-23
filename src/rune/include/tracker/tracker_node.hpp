@@ -60,7 +60,7 @@ class TrackerNode : public rclcpp::Node
 public:
   explicit TrackerNode(const rclcpp::NodeOptions & options);
   ~TrackerNode();
-
+ 
 private:
   bool debug_ = false;
   const std::string sub_camera_target_topic_ = "/rune/target";

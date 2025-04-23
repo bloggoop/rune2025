@@ -259,9 +259,9 @@ namespace rune {
   }
 
   PosePoints OpenVINO_rune::detect(cv::Mat img) {
-    const auto now_stamp = std::chrono::high_resolution_clock::now();
-    std::cout << "dt: " << std::chrono::duration_cast<std::chrono::duration<double>>(now_stamp - last_stamp_).count();
-    last_stamp_ = now_stamp;
+  //   const auto now_stamp = std::chrono::high_resolution_clock::now();
+  //   std::cout << "dt: " << std::chrono::duration_cast<std::chrono::duration<double>>(now_stamp - last_stamp_).count();
+  //   last_stamp_ = now_stamp;
     
     if(img.empty()) {
         std::cout<<"empty image!"<<std::endl;

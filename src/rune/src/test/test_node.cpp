@@ -15,8 +15,8 @@
  {
  struct TestNode::Impl_
  {
-   const std::string kTestVideo       = "rune.mp4";
-   const std::string kTestCamInfo     = "DA0498789.yaml";
+   const std::string kTestVideo       = "home.avi";
+   const std::string kTestCamInfo     = "DA0710001.yaml";
    const std::string kPubImgTopicName = "/camera/front/capture";
    const std::string kPubCamTopicName = "/camera/front/camera_info";
    const int kTransSpeed              = 1000 / 20; // 50ms，即20帧/秒
