@@ -191,8 +191,8 @@ def generate_launch_description():
             #     ),
 
             ComposableNode(
-                package='camera_bridge',
-                plugin='CameraBridge::HIK',
+                package='ros_camera',
+                plugin='rmCamera::CameraNode',
                 name='camera_frame',
                 parameters=[HIK_Main_config],
                 extra_arguments=[{'use_intra_process_comms': False}]
