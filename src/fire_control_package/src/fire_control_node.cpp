@@ -448,6 +448,11 @@ void FireControlNode::controlGimbalCallback()
       target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
       debug_msg_.is_gimbal_follow = shoot_params_.gimbal_follow_target;
 
+      if constexpr (ROBOT_TYPE == RobotType::Hero)
+      {
+        target_gimbal_orientation.yaw = aim_center_yaw;
+      }
+
       const auto tracker_stamp = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
       const double target_valid_time = (this->now() - tracker_stamp).seconds();
       const bool is_target_valid_time_in_range =
