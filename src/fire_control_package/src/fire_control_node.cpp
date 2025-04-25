@@ -420,8 +420,16 @@ void FireControlNode::controlGimbalCallback()
 
       // 上位机做宽泛限制
       EulerAngle gimbal_orientation_range_host_limit = gimbal_orientation_range;
+      if constexpr (ROBOT_TYPE == RobotType::Hero)
+      {
+        gimbal_orientation_range_host_limit.pitch *= shoot_params_.pitch_allow_ratio;
+        gimbal_orientation_range_host_limit.yaw   *= shoot_params_.yaw_allow_ratio;
+      }
+      else
+      {
       gimbal_orientation_range_host_limit.pitch *= 3.0;
       gimbal_orientation_range_host_limit.yaw   *= 3.0;
+      }
 
       const bool is_gimbal_orientation_in_allowable_range =
         isGimbalOrientationInAllowableRange(
