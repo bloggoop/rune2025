@@ -182,21 +182,21 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
             
-            # ComposableNode(
-            #     package='ros_camera',
-            #     plugin='rmCamera::CameraNode',
-            #     name='camera_node',
-            #     parameters=[camera_params_],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
-
             ComposableNode(
                 package='ros_camera',
                 plugin='rmCamera::CameraNode',
                 name='camera_frame',
-                parameters=[HIK_Main_config],
-                extra_arguments=[{'use_intra_process_comms': False}]
+                parameters=[camera_params_],
+                extra_arguments=[{'use_intra_process_comms': True}]
                 ),
+
+            # ComposableNode(
+            #     package='camera_bridge',
+            #     plugin='CameraBridge::HIK',
+            #     name='camera_frame',
+            #     parameters=[HIK_Main_config],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
 
             ComposableNode(
                 package='information_package',
