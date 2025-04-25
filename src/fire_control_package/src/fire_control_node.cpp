@@ -427,8 +427,8 @@ void FireControlNode::controlGimbalCallback()
       }
       else
       {
-      gimbal_orientation_range_host_limit.pitch *= 3.0;
-      gimbal_orientation_range_host_limit.yaw   *= 3.0;
+        gimbal_orientation_range_host_limit.pitch *= 3.0;
+        gimbal_orientation_range_host_limit.yaw   *= 3.0;
       }
 
       const bool is_gimbal_orientation_in_allowable_range =
