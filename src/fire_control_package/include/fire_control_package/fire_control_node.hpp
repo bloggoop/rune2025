@@ -359,7 +359,7 @@ private:
   }
   static constexpr double deg2rad(double deg) noexcept
   {
-    constexpr double DEG_TO_RAD = M_PI * 180.0;
+    constexpr double DEG_TO_RAD = M_PI / 180.0;
     return deg * DEG_TO_RAD;
   }
   static constexpr double std_rad(double angle) noexcept
