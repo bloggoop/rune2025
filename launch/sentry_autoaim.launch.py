@@ -56,8 +56,8 @@ def generate_launch_description():
     }
 
     HIK_Main_Recognition_config = {
-        "sub_image_topic_name": "/camera_bridge/camera_frame/image",
-        "sub_camera_info_topic_name": "/camera_bridge/camera_frame/camera_info",
+        "sub_image_topic_name": "/camera/front/capture",
+        "sub_camera_info_topic_name": "/camera/front/camera_info",
         "pub_armors_topic_name": "/autoaim/camera/units",
         "debug": {
             "debug": True,                          # 调试模式
@@ -75,7 +75,7 @@ def generate_launch_description():
             "dist_length_ratio": False,             # 显示灯条对距离比筛除
             'classifier': True,                     # 显示数字识别
         },
-        "is_use_buffer": True,
+        "is_use_buffer": False,
     }
 
     cv_model_tracker_topic_name = {
@@ -182,21 +182,21 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
             
-            # ComposableNode(
-            #     package='ros_camera',
-            #     plugin='rmCamera::CameraNode',
-            #     name='camera_node',
-            #     parameters=[camera_params_],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
-
             ComposableNode(
                 package='ros_camera',
                 plugin='rmCamera::CameraNode',
                 name='camera_frame',
-                parameters=[HIK_Main_config],
-                extra_arguments=[{'use_intra_process_comms': False}]
+                parameters=[camera_params_],
+                extra_arguments=[{'use_intra_process_comms': True}]
                 ),
+
+            # ComposableNode(
+            #     package='camera_bridge',
+            #     plugin='CameraBridge::HIK',
+            #     name='camera_frame',
+            #     parameters=[HIK_Main_config],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
 
             ComposableNode(
                 package='information_package',
