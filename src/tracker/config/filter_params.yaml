@@ -27,6 +27,21 @@
     normal_spinning_model_measurement_sigma_phi: 0.00005
     normal_spinning_model_measurement_sigma_alpha: 0.001
 
+/OutpostSpin_Model:
+  ros__parameters:
+    debug: false
+    outpost_spin_model_chi_square_threshold: 0.1
+    outpost_spin_model_process_sigma_x: 0.1
+    outpost_spin_model_process_sigma_y: 0.1
+    outpost_spin_model_process_sigma_z: 0.001
+    outpost_spin_model_process_sigma_pz: 0.0001
+    outpost_spin_model_process_sigma_alpha: 0.05
+    outpost_spin_model_process_sigma_r: 0.0001
+    outpost_spin_model_measurement_sigma_x: 0.001
+    outpost_spin_model_measurement_sigma_theta: 0.00005
+    outpost_spin_model_measurement_sigma_phi: 0.00005
+    outpost_spin_model_measurement_sigma_alpha: 0.001
+
 /OutpostSpinning_Model:
   ros__parameters:
     debug: false
