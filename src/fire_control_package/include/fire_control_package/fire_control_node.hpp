@@ -385,8 +385,10 @@ private:
     s.center_x += s.center_dx * dt;
     s.center_y += s.center_dy * dt;
     s.center_z += s.center_dz * dt;
-    s.theta += s.dtheta * dt;
-    s.theta = std_rad(s.theta);
+    s.z1       += s.center_dz * dt;
+    s.z2       += s.center_dz * dt;
+    s.theta    += s.dtheta * dt;
+    s.theta    = std_rad(s.theta);
     return s;
   }
 

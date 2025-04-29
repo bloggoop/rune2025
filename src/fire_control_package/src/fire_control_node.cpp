@@ -277,7 +277,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
 
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
     result.aim_pitch = bullet_solve_->bulletCompensation(
-      horizontal_dist, aim_position.z(), 0, shoot_params_.bullet_speed, result.bullet_flight_time);
+      horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
   }
   // debug
   {
