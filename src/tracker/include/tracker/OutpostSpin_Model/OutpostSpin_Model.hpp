@@ -82,6 +82,7 @@ private:
     EKFSharePtr        ekf;
     double             last_yaw = 0;
     size_t             switch_count = 0;
+    double             chi = 0;
     size_t             error_armor_count = 0;
     size_t             chi_square_error_count = 0;
   };

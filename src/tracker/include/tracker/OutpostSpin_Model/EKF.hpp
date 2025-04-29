@@ -97,7 +97,8 @@ public:
       x1[Predict::Z]  = x0[Predict::Z];
       x1[Predict::ALPHA]  = x0[Predict::ALPHA] + x0[Predict::dALPHA] * dt;
       x1[Predict::dALPHA] = x0[Predict::dALPHA];
-      x1[Predict::R] = x0[Predict::R];
+      T spin_r = static_cast<T>(0.2765);
+      x1[Predict::R] = spin_r;
     }
 
     double sampling_time_; // Unit: Second
@@ -121,8 +122,8 @@ public:
     template <typename T>
     void operator() (const T x0[N_X], T z0[N_Z])
     {
-      z0[Measure::X] = x0[Predict::X] - ceres::cos(x0[Predict::ALPHA]) * x0[Predict::R];
-      z0[Measure::Y] = x0[Predict::Y] - ceres::sin(x0[Predict::ALPHA]) * x0[Predict::R];
+      z0[Measure::X] = x0[Predict::X] - ceres::cos(x0[Predict::ALPHA]) * static_cast<T>(0.2765);
+      z0[Measure::Y] = x0[Predict::Y] - ceres::sin(x0[Predict::ALPHA]) * static_cast<T>(0.2765);
       z0[Measure::Z] = x0[Predict::Z];
       z0[Measure::ALPHA] = x0[Predict::ALPHA];
     }
@@ -412,6 +413,13 @@ public:
 
     Xe_ = Xp_ + K_ * (errZ);
     P_ = (MatrixXX::Identity() - K_ * H_) * P_;
+
+    const double allow_dtheta_range = 0.05;
+    const double outpost_dtheta = 0.8 * M_PI;
+    Xe_[Predict::dALPHA] = std::clamp(
+      Xe_[Predict::dALPHA],
+      outpost_dtheta-allow_dtheta_range,
+      outpost_dtheta+allow_dtheta_range);
 
     if (!isnormal())
     {
