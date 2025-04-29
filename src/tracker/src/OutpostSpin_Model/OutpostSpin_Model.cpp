@@ -44,7 +44,7 @@ OutpostSpin_Model::OutpostSpin_Model(const rclcpp::NodeOptions& options)
       10);
 
   // Init Tracker
-  const double chi_square_threshold = this->get_parameter("normal_spinning_model_chi_square_threshold").as_double();
+  const double chi_square_threshold = this->get_parameter("outpost_spin_model_chi_square_threshold").as_double();
   for (auto& unit_tracker : unit_trackers_)
   {
     unit_tracker.ekf = std::make_shared<EKF>(chi_square_threshold);
@@ -69,7 +69,7 @@ void OutpostSpin_Model::unitsCallback
   }
   
   // Update Params
-  const double chi_square_threshold = this->get_parameter("normal_spinning_model_chi_square_threshold").as_double();
+  const double chi_square_threshold = this->get_parameter("outpost_spin_model_chi_square_threshold").as_double();
 
   // Remove overdue filter
   for (auto& unit_tracker : unit_trackers_ | std::ranges::views::filter([](const auto& unit_tracker){ return unit_tracker.target_status == TargetStatus::TRACK; }))
