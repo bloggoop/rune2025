@@ -11,7 +11,7 @@ namespace tracker
 class EKF
 {
 public:
-  static constexpr int N_X = 10; // State Vector
+  static constexpr int N_X = 11; // State Vector
   static constexpr int N_Z = 4; // Measurement Vector
   static constexpr int N_CHISQURE = 2; // ChiSqureTest Vector
   using MatrixXX = Eigen::Matrix<double, N_X, N_X>;
