@@ -93,6 +93,14 @@ def generate_launch_description():
         "pub_odom_units_topic_name": "/tracker/normal_spinning_model/odom_units",
         "pub_odom_tracked_units_topic_name": "/tracker/normal_spinning_model/odom_tracked_units"
     }
+    outpost_spin_model_tracker_topic_name = {
+        "debug": False,
+        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
+        "sub_odom_units_topic_name": "/autoaim/odom/units",
+        "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
+        "pub_odom_units_topic_name": "/tracker/outpost_spinning_model/odom_units",
+        "pub_odom_tracked_units_topic_name": "/tracker/outpost_spinning_model/odom_tracked_units"
+    }
     outpost_spinning_model_tracker_topic_name = {
         "debug": False,
         "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
@@ -247,11 +255,18 @@ def generate_launch_description():
                 ),
             ComposableNode(
                 package='tracker',
-                plugin='rm::tracker::OutpostSpinning_Model',
-                name='OutpostSpinning_Model',
-                parameters=[filter_config, outpost_spinning_model_tracker_topic_name],
+                plugin='rm::tracker::OutpostSpin_Model',
+                name='OutpostSpin_Model',
+                parameters=[filter_config, outpost_spin_model_tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
+            # ComposableNode(
+            #     package='tracker',
+            #     plugin='rm::tracker::OutpostSpinning_Model',
+            #     name='OutpostSpinning_Model',
+            #     parameters=[filter_config, outpost_spinning_model_tracker_topic_name],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
             
             ComposableNode(
                 package='rune',
