@@ -24,7 +24,7 @@
     normal_spinning_model_process_sigma_r: 0.0001
     normal_spinning_model_measurement_sigma_x: 0.001
     normal_spinning_model_measurement_sigma_theta: 0.00005
-    normal_spinning_model_measurement_sigma_phi: 0.00005
+    normal_spinning_model_measurement_sigma_phi: 0.0001
     normal_spinning_model_measurement_sigma_alpha: 0.001
 
 /OutpostSpin_Model:
@@ -38,7 +38,7 @@
     outpost_spin_model_process_sigma_r: 0.0001
     outpost_spin_model_measurement_sigma_x: 0.003
     outpost_spin_model_measurement_sigma_theta: 0.003
-    outpost_spin_model_measurement_sigma_phi: 0.00005
+    outpost_spin_model_measurement_sigma_phi: 0.003
     outpost_spin_model_measurement_sigma_alpha: 0.003
 
 /OutpostSpinning_Model:

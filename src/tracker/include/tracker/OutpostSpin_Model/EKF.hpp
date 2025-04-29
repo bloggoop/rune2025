@@ -414,7 +414,7 @@ public:
     Xe_ = Xp_ + K_ * (errZ);
     P_ = (MatrixXX::Identity() - K_ * H_) * P_;
 
-    const double allow_dtheta_range = 0.05;
+    const double allow_dtheta_range = 0.5;
     const double outpost_dtheta = 0.8 * M_PI;
     Xe_[Predict::dALPHA] = std::clamp(
       Xe_[Predict::dALPHA],

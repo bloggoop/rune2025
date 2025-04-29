@@ -132,7 +132,7 @@ void OutpostSpin_Model::unitsCallback
       const auto& o = min_dist_armor->pose.orientation;
       const double armor_alpha = Quaterniond2EulerAngle(o).yaw;
       EKF::VectorX x0;
-      x0 << p.x, 0, p.y, 0, p.z, armor_alpha, 0, 0.25;
+      x0 << p.x, 0, p.y, 0, p.z, armor_alpha, 0.8*M_PI, 0.2765;
       unit_tracker.last_yaw = armor_alpha;
       
       if (!unit_tracker.ekf)
@@ -195,12 +195,12 @@ void OutpostSpin_Model::unitsCallback
       // Judge Switch
       const double alpha = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
       const double chisquare = (alpha - unit_tracker.last_yaw) * (alpha - unit_tracker.last_yaw);
-      if (chisquare > 1.3)
+      if (chisquare > 2.25)
       {
         unit_tracker.switch_count++;
       }
       unit_tracker.last_yaw = alpha;
-
+      unit_tracker.chi = chisquare;
       // Measure
       {
         const auto& rot = camera2odom_transform->transform.rotation;
@@ -277,6 +277,7 @@ void OutpostSpin_Model::unitsCallback
     tracked_spinning_state_msg.r2 = Xe[EKF::Predict::R];
     tracked_unit_msg.spinning_state = tracked_spinning_state_msg;
     tracked_unit_msg.switch_count = unit_tracker.switch_count;
+    tracked_unit_msg.chi = unit_tracker.chi;
   } while(0);
 
   pub_odom_tracked_units_->publish(tracked_units_msg);
