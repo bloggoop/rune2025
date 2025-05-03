@@ -9,9 +9,10 @@ rclcpp::Node("OpenVINO_node", options)
   declareParams();
   RCLCPP_INFO(this->get_logger(), "declareParams finished");
 
-  //创建推理核
+  //创建推理核与R识别
   //TODO:加入参数中
   openvino_engine_target_ = std::make_unique<OpenVINO_rune>(target_model_path_, cv::Size(640,640), 0.7, false);
+  // r_detecter_             = std::make_unique<RDetecter> ();           
   if (!openvino_engine_target_)
   {
     RCLCPP_ERROR(get_logger(), "openvino_engine_target_ is empty ptr");
@@ -89,8 +90,7 @@ rclcpp::Node("OpenVINO_node", options)
             ros_sub_topic_->camera_info_topic_,
             rclcpp::SensorDataQoS(),
             std::bind(&OpenVINO_node::CameraInfoCallback, this, std::placeholders::_1));
-
-        RCLCPP_WARN(this->get_logger(), "OpenVINO node status is activated.");
+            RCLCPP_WARN(this->get_logger(), "OpenVINO node status is activated.");
       } else
       {
         ros_sub_channels_->img_sub_->clear_on_new_intra_process_message_callback();
@@ -100,9 +100,8 @@ rclcpp::Node("OpenVINO_node", options)
 
         RCLCPP_WARN(this->get_logger(), "OpenVINO node status is deactivated.");
       }
-      
       node_status_ = next_node_status;
-    } 
+    }
   }
 
   OpenVINO_node::~OpenVINO_node()
@@ -110,13 +109,9 @@ rclcpp::Node("OpenVINO_node", options)
     RCLCPP_WARN(this->get_logger(), "Rune-OpenVINO recognitionNode ended ...");
   }
 
-  float OpenVINO_node::CrossMultplication(Eigen::Vector2f v1,Eigen::Vector2f v2){
-    return v1.x()*v2.y() - v1.y()*v2.x();
-  }
-
-  OpenVINO_node::RuneRotationStatue OpenVINO_node::judgeRotation(Eigen::Vector2f now_vec,Eigen::Vector2f last_vec){
+  OpenVINO_node::RuneRotationStatue OpenVINO_node::judgeRotation(Eigen::Vector2f now_vec,Eigen::Vector2f last_vec) {
       if(last_vec_== Eigen::Vector2f(0,0) || now_vec_ == Eigen::Vector2f(0,0) ) return RuneRotationStatue::NONE;
-      float cross_product = CrossMultplication(now_vec, last_vec);
+      float cross_product = openvino_engine_target_->CrossMultplication(now_vec, last_vec);
       if(cross_product > 0){
         return RuneRotationStatue::CW;
       }else return RuneRotationStatue::CCW;
@@ -125,7 +120,6 @@ rclcpp::Node("OpenVINO_node", options)
 
   void OpenVINO_node::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr & msg){
     /* opencv camera-frame to ros2 camera-frame */
-    // RCLCPP_INFO(this->get_logger(), "ImgCallback start");
 
     const cv::Mat OpenCV_2_REP103 = (cv::Mat_<double>(3, 3) << 
        0, 0, 1, 
@@ -135,6 +129,7 @@ rclcpp::Node("OpenVINO_node", options)
     const rclcpp::Time start_img_callback = this->now();
 
     *img_raw_ = cv_bridge::toCvShare(msg, "bgr8")->image;
+    cv::Mat img_raw_R = cv_bridge::toCvShare(msg, "bgr8")->image;
 
     if(debug_)
     {
@@ -142,9 +137,6 @@ rclcpp::Node("OpenVINO_node", options)
     }
 
     PosePoints targets_info;
-    PosePoints box_info;
-    //创建OpenVINO推理
-    // OpenVINO_rune openvino_engine_R = OpenVINO_rune(R_model_path_, cv::Size(640,640), 0.7);
     try
     {
       // points_info = openvino_engine_R.detect(*img_raw_);
@@ -162,10 +154,24 @@ rclcpp::Node("OpenVINO_node", options)
     fanblade_->center_ = targets_info.keypoints[0];
   
     // TODO: 判断点的精确度，选点解pnp
-    for(int i = 0; i < 4 ;i++) {
+    for(int i = 0; i < 8 ;i++) {
       fanblade_->pnp_detection_points_3D_[i] = world_points_list_target[i+1];
       fanblade_->pnp_detection_points_2D_[i] = cv::Point2f(targets_info.keypoints[i+1].x, targets_info.keypoints[i+1].y);
     }
+
+    //找R标
+    // // r_detecter_->setTarget(fanblade_->center_);
+    // try
+    // {
+    //   r_detecter_->FindR(img_raw_R);
+    //   // RCLCPP_INFO(this->get_logger(), "water_light: %d",r_detecter.waterfall_light_and_Rs_->size());
+    //   // RCLCPP_INFO(this->get_logger(), "hierarchies_size: %d",r_detecter.hierarchies_->size());
+    // } catch (const std::exception& e)
+    // {
+    //   RCLCPP_ERROR(this->get_logger(), "OpenVINO_node::FindR() failed: %s", e.what());
+    //   return;
+    // }
+    // r_detecter.draw_WaterfallLight_Rs(*img_rec_, *r_detecter.waterfall_light_and_Rs_);
 
     try
     {
@@ -173,8 +179,7 @@ rclcpp::Node("OpenVINO_node", options)
                            fanblade_->pnp_detection_points_2D_,
                            fanblade_->r_vec_,
                            fanblade_->t_vec_, *img_rec_);
-    } catch (const std::exception & e)
-    {
+    } catch (const std::exception & e){
       RCLCPP_ERROR(this->get_logger(), "Rune-SolvePnp Error: %s", e.what());
       return;
     }
@@ -247,7 +252,6 @@ rclcpp::Node("OpenVINO_node", options)
       error_rotation_count_ = 0;
       fanblade_msg.rotation = rune_rotation_ == RuneRotationStatue::CW ? 1u : 2u;
     }
-    
 
     const auto end_img_callback = this->now();
     timecost_->ImgCallback_cost =
@@ -263,6 +267,15 @@ rclcpp::Node("OpenVINO_node", options)
         cv_bridge::CvImage(msg->header, "bgr8", *img_raw_).toImageMsg());
       }
       if (debug_params_->show_pnp){
+        std_msgs::msg::Float64 pnp_x_msg;
+        pnp_x_msg.data = fanblade_->center_3D_.x;
+        std_msgs::msg::Float64 pnp_y_msg;
+        pnp_y_msg.data = fanblade_->center_3D_.y;
+        std_msgs::msg::Float64 pnp_z_msg;
+        pnp_z_msg.data = fanblade_->center_3D_.z;
+        ros_pub_channels_->debug_pnp_x_pub_->publish(pnp_x_msg);
+        ros_pub_channels_->debug_pnp_y_pub_->publish(pnp_y_msg);
+        ros_pub_channels_->debug_pnp_z_pub_->publish(pnp_z_msg);
         cv::drawFrameAxes(*img_rec_,
                           camera_info_->camera_matrix_,
                           camera_info_->dist_coeffs_,
@@ -273,6 +286,7 @@ rclcpp::Node("OpenVINO_node", options)
       }
       if(debug_params_->rec_img_){
         *img_rec_ = openvino_engine_target_->draw_pose(*img_rec_,targets_info);
+        // cv::rectangle(*img_rec_, r_detecter_->R_->Rect_, cv::Scalar(0, 255, 0), 2);
         ros_pub_channels_->debug_rec_img_pub_.publish(
           cv_bridge::CvImage(msg->header, "bgr8", *img_rec_).toImageMsg());
       }
