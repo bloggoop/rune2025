@@ -15,6 +15,7 @@
 
 //openvino_rune
 #include "OpenVINO/OpenVINO_rune.hpp"
+#include "OpenVINO/Find_R.hpp"
 #include "OpenVINO/solvepose.hpp"
 
 namespace rune{
@@ -22,6 +23,7 @@ namespace rune{
   {
   public:
     std::unique_ptr<OpenVINO_rune> openvino_engine_target_; 
+    std::unique_ptr<RDetecter>     r_detecter_;
 
     /**
     * @brief 节点状态
@@ -47,8 +49,8 @@ namespace rune{
       cv::Point2f center_;    /**< Two-dimensional pixel coordinates*/
       cv::Point3f center_3D_; /**< Three-dimensional world coordinates in ros2 camera-frame*/
       rclcpp::Time time_stamp_;
-      std::array<cv::Point2f, 4> pnp_detection_points_2D_;
-      std::array<cv::Point3f, 4> pnp_detection_points_3D_;
+      std::array<cv::Point2f, 8> pnp_detection_points_2D_;
+      std::array<cv::Point3f, 8> pnp_detection_points_3D_;
 
       cv::Mat t_vec_;          /**< Translation vector*/
       cv::Mat r_vec_;          /**< Rotation vector*/
@@ -99,6 +101,7 @@ namespace rune{
       std::vector<double> dist_coeffs_;
       size_t image_width_  = 1440;
       size_t image_height_ = 1080;
+      bool rec_img_ = false;
     };
 
     struct Timecost 
@@ -120,14 +123,13 @@ namespace rune{
     void updateNodeStatus();
 
     //这个写这纯粹图方便
-    float CrossMultplication(Eigen::Vector2f v1, Eigen::Vector2f v2);
     OpenVINO_node::RuneRotationStatue judgeRotation(Eigen::Vector2f now_vec, Eigen::Vector2f last_vec);
 
   private:
     bool debug_ = true; /**< 总调试开关 */
 
-    std::string R_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "models/R.onnx";
-    std::string target_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "/models/Target.onnx";
+    // std::string R_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "models/R.onnx";
+    std::string target_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "/models/best.onnx";
     NodeStatus node_status_;
 
     int error_rotation_count_{};
@@ -141,7 +143,7 @@ namespace rune{
     rclcpp::TimerBase::SharedPtr status_timer_{nullptr};
     std::shared_ptr<FanBlade> fanblade_ = std::make_shared<FanBlade>(); /**< 记录当前帧查找到的扇叶*/
     std::shared_ptr<FanBlade> last_fanblade_ = std::make_shared<FanBlade>(); /**< 上一次识别到的扇叶*/
-    
+
     std::unique_ptr <Timecost> timecost_                = std::make_unique<Timecost>();
     std::unique_ptr <RosSubTopic> ros_sub_topic_        = std::make_unique<RosSubTopic>();
     std::unique_ptr <RosPubTopic> ros_pub_topic_        = std::make_unique<RosPubTopic>();

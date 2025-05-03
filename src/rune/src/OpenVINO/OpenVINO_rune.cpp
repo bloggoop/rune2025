@@ -281,12 +281,16 @@ namespace rune {
 
   cv::Mat OpenVINO_rune::draw_pose(cv::Mat& img, PosePoints& points_info) {
     // std::cout<<"enter draw_pose()"<<std::endl;
-      cv::rectangle(img, points_info.box, cv::Scalar(0, 255, 0), 2);
-      for (int i = 0; i < NUM_KEYPOINTS_out; i++) {
-        cv::circle(img, points_info.keypoints[i], 4, cv::Scalar(255, 0, 0), -1);
-        cv::putText(img, std::to_string(i), points_info.keypoints[i], cv::FONT_HERSHEY_SIMPLEX, 1, cv::Scalar(255, 0, 0), 1);
-      }
-    
+    cv::rectangle(img, points_info.box, cv::Scalar(0, 255, 0), 2);
+    for (int i = 0; i < NUM_KEYPOINTS_out; i++) {
+      cv::circle(img, points_info.keypoints[i], 4, cv::Scalar(255, 0, 0), -1);
+      cv::putText(img, std::to_string(i), points_info.keypoints[i], cv::FONT_HERSHEY_SIMPLEX, 1, cv::Scalar(255, 0, 0), 1);
+    }
     return img;
   }
+
+  float OpenVINO_rune::CrossMultplication(Eigen::Vector2f v1,Eigen::Vector2f v2) {
+    return v1.x()*v2.y() - v1.y()*v2.x();
+  }
+
 }// namespace rune

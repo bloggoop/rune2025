@@ -10,6 +10,7 @@
 #pragma once
 
 namespace rune {
+
   static constexpr int NUM_CLASS = 1;
   static constexpr int NUM_KEYPOINTS_out = 13;
   static constexpr int NUM_KEYPOINTS_out_3 = NUM_KEYPOINTS_out * 3;
@@ -30,6 +31,27 @@ namespace rune {
     float prob;
   };
 
+  struct WaterfallLightAndR
+  {
+    // float radius_;
+    // double aspect_ratio_;
+    float dist_2_target_;
+    cv::Rect2f Rect_;
+    cv::Point2f center_;
+    
+    WaterfallLightAndR (float dist_2_target, cv::Rect2f Rect, cv::Point2f center) :
+                      dist_2_target_(dist_2_target), Rect_(Rect), center_(center)
+    {
+    }
+
+    // WaterfallLight (float radius, double aspect_ratio, cv::Rect2f R_Rect, cv::Point2f center) :
+    //                radius_(radius), aspect_ratio_(aspect_ratio), R_Rect_(R_Rect), center_(center)
+    // {
+    // }
+    WaterfallLightAndR () = default;
+    ~WaterfallLightAndR () = default;
+  };
+
   class OpenVINO_rune {
   private:
     std::string model_path_;
@@ -41,7 +63,6 @@ namespace rune {
     float iou_threshlod_;
     Eigen::Matrix<float, 3, 3> transform_matrix_;
     std::chrono::high_resolution_clock::time_point last_stamp_ = std::chrono::high_resolution_clock::now();
-
 
     std::shared_ptr<ov::Model> model_;
     std::string infer_device_ = "CPU";
@@ -62,7 +83,14 @@ namespace rune {
 
     void transform_points_letbox_2_realimg(std::vector<cv::Point2f>& points_info);
     void transform_points_letbox_2_realimg(cv::Rect &rect);
+    
+    // 用传统视觉找流水灯和R标
+    void preprocess(cv::Mat img);
 
+    void findWaterfallLightAndR(std::unique_ptr<cv::Mat>& img_bin_);
+
+    void waterfallLightfilter();
+  
   public:
     OpenVINO_rune(std::string red_model_path, std::string blue_model_path, bool isRed, cv::Size target_size, float iou_threshlod);
     OpenVINO_rune(std::string model_path, cv::Size target_size, float iou_threshlod, bool out_or_target);
@@ -77,5 +105,9 @@ namespace rune {
     PosePoints detect(cv::Mat img);
 
     cv::Mat draw_pose(cv::Mat& img, PosePoints& points_info);
+
+    float CrossMultplication(Eigen::Vector2f v1, Eigen::Vector2f v2);
+
+    void findR(cv::Mat img_raw);
   };
 }
