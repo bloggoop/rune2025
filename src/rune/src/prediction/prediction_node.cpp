@@ -18,6 +18,18 @@ PredictionNode::PredictionNode(const rclcpp::NodeOptions & options)
   pub_target_ =
     this->create_publisher<rune_sys_interfaces::msg::Target>(target_pub_topic_name_, 10);
 
+  odom_x_pub_ = 
+    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/odom/x", 10);
+
+  odom_y_pub_ = 
+    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/odom/y", 10);
+
+  odom_z_pub_ = 
+    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/odom/z", 10);
+
+  now_angle_pub_ = 
+    this->create_publisher<std_msgs::msg::Float64>("/rune/now_angle", 10);
+
   rune_statue_str_ = this->declare_parameter<std::string>("autoaim_mode", "normal");
 
   if (debug_)
@@ -81,6 +93,20 @@ void PredictionNode::fanbladeCallback(
   const cv::Point3d r_center_odom{fanblade_msg->r_center.position.x,
                             fanblade_msg->r_center.position.y,
                             fanblade_msg->r_center.position.z};
+    // const cv::Point3d r_center_odom = {1.7, -4.8, 1.6};
+
+  //5.3日debug用
+  std_msgs::msg::Float64 x;
+  x.data = fanblade_center_odom.x;
+  odom_x_pub_ -> publish(x);
+
+  std_msgs::msg::Float64 y;
+  y.data = fanblade_center_odom.y;
+  odom_y_pub_ -> publish(y);
+
+  std_msgs::msg::Float64 z;
+  z.data = fanblade_center_odom.z;
+  odom_z_pub_ -> publish(z);
 
   now_angle_ = std::atan2(fanblade_center_odom.z - r_center_odom.z,
                           fanblade_center_odom.y - r_center_odom.y);
@@ -90,6 +116,9 @@ void PredictionNode::fanbladeCallback(
   {
     now_angle_ += 2 * M_PI;
   }
+  std_msgs::msg::Float64 now_angle_msg;
+  now_angle_msg.data = now_angle_ / M_PI * 180.0;
+  now_angle_pub_->publish(now_angle_msg);
   // RCLCPP_INFO(this->get_logger(), "angle: %lf", now_angle_ / M_PI * 180.0);
 
   const double dif_angle = now_angle_ - last_angle_;
@@ -152,7 +181,7 @@ void PredictionNode::fanbladeCallback(
   /* -------------------------------------- Start predicting -------------------------------------- */
   if (time_sequence_->size() != QUEUE_LENGTH && rune_statue_ == RuneStatue::BIG)
   {
-    RCLCPP_INFO(this->get_logger(), "Buffer-length isnt full, pass predict.");
+    RCLCPP_INFO(this->get_logger(), "Buffer-length isn't full, pass predict.");
     return;
   }
 

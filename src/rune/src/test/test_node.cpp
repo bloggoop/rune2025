@@ -15,11 +15,11 @@
  {
  struct TestNode::Impl_
  {
-   const std::string kTestVideo       = "home.avi";
-   const std::string kTestCamInfo     = "DA0710001.yaml";
+   const std::string kTestVideo       = "blue_left.avi";
+   const std::string kTestCamInfo     = "DA0213804.yaml";
    const std::string kPubImgTopicName = "/camera/front/capture";
    const std::string kPubCamTopicName = "/camera/front/camera_info";
-   const int kTransSpeed              = 1000 / 20; // 50ms，即20帧/秒
+   const int kTransSpeed              = 1000 / 30; // 即30帧/秒
  
  #if USE_ABS_PATH
    const std::string kTestVideoPath = "/home/cym/rune_video/" + kTestVideo;
