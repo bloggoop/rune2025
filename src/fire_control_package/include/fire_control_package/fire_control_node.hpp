@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <ranges>
 #include <cmath>
+#include <chrono>
 // clang-format on
 
 // Eigen
@@ -68,6 +69,9 @@
 // Bullet Solve
 #include "fire_control_package/bullet_solve.hpp"
 
+//trajectory
+#include "fire_control_package/TrajectoryPlanning.hpp"
+
 namespace rm
 {
 namespace rm_msg
@@ -84,6 +88,17 @@ class FireControlNode : public rclcpp::Node
     Infantry: 2
   */
   static constexpr int ROBOT_TYPE = 2;
+  struct GimbalInformation
+  {
+    rclcpp::Time yaw_stamp;
+    double yaw_rate;
+    double yaw;
+    double yaw_accel;
+    int next_armor_id;
+    GimbalInformation(rclcpp::Time yaw_stamp, double yaw_rate, double yaw, double yaw_accel, int next_armor_id)
+    : yaw_stamp(yaw_stamp), yaw_rate(yaw_rate), yaw(yaw), yaw_accel(yaw_accel), next_armor_id(next_armor_id) {}
+  };
+ 
   struct EulerAngle
   {
     double roll;
@@ -158,8 +173,6 @@ class FireControlNode : public rclcpp::Node
     double aim_pitch{};
     double bullet_flight_time{};
   };
-  
-
   struct ShootFrequency
   {
     uint8_t low  = 16;
@@ -195,10 +208,12 @@ class FireControlNode : public rclcpp::Node
     double yaw_offset = -0.3;
     // 调整弹道
     double pitch_offset = -0.3;
-
     // 丢识别后允许一段时间内提供开火选择
     double target_valid_for_fire_time = 2;
-
+    //开火准备时间
+    double fire_time = 0.06;
+    //关火准备时间
+    double stop_fire_time = 0.06;
     double max_tracker_dist = 7.0;
     double hight_shoot_dist = 5.0;
     int change_threshold_up = 4;
@@ -225,22 +240,33 @@ public:
   explicit FireControlNode(const rclcpp::NodeOptions & options);
 
 private:
+  Eigen::Vector<double, 6> state{0,0,0,0,0,0};
   //云台yaw的数据
-  std::vector<std::array<double, 3>> select_trajectory_armor{};  
-  //选择装甲板的yaw的数据      
-  std::vector<std::array<double, 3>> select_yaw{};    
-  //储存四块云台yaw的数据                 
-  std::vector<std::vector<std::pair<double, double>>> armor_yaw_data{};
+  std::vector<GimbalInformation> select_trajectory_armor{};
   //储存四块装甲板yaw的数据
-  std::vector<std::vector<std::pair<double, double>>> gimbal_yaw_data{};
+  std::vector<std::vector<std::pair<double, double>>> armor_yaw_data{};
   //云台pitch数据
-  std::vector<std::array<double, 3>> select_pitch{};     
+  std::vector<GimbalInformation> select_pitch{};
+  //进行角度限制后的yaw轴角度
+  std::vector<GimbalInformation> trajectory_armor{};   
+  //用来轨迹规划拼接用的yaw
+  std::vector<GimbalInformation> Storage_splicing_yaw {};
+  //轨迹规划中用来拼接时间用
+  std::vector<std::pair<rclcpp::Time, rclcpp::Time>> tr_time_que;
+  //轨迹规划中拼接完成后的完整曲线
+  std::vector<GimbalInformation> all_yaw{};
+  //轨迹规划中用来储存上次yaw曲线用的曲线
+  std::vector<GimbalInformation> ready_tr_yaw{};
   //获取角度开始时间             
   rclcpp::Time getyawstart_time; 
   //下一块装甲板id
   int next_armor_id = 0;
   //用来对比的id
   int compare_id = 0;
+  //轨迹规划用来进行开火判断
+  int select_id = -1;
+  //存储轨迹规划结束的时间
+  rclcpp::Time compare_time;
   // ID Lock
   int id_lock_ = -1;
   rclcpp::Time id_lock_stamp_ = this->now();

@@ -7,7 +7,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
 {
   RCLCPP_INFO(this->get_logger(), "Fire Control Node start...");
   RCLCPP_WARN(this->get_logger(), "ROBOT ID is %d", ROBOT_TYPE);
-
+  getyawstart_time =this->now();
   declareParams();
   updateParams();
   checkParams();
@@ -403,10 +403,10 @@ void FireControlNode::controlGimbalCallback()
     // 根据使用的Tracker模型进行火控
     if (model_type == TrackerModelType::SPINNING_MODEL)
     {
-      target_gimbal_orientation.pitch = spinning_target.aim_pitch;
-      target_gimbal_orientation.yaw = spinning_target.aim_yaw;
+      target_gimbal_orientation.pitch = get_pitch(this->now());
+      target_gimbal_orientation.yaw = get_yaw(this->now());
 
-      const double aim_armor_yaw = spinning_target.aim_yaw;
+      const double aim_armor_yaw = get_yaw(this->now());
       
       const double aim_center_yaw = std::atan2(
         spinning_target.aim_armor_hit_state.center_y,
@@ -445,7 +445,7 @@ void FireControlNode::controlGimbalCallback()
           (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
       
       shoot_params_.gimbal_follow_target = (std::abs(spinning_target.hit_state.dtheta) > shoot_params_.spinning_speed_threshold) ? false : true;
-      target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
+      // target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
       debug_msg_.is_gimbal_follow = shoot_params_.gimbal_follow_target;
 
       const auto tracker_stamp = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
@@ -466,7 +466,8 @@ void FireControlNode::controlGimbalCallback()
       {
         fire_command = FireCommand::OPEN_FIRE;
       }
-
+      if(select_id == 2) fire_command = FireCommand::CEASE_FIRE;
+      else fire_command = FireCommand::OPEN_FIRE;
       const auto& dist_s = spinning_target.aim_armor_hit_state;
       const double dist = std::sqrt(
         dist_s.center_x*dist_s.center_x+
@@ -825,7 +826,10 @@ void FireControlNode::tracked_spinning_unitsCallback(
     if (tracked_units->tracked_units.at(unit_id).is_tracked)
     {
       spinning_target_status_.tracked_units.at(unit_id) = tracked_units->tracked_units.at(unit_id);
+      if (std::abs(spinning_target_status_.tracked_units.at(unit_id).spinning_state.dtheta) > 2.5)
+      {
       get_yaw_queue(unit_id);
+      }
     }
   }
 }
@@ -833,24 +837,26 @@ void FireControlNode::get_yaw_queue(int unit_id)
 {
   next_armor_id = -1;
   compare_id = -1; 
-  select_yaw.clear();
   select_pitch.clear();
-  armor_yaw_data.clear();  
-  gimbal_yaw_data.clear();
   select_trajectory_armor.clear();
+  trajectory_armor.clear();
+  Storage_splicing_yaw.clear();
+  tr_time_que.clear();
+  all_yaw.clear();
   size_t num_armors = 4;   
   size_t num_samples = 1000;
   armor_yaw_data.reserve(num_armors);
-  gimbal_yaw_data.reserve(num_armors);
   select_trajectory_armor.reserve(num_armors);
-  select_yaw.reserve(num_samples);
   select_pitch.reserve(num_samples);
+  trajectory_armor.reserve(num_samples);
+  Storage_splicing_yaw.reserve(num_samples);
+  tr_time_que.reserve(num_samples);
+  all_yaw.reserve(num_samples);
   for (size_t i = 0; i < num_armors; ++i) 
   {
     std::vector<std::pair<double, double>> inner_vector;
     inner_vector.reserve(num_samples);
     armor_yaw_data.push_back(inner_vector);
-    gimbal_yaw_data.push_back(inner_vector);
   }
   SpinResultUnit result;
   const auto trackType = spinning_target_status_.tracked_units.at(unit_id).unit_type;
@@ -906,18 +912,19 @@ void FireControlNode::get_yaw_queue(int unit_id)
     armor[1] = getArmor(result.hit_state.theta + M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta + M_PI * 2 / 3);
     armor[2] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
   }
-  getyawstart_time =this->now();
-  for (double  i =0.0 ;i< 5.0;i +=0.01)
+  getyawstart_time =spinning_target_status_.tracked_units.at(unit_id).header.stamp;
+  rclcpp::Time each_yaw_time = spinning_target_status_.tracked_units.at(unit_id).header.stamp;  
+  rclcpp::Time compare_time =spinning_target_status_.tracked_units.at(unit_id).header.stamp;
+  constexpr int steps_num = 2;
+  Eigen::Vector3d aim_position{}; 
+  for (int step = 0; step < steps_num; ++step)
+  { 
+   const double now_2_hit = result.bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time;
+   result.aim_armor_hit_state = updateSpinStatus(result.now_state, now_2_hit);
+  }
+  for (double  i =0.0 ;i< 5.0;i +=0.002)
   {
    int x = i *100;
-   rclcpp::Time  each_yaw_time = this->now();
-   constexpr int steps_num = 2;
-   Eigen::Vector3d aim_position{}; 
-   for (int step = 0; step < steps_num; ++step)
-   { 
-    const double now_2_hit = result.bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time;
-    result.aim_armor_hit_state = updateSpinStatus(result.now_state, now_2_hit);
-   }
    result.aim_hit_predict_state = updateSpinStatus(result.aim_armor_hit_state,i);
    for (int armor_id = 0; armor_id < 4; ++armor_id)
    {
@@ -934,7 +941,7 @@ void FireControlNode::get_yaw_queue(int unit_id)
     {
     yaw = yaw - 2*M_PI;
     }
-    armor_yaw_data[armor_id].emplace_back(x,yaw);
+    armor_yaw_data[armor_id].emplace_back(x, yaw);
     const auto& s = result.aim_hit_predict_state;
     aim_position.x() = s.center_x - armor[armor_id][3] * cos(yaw);
     aim_position.y() = s.center_y - armor[armor_id][3] * sin(yaw);
@@ -942,7 +949,6 @@ void FireControlNode::get_yaw_queue(int unit_id)
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
     double pitch = bullet_solve_->bulletCompensation(
     horizontal_dist, aim_position.z(), 0, shoot_params_.bullet_speed, result.bullet_flight_time);
-    gimbal_yaw_data[armor_id].emplace_back(x,std::atan2(aim_position.y(), aim_position.x()));
     Eigen::Vector2d tarVec(result.aim_hit_predict_state.center_x, result.aim_hit_predict_state.center_y);
     Eigen::Vector2d armorVec(aim_position.x(), aim_position.y());
     armorVec = tarVec - armorVec;
@@ -950,17 +956,516 @@ void FireControlNode::get_yaw_queue(int unit_id)
     const double rltA = acos(tarVec.dot(armorVec));
     if((rltA>= -M_PI/4 ) && (rltA <= M_PI/4))
     {
-      if(compare_id != armor_id)
-      {
+      double solving_speed = (-( aim_position.y() * (armor[armor_id][3] * sin(yaw)))-(aim_position.x() * (armor[armor_id][3] * cos(yaw)))) * result.aim_hit_predict_state.dtheta /((aim_position.x() * aim_position.x()) + (aim_position.y() * aim_position.y()));
+     if(compare_id != armor_id)
+     {
       next_armor_id ++;
       compare_id = armor_id;
-      }
-      select_trajectory_armor.emplace_back(std::array<double, 3>{i, std::atan2(aim_position.y(), aim_position.x()), static_cast<double>(next_armor_id)});
-      select_yaw.emplace_back(std::array<double, 3>{i, yaw, static_cast<double>(next_armor_id)});
-      select_pitch.emplace_back(std::array<double, 3>{i, pitch, static_cast<double>(next_armor_id)});
+     }
+     select_trajectory_armor.emplace_back(each_yaw_time,solving_speed, std::atan2(aim_position.y(), aim_position.x()),0.0,next_armor_id);
+     select_pitch.emplace_back(each_yaw_time,solving_speed,pitch,0.0,next_armor_id);
+     if((rltA>= -M_PI/6 ) && (rltA <= M_PI/6))
+     {  
+     trajectory_armor.emplace_back(each_yaw_time,solving_speed, std::atan2(aim_position.y(), aim_position.x()), 0.0,next_armor_id);
+     }
     }
    }
+    rclcpp::Duration duration(std::chrono::milliseconds(2));
+    each_yaw_time = each_yaw_time + duration;
   } 
+  if(ready_tr_yaw.size() != 0)
+  {
+  auto it_select = std::find_if(
+    ready_tr_yaw.begin(), 
+    ready_tr_yaw.end(), 
+    [this](const decltype(ready_tr_yaw)::value_type& entry) {
+        return entry.yaw_stamp.seconds() >= this->getyawstart_time.seconds();}); 
+    if((it_select)->next_armor_id  == -1)
+    {
+    auto it_start_first = std::find_if(
+      ready_tr_yaw.begin(), 
+      ready_tr_yaw.end(), 
+      [this](const GimbalInformation& entry) {
+          return entry.yaw_stamp.seconds()> this->select_trajectory_armor[0].yaw_stamp.seconds();});
+    //Todo:实时轨迹规划
+  //   auto it_compare= std::find_if(
+  //     trajectory_armor.begin(), 
+  //     trajectory_armor.end(), 
+  // [this](const decltype(trajectory_armor)::value_type& entry) {
+  //   return entry.yaw_stamp.seconds() >= this->compare_time;
+  //   });
+    auto it_end_first = std::find_if(
+      it_start_first, 
+      ready_tr_yaw.end(), 
+      [this](const GimbalInformation& entry) {
+        return entry.yaw_stamp.seconds() >= this->compare_time.seconds();});
+    auto it_need = std::find_if(
+      trajectory_armor.begin(), 
+      trajectory_armor.end(),
+      [&it_end_first](const GimbalInformation& entry) {
+        return entry.yaw_stamp.seconds() >= it_end_first->yaw_stamp.seconds();});
+    auto it_delete = std::find_if(
+        trajectory_armor.begin(), 
+        trajectory_armor.end(),
+        [&it_need ](const GimbalInformation& entry) {
+          return entry.yaw_stamp.seconds() >= it_need ->yaw_stamp.seconds();});
+    size_t position_t = std::distance(trajectory_armor.begin(),  it_delete );
+    if(position_t >2)
+     {
+      trajectory_armor.erase(trajectory_armor.begin(), it_delete);
+      it_need = std::find_if(
+          trajectory_armor.begin(), 
+          trajectory_armor.end(),
+          [&it_end_first](const GimbalInformation& entry) {
+            return entry.yaw_stamp.seconds() >= it_end_first->yaw_stamp.seconds();});
+      it_delete = std::find_if(
+        trajectory_armor.begin(), 
+        trajectory_armor.end(),
+        [&it_need ](const GimbalInformation& entry) {
+          return entry.yaw_stamp.seconds() >= it_need ->yaw_stamp.seconds();});
+     }
+    //实时轨迹规划
+    //  TP instance(500);
+    //  state(0) = (it_start_first-1)->yaw;
+    //  state(1) = (it_end_first-1)->yaw;
+    //  state(2) = (it_start_first-1)->yaw_rate;
+    //  state(3) = (it_end_first-1)->yaw_rate;
+    //  state(4) = (it_start_first-1)->yaw_accel;
+    //  state(5) = 0.0;
+    //  double first_trajectory_time = (it_end_first-1)->yaw_stamp.seconds()-(it_start_first-1)->yaw_stamp.seconds();
+    //  instance.PlanTrajectory(state,first_trajectory_time);
+    //  instance.MaxAccel();
+    //  double max_yaw_accel = instance.GetMaxAccel();
+    for (auto current_it = it_start_first-1; current_it < it_end_first; ++current_it) 
+     {
+      // double yaw = instance.Update(current_it->yaw_stamp.seconds()-(it_start_first-1)->yaw_stamp.seconds());
+      // double accel = instance.GetAcceleration(current_it->yaw_stamp.seconds()-(it_start_first-1)->yaw_stamp.seconds());
+      // if(max_yaw_accel <= 70.0)
+      //  {
+      //    Storage_splicing_yaw.emplace_back(current_it->yaw_stamp,current_it->yaw_rate,current_it->yaw,current_it->yaw_accel,-1);
+      //  }
+      //  else
+      //  {
+       Storage_splicing_yaw.emplace_back(current_it->yaw_stamp,current_it->yaw_rate,current_it->yaw,current_it->yaw_accel,-1);
+      //  }
+     }
+    size_t position = std::distance(trajectory_armor.begin(), it_need);
+    rclcpp::Duration duration(std::chrono::milliseconds(2));
+    compare_time = compare_time - duration;
+    for(size_t i=position;i<trajectory_armor.size()-1;i++)
+     {
+      const auto & data = trajectory_armor[i];
+      const auto & data_next = trajectory_armor[i+1];
+      if(trajectory_armor[i].yaw_stamp.seconds() <= compare_time.seconds())
+      {
+        continue;
+      }
+      if(data.next_armor_id != data_next.next_armor_id)
+      {
+        TP instance(500);
+        state(0) = trajectory_armor[i].yaw;
+        state(1) = trajectory_armor[i+1].yaw;
+        state(2) = trajectory_armor[i].yaw_rate;
+        state(3) = trajectory_armor[i+1].yaw_rate;
+        state(4) = 0.0;
+        state(5) = 0.0;
+        double t;
+        for(size_t j= i+1;j<trajectory_armor.size();j++)
+        { 
+
+          if(trajectory_armor[j].next_armor_id !=trajectory_armor[j+1].next_armor_id )
+          {
+            t =(trajectory_armor[j].yaw_stamp - trajectory_armor[i+1].yaw_stamp).seconds();
+            break;
+          }
+        }
+        double trajectory_time;
+        trajectory_time = trajectory_armor[i+1].yaw_stamp.seconds()-trajectory_armor[i].yaw_stamp.seconds();
+        instance.PlanTrajectory(state,trajectory_time);
+        instance.MaxAccel();
+        double max_accel = instance.GetMaxAccel();
+        if ((max_accel <= 70.0) &&(t >=shoot_params_.stop_fire_time))
+        { 
+          compare_time = trajectory_armor[i+2].yaw_stamp;
+          tr_time_que.emplace_back(data.yaw_stamp,data_next.yaw_stamp);
+        }
+        else
+        {
+          for(size_t j= i+1;j<trajectory_armor.size()-1;j++)
+          { 
+            if(trajectory_armor[j].next_armor_id !=trajectory_armor[j+1].next_armor_id )
+            { 
+        
+              state(1) = trajectory_armor[j+1].yaw;
+              state(3) = trajectory_armor[j+1].yaw_rate;
+              double t_predict;
+              for(size_t k= j+1;k<trajectory_armor.size();k++)
+              {
+                if(trajectory_armor[k].next_armor_id !=trajectory_armor[k+1].next_armor_id )
+                {
+                  t_predict =(trajectory_armor[k].yaw_stamp - trajectory_armor[j+1].yaw_stamp).seconds();
+                  break;
+                }
+              }
+              double trajectory_time_double = trajectory_armor[j+1].yaw_stamp.seconds()-trajectory_armor[i].yaw_stamp.seconds();
+              instance.PlanTrajectory(state,trajectory_time_double );
+              instance.MaxAccel();
+              double max_accel_double = instance.GetMaxAccel();
+              if ((max_accel_double <= 70.0) &&(t_predict >=shoot_params_.stop_fire_time))
+              { 
+                compare_time = trajectory_armor[j+2].yaw_stamp; 
+                tr_time_que.emplace_back(data.yaw_stamp,trajectory_armor[j+1].yaw_stamp);
+                break;
+              }
+            }
+          }
+        }
+      }
+     }
+     //第二步
+     for (const auto& tr_time_pair : tr_time_que) 
+     {
+      auto start_it_second = std::find_if(
+            select_trajectory_armor.begin(), 
+            select_trajectory_armor.end(), 
+            [&tr_time_pair](const decltype(select_trajectory_armor)::value_type& entry) {
+                return (std::abs(entry.yaw_stamp.seconds() -tr_time_pair.first.seconds())<1e-6);});
+      auto end_it_second = std::find_if(
+            start_it_second, 
+            select_trajectory_armor.end(), 
+            [&tr_time_pair](const decltype(select_trajectory_armor)::value_type& entry) {
+                return (std::abs(entry.yaw_stamp.seconds() -tr_time_pair.second.seconds())<1e-6);});
+      TP instance(500);
+      state(0) = start_it_second->yaw;
+      state(1) = end_it_second->yaw;
+      state(2) = start_it_second->yaw_rate;
+      state(3) = end_it_second->yaw_rate;
+      state(4) = 0.0;
+      state(5) = 0.0;
+      double trajectory_time = end_it_second->yaw_stamp.seconds() - start_it_second->yaw_stamp.seconds();
+      instance.PlanTrajectory(state,trajectory_time);
+      for (auto current_it = start_it_second+1; current_it < end_it_second; ++current_it) 
+        {
+        double yaw =instance.Update(current_it->yaw_stamp.seconds()-start_it_second->yaw_stamp.seconds());
+        double rate = instance.GetVelocity(current_it->yaw_stamp.seconds()-start_it_second->yaw_stamp.seconds());
+        double accel = instance.GetAcceleration(current_it->yaw_stamp.seconds()-start_it_second->yaw_stamp.seconds());
+        auto it_find_repeat = std::find_if(
+          trajectory_armor.begin(), 
+          trajectory_armor.end(), 
+          [&current_it](const GimbalInformation& entry) {
+              return (std::abs(entry.yaw_stamp.seconds() - current_it->yaw_stamp.seconds())) < 1e-6;
+          }
+      );
+      if((it_find_repeat != trajectory_armor.end())&&( current_it != start_it_second))
+        { 
+          it_find_repeat->yaw_stamp =current_it->yaw_stamp;
+          it_find_repeat-> yaw_rate=rate;
+          it_find_repeat->yaw =yaw;
+          it_find_repeat->yaw_accel =accel;
+          it_find_repeat->next_armor_id =-1;
+        }
+        else
+        {
+        Storage_splicing_yaw.emplace_back(current_it->yaw_stamp,rate,yaw,accel,-1);
+        }
+       }
+     } 
+     std::merge(
+      trajectory_armor.begin(), trajectory_armor.end(),
+      Storage_splicing_yaw.begin(), Storage_splicing_yaw.end(),
+      std::back_inserter(all_yaw),
+      [](const GimbalInformation& a, const GimbalInformation& b) {
+          return a.yaw_stamp < b.yaw_stamp;});
+    }
+    else 
+     {
+      rclcpp::Duration duration(std::chrono::milliseconds(2));
+      compare_time = compare_time - duration;
+      for(size_t i=0;i<trajectory_armor.size()-1;i++)
+      { 
+      if(trajectory_armor[i].yaw_stamp.seconds() <= compare_time.seconds())
+        {
+          continue;
+        }
+      if(trajectory_armor[i].next_armor_id != trajectory_armor[i+1].next_armor_id)
+        {
+          TP instance(500);
+          state(0) = trajectory_armor[i].yaw;
+          state(1) = trajectory_armor[i+1].yaw;                                           
+          state(2) = trajectory_armor[i].yaw_rate;
+          state(3) = trajectory_armor[i+1].yaw_rate;
+          state(4) = 0.0;
+          state(5) = 0.0;
+          double t;
+          for(size_t j= i+1;j<trajectory_armor.size();j++)
+          {
+          if(trajectory_armor[j].next_armor_id !=trajectory_armor[j+1].next_armor_id )
+            {
+              t =(trajectory_armor[j].yaw_stamp - trajectory_armor[i+1].yaw_stamp).seconds();
+              break;
+            }
+          }
+          double trajectory_time;
+          trajectory_time = trajectory_armor[i+1].yaw_stamp.seconds()-trajectory_armor[i].yaw_stamp.seconds();
+          instance.PlanTrajectory(state,trajectory_time);
+          instance.MaxAccel();
+          double max_accel = instance.GetMaxAccel();
+          if ((max_accel <= 70.0) &&(t >=shoot_params_.stop_fire_time))
+          {
+            compare_time = trajectory_armor[i+2].yaw_stamp;
+            tr_time_que.emplace_back(trajectory_armor[i].yaw_stamp,trajectory_armor[i+1].yaw_stamp);
+          }
+          else
+          {
+            for(size_t j= i+1;j<trajectory_armor.size()-1;j++)
+            {
+              if(trajectory_armor[j].next_armor_id !=trajectory_armor[j+1].next_armor_id )
+              {
+              state(1) = trajectory_armor[j+1].yaw;
+              state(3) = trajectory_armor[j+1].yaw_rate;
+              double t_predict;
+              for(size_t k= j+1;k<trajectory_armor.size();k++) 
+              {
+                if(trajectory_armor[k].next_armor_id !=trajectory_armor[k+1].next_armor_id )
+                {
+                t_predict =(trajectory_armor[k].yaw_stamp - trajectory_armor[j+1].yaw_stamp).seconds();
+                break;
+                }
+              }
+              double trajectory_time_double = trajectory_armor[j+1].yaw_stamp.seconds()-trajectory_armor[i].yaw_stamp.seconds();
+              instance.PlanTrajectory(state,trajectory_time_double );
+              instance.MaxAccel();
+              double max_accel_double = instance.GetMaxAccel();
+              if ((max_accel_double <= 70.0) &&(t_predict >=shoot_params_.stop_fire_time))
+              { 
+              compare_time = trajectory_armor[j+2].yaw_stamp; 
+              tr_time_que.emplace_back(trajectory_armor[i].yaw_stamp,trajectory_armor[j+1].yaw_stamp);
+              break;
+              }
+              }
+            }
+          }
+        }
+      }
+   // 第二步找到轨迹
+      for (const auto& tr_time_pair : tr_time_que) 
+      {
+        auto start_it = std::find_if(
+              select_trajectory_armor.begin(), 
+              select_trajectory_armor.end(), 
+              [&tr_time_pair](const decltype(select_trajectory_armor)::value_type& entry) {
+                  return (std::abs(entry.yaw_stamp.seconds() -tr_time_pair.first.seconds())<1e-6);
+              }
+          );
+        auto end_it = std::find_if(
+              start_it, 
+              select_trajectory_armor.end(), 
+              [&tr_time_pair](const decltype(select_trajectory_armor)::value_type& entry) {
+                  return (std::abs(entry.yaw_stamp.seconds() -tr_time_pair.second.seconds())<1e-6);
+              }
+          );
+        TP instance(500);
+        state(0) = start_it->yaw;
+        state(1) = end_it->yaw;
+        state(2) = start_it->yaw_rate;
+        state(3) = end_it->yaw_rate;
+        state(4) = 0.0;
+        state(5) = 0.0;
+        double trajectory_time = end_it->yaw_stamp.seconds() - start_it->yaw_stamp.seconds();
+        instance.PlanTrajectory(state,trajectory_time);
+        instance.MaxAccel();
+        for (auto current_it = start_it+1; current_it < end_it; ++current_it) 
+        {
+          double yaw =instance.Update(current_it->yaw_stamp.seconds()-start_it->yaw_stamp.seconds());
+          double rate = instance.GetVelocity(current_it->yaw_stamp.seconds()-start_it->yaw_stamp.seconds());
+          double accel = instance.GetAcceleration(current_it->yaw_stamp.seconds()-start_it->yaw_stamp.seconds());
+          auto it_find_repeat = std::find_if(
+            trajectory_armor.begin(), 
+            trajectory_armor.end(), 
+            [&current_it](const GimbalInformation& entry) {
+                return (std::abs(entry.yaw_stamp.seconds() - current_it->yaw_stamp.seconds())) < 1e-6;
+            }
+        );
+          if((it_find_repeat != trajectory_armor.end())&&( current_it != start_it))
+          { 
+            it_find_repeat-> yaw_rate=rate;
+            it_find_repeat->yaw =yaw;
+            it_find_repeat->yaw_accel =accel;
+            it_find_repeat->next_armor_id =-1;
+          }
+          else
+          {
+          Storage_splicing_yaw.emplace_back(current_it->yaw_stamp,rate,yaw,accel,-1);
+          }
+        }
+      }
+       //   第三步拼接
+      std::merge(
+           trajectory_armor.begin(), trajectory_armor.end(),
+           Storage_splicing_yaw.begin(), Storage_splicing_yaw.end(),
+           std::back_inserter(all_yaw),
+           [](const GimbalInformation& a, const GimbalInformation& b) {
+               return a.yaw_stamp < b.yaw_stamp;});
+      auto it_compare= std::find_if(
+        all_yaw.begin(), 
+        all_yaw.end(), 
+        [](const decltype(all_yaw)::value_type& entry) {
+            return (entry.next_armor_id >= 1);});
+      compare_time = it_compare->yaw_stamp;
+     }
+  }
+  else 
+  {
+  rclcpp::Duration duration(std::chrono::milliseconds(2));
+  compare_time = compare_time - duration;
+  for(size_t i=0;i<trajectory_armor.size()-1;i++)
+  { 
+  if(trajectory_armor[i].yaw_stamp.seconds() <= compare_time.seconds())
+    {
+      continue;
+    }
+  if(trajectory_armor[i].next_armor_id != trajectory_armor[i+1].next_armor_id)
+    {
+      TP instance(500);
+      state(0) = trajectory_armor[i].yaw;
+      state(1) = trajectory_armor[i+1].yaw;                                           
+      state(2) = trajectory_armor[i].yaw_rate;
+      state(3) = trajectory_armor[i+1].yaw_rate;
+      state(4) = 0.0;
+      state(5) = 0.0;
+      double t;
+      for(size_t j= i+1;j<trajectory_armor.size();j++)
+      {
+      if(trajectory_armor[j].next_armor_id !=trajectory_armor[j+1].next_armor_id )
+        {
+          t =(trajectory_armor[j].yaw_stamp - trajectory_armor[i+1].yaw_stamp).seconds();
+          break;
+        }
+      }
+      double trajectory_time;
+      trajectory_time = trajectory_armor[i+1].yaw_stamp.seconds()-trajectory_armor[i].yaw_stamp.seconds();
+      instance.PlanTrajectory(state,trajectory_time);
+      instance.MaxAccel();
+      double max_accel = instance.GetMaxAccel();
+      if ((max_accel <= 70.0) &&(t >=shoot_params_.stop_fire_time))
+      {
+        compare_time = trajectory_armor[i+2].yaw_stamp;
+        tr_time_que.emplace_back(trajectory_armor[i].yaw_stamp,trajectory_armor[i+1].yaw_stamp);
+      }
+      else
+      {
+        for(size_t j= i+1;j<trajectory_armor.size()-1;j++)
+        {
+          if(trajectory_armor[j].next_armor_id !=trajectory_armor[j+1].next_armor_id )
+          {
+          state(1) = trajectory_armor[j+1].yaw;
+          state(3) = trajectory_armor[j+1].yaw_rate;
+          double t_predict;
+          for(size_t k= j+1;k<trajectory_armor.size();k++) 
+          {
+            if(trajectory_armor[k].next_armor_id !=trajectory_armor[k+1].next_armor_id )
+            {
+            t_predict =(trajectory_armor[k].yaw_stamp - trajectory_armor[j+1].yaw_stamp).seconds();
+            break;
+            }
+          }
+          double trajectory_time_double = trajectory_armor[j+1].yaw_stamp.seconds()-trajectory_armor[i].yaw_stamp.seconds();
+          instance.PlanTrajectory(state,trajectory_time_double );
+          instance.MaxAccel();
+          double max_accel_double = instance.GetMaxAccel();
+          if ((max_accel_double <= 70.0) &&(t_predict >=shoot_params_.stop_fire_time))
+          { 
+          compare_time = trajectory_armor[j+2].yaw_stamp; 
+          tr_time_que.emplace_back(trajectory_armor[i].yaw_stamp,trajectory_armor[j+1].yaw_stamp);
+          break;
+          }
+          }
+        }
+      }
+    }
+  }
+// 第二步找到轨迹
+  for (const auto& tr_time_pair : tr_time_que) 
+  {
+    auto start_it = std::find_if(
+          select_trajectory_armor.begin(), 
+          select_trajectory_armor.end(), 
+          [&tr_time_pair](const decltype(select_trajectory_armor)::value_type& entry) {
+              return (std::abs(entry.yaw_stamp.seconds() -tr_time_pair.first.seconds())<1e-6);
+          }
+      );
+    auto end_it = std::find_if(
+          start_it, 
+          select_trajectory_armor.end(), 
+          [&tr_time_pair](const decltype(select_trajectory_armor)::value_type& entry) {
+              return (std::abs(entry.yaw_stamp.seconds() -tr_time_pair.second.seconds())<1e-6);
+          }
+      );
+    TP instance(500);
+    state(0) = start_it->yaw;
+    state(1) = end_it->yaw;
+    state(2) = start_it->yaw_rate;
+    state(3) = end_it->yaw_rate;
+    state(4) = 0.0;
+    state(5) = 0.0;
+    double trajectory_time = end_it->yaw_stamp.seconds() - start_it->yaw_stamp.seconds();
+    instance.PlanTrajectory(state,trajectory_time);
+    instance.MaxAccel();
+    for (auto current_it = start_it+1; current_it < end_it; ++current_it) 
+    {
+      double yaw =instance.Update(current_it->yaw_stamp.seconds()-start_it->yaw_stamp.seconds());
+      double rate = instance.GetVelocity(current_it->yaw_stamp.seconds()-start_it->yaw_stamp.seconds());
+      double accel = instance.GetAcceleration(current_it->yaw_stamp.seconds()-start_it->yaw_stamp.seconds());
+      auto it_find_repeat = std::find_if(
+        trajectory_armor.begin(), 
+        trajectory_armor.end(), 
+        [&current_it](const GimbalInformation& entry) {
+            return (std::abs(entry.yaw_stamp.seconds() - current_it->yaw_stamp.seconds())) < 1e-6;
+        }
+    );
+      if((it_find_repeat != trajectory_armor.end())&&( current_it != start_it))
+      { 
+        it_find_repeat-> yaw_rate=rate;
+        it_find_repeat->yaw =yaw;
+        it_find_repeat->yaw_accel =accel;
+        it_find_repeat->next_armor_id =-1;
+      }
+      else
+      {
+      Storage_splicing_yaw.emplace_back(current_it->yaw_stamp,rate,yaw,accel,-1);
+      }
+    }
+  }
+    //   第三步拼接
+  std::merge(
+        trajectory_armor.begin(), trajectory_armor.end(),
+        Storage_splicing_yaw.begin(), Storage_splicing_yaw.end(),
+        std::back_inserter(all_yaw),
+        [](const GimbalInformation& a, const GimbalInformation& b) {
+            return a.yaw_stamp < b.yaw_stamp;});
+  auto it_compare= std::find_if(
+    all_yaw.begin(), 
+    all_yaw.end(), 
+    [](const decltype(all_yaw)::value_type& entry) {
+        return (entry.next_armor_id >= 1);});
+  compare_time = it_compare->yaw_stamp;
+  }
+  ready_tr_yaw.clear();
+  ready_tr_yaw.reserve(num_samples);
+
+  for(size_t i=0;i<all_yaw.size();i++)
+  { 
+   double rate;
+   if(i == all_yaw.size()-1)
+   {
+   rate = (all_yaw[i].yaw -all_yaw[i-1].yaw) / (all_yaw[i].yaw_stamp.seconds() -all_yaw[i-1].yaw_stamp.seconds());
+   }
+   else
+   {
+   rate = (all_yaw[i+1].yaw -all_yaw[i].yaw) / (all_yaw[i+1].yaw_stamp.seconds() -all_yaw[i].yaw_stamp.seconds());
+   }
+   ready_tr_yaw.emplace_back(all_yaw[i].yaw_stamp,rate,all_yaw[i].yaw,all_yaw[i].yaw_accel,all_yaw[i].next_armor_id);
+  }
  }
 }
 double linearInterpolation(double x0, double y0, double x1, double y1, double x) 
@@ -969,43 +1474,46 @@ double linearInterpolation(double x0, double y0, double x1, double y1, double x)
 }
 double FireControlNode::get_yaw(rclcpp::Time time)
 { 
-  auto& data = select_trajectory_armor;
-  auto it= std::lower_bound(data.begin(), data.end(), (time-getyawstart_time).seconds(),
-        [](const std::array<double, 3>& a, double b) {
-            return a[0] < b;
-        });
-  const auto& left_data = *(it-1);  
-  const auto& right_data = *it; 
-  double x0 = left_data[0]; 
-  double y0 = left_data[1];  
-  double id_0 = left_data[2];
-  double x1 = right_data[0]; 
-  double y1 = right_data[1]; 
-  double id_1 = right_data[2];
-
-  if(id_1 != id_0) return y0;
-  
-  return linearInterpolation(x0,y0,x1,y1,(time-getyawstart_time).seconds());
+  auto it = std::find_if(
+    all_yaw.begin(), 
+    all_yaw.end(), 
+    [&time](const decltype(all_yaw)::value_type& entry) {
+        return entry.yaw_stamp.seconds() >= time.seconds();
+    }
+    );
+  auto right_time = it;
+  auto left_time = it -1;
+  const auto& left_data = *left_time;   
+  const auto& right_data = *right_time; 
+  double x0 = left_data.yaw_stamp.seconds(); 
+  double y0 = left_data.yaw;  
+  double x1 = right_data.yaw_stamp.seconds(); 
+  double y1 = right_data.yaw; 
+  if((it+25)->next_armor_id != -1)  select_id = 1;
+  else select_id = 2;
+  return linearInterpolation(x0,y0,x1,y1,time.seconds());
 }
 double FireControlNode::get_pitch(rclcpp::Time time)
 { 
-  auto& data = select_pitch;
-  auto it= std::lower_bound(data.begin(), data.end(), (time-getyawstart_time).seconds(),
-        [](const std::array<double, 3>& a, double b) {
-            return a[0] < b;
-        });
-  const auto& left_data = *(it);   
-  const auto& right_data = *(it-1); 
-  double x0 = left_data[0];  
-  double y0 = left_data[1];  
-  double id_0 = left_data[2];
-  double x1 = right_data[0]; 
-  double y1 = right_data[1]; 
-  double id_1 = right_data[2];
-
-  if(id_1 != id_0) return y0;
-  
-  return linearInterpolation(x0,y0,x1,y1,(time-getyawstart_time).seconds());
+  auto it = std::find_if(
+  select_pitch.begin(), 
+  select_pitch.end(), 
+  [&time](const decltype(select_pitch)::value_type& entry) {
+      return entry.yaw_stamp.seconds() >= time.seconds();
+  }
+  );
+  auto right_time = it;
+  auto left_time = it -1;
+  const auto& left_data = *left_time;   
+  const auto& right_data = *right_time; 
+  double x0 = left_data.yaw_stamp.seconds(); 
+  double y0 = left_data.yaw;  
+  double id_0 = left_data.next_armor_id;
+  double x1 = right_data.yaw_stamp.seconds(); 
+  double y1 = right_data.yaw; 
+  double id_1 = right_data.next_armor_id;
+  if(id_0 != id_1) return  y1;
+  return linearInterpolation(x0,y0,x1,y1,time.seconds());
 }
 void FireControlNode::tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units)
 {
