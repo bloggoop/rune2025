@@ -988,17 +988,17 @@ void FireControlNode::get_yaw_queue(int unit_id)
       [this](const GimbalInformation& entry) {
           return entry.yaw_stamp.seconds()> this->select_trajectory_armor[0].yaw_stamp.seconds();});
     //Todo:实时轨迹规划
-  //   auto it_compare= std::find_if(
-  //     trajectory_armor.begin(), 
-  //     trajectory_armor.end(), 
-  // [this](const decltype(trajectory_armor)::value_type& entry) {
-  //   return entry.yaw_stamp.seconds() >= this->compare_time;
-  //   });
+    auto it_compare= std::find_if(
+      trajectory_armor.begin(), 
+      trajectory_armor.end(), 
+  [this](const decltype(trajectory_armor)::value_type& entry) {
+    return entry.yaw_stamp.seconds() >= this->compare__trtime.seconds();
+    });
     auto it_end_first = std::find_if(
       it_start_first, 
       ready_tr_yaw.end(), 
-      [this](const GimbalInformation& entry) {
-        return entry.yaw_stamp.seconds() >= this->compare_time.seconds();});
+      [it_compare](const GimbalInformation& entry) {
+        return entry.yaw_stamp.seconds() >= it_compare->yaw_stamp.seconds();});
     auto it_need = std::find_if(
       trajectory_armor.begin(), 
       trajectory_armor.end(),
@@ -1025,29 +1025,29 @@ void FireControlNode::get_yaw_queue(int unit_id)
           return entry.yaw_stamp.seconds() >= it_need ->yaw_stamp.seconds();});
      }
     //实时轨迹规划
-    //  TP instance(500);
-    //  state(0) = (it_start_first-1)->yaw;
-    //  state(1) = (it_end_first-1)->yaw;
-    //  state(2) = (it_start_first-1)->yaw_rate;
-    //  state(3) = (it_end_first-1)->yaw_rate;
-    //  state(4) = (it_start_first-1)->yaw_accel;
-    //  state(5) = 0.0;
-    //  double first_trajectory_time = (it_end_first-1)->yaw_stamp.seconds()-(it_start_first-1)->yaw_stamp.seconds();
-    //  instance.PlanTrajectory(state,first_trajectory_time);
-    //  instance.MaxAccel();
-    //  double max_yaw_accel = instance.GetMaxAccel();
+     TP instance(500);
+     state(0) = (it_start_first-1)->yaw;
+     state(1) = (it_end_first-1)->yaw;
+     state(2) = (it_start_first-1)->yaw_rate;
+     state(3) = (it_end_first-1)->yaw_rate;
+     state(4) = (it_start_first-1)->yaw_accel;
+     state(5) = 0.0;
+     double first_trajectory_time = (it_end_first-1)->yaw_stamp.seconds()-(it_start_first-1)->yaw_stamp.seconds();
+     instance.PlanTrajectory(state,first_trajectory_time);
+     instance.MaxAccel();
+     double max_yaw_accel = instance.GetMaxAccel();
     for (auto current_it = it_start_first-1; current_it < it_end_first; ++current_it) 
      {
-      // double yaw = instance.Update(current_it->yaw_stamp.seconds()-(it_start_first-1)->yaw_stamp.seconds());
-      // double accel = instance.GetAcceleration(current_it->yaw_stamp.seconds()-(it_start_first-1)->yaw_stamp.seconds());
-      // if(max_yaw_accel <= 70.0)
-      //  {
-      //    Storage_splicing_yaw.emplace_back(current_it->yaw_stamp,current_it->yaw_rate,current_it->yaw,current_it->yaw_accel,-1);
-      //  }
-      //  else
-      //  {
-       Storage_splicing_yaw.emplace_back(current_it->yaw_stamp,current_it->yaw_rate,current_it->yaw,current_it->yaw_accel,-1);
-      //  }
+      double yaw = instance.Update(current_it->yaw_stamp.seconds()-(it_start_first-1)->yaw_stamp.seconds());
+      double accel = instance.GetAcceleration(current_it->yaw_stamp.seconds()-(it_start_first-1)->yaw_stamp.seconds());
+      if(std::abs(max_yaw_accel) >= 20.0)
+       {
+         Storage_splicing_yaw.emplace_back(current_it->yaw_stamp,current_it->yaw_rate,current_it->yaw,current_it->yaw_accel,-1);
+       }
+       else
+       {
+       Storage_splicing_yaw.emplace_back(current_it->yaw_stamp,current_it->yaw_rate,yaw,accel,-1);
+       }
      }
     size_t position = std::distance(trajectory_armor.begin(), it_need);
     rclcpp::Duration duration(std::chrono::milliseconds(2));
@@ -1311,7 +1311,7 @@ void FireControlNode::get_yaw_queue(int unit_id)
         all_yaw.end(), 
         [](const decltype(all_yaw)::value_type& entry) {
             return (entry.next_armor_id >= 1);});
-      compare_time = it_compare->yaw_stamp;
+      compare__trtime = it_compare->yaw_stamp;
      }
   }
   else 
@@ -1448,7 +1448,7 @@ void FireControlNode::get_yaw_queue(int unit_id)
     all_yaw.end(), 
     [](const decltype(all_yaw)::value_type& entry) {
         return (entry.next_armor_id >= 1);});
-  compare_time = it_compare->yaw_stamp;
+    compare__trtime= it_compare->yaw_stamp;
   }
   ready_tr_yaw.clear();
   ready_tr_yaw.reserve(num_samples);
