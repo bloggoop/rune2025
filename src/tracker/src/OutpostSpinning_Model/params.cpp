@@ -6,15 +6,6 @@ namespace rm::tracker
   {
     try
     {
-      debug_ = this->declare_parameter<bool>("debug", false);
-      this->declare_parameter<double>("outpost_model_process_sigma_x", 0.0);
-      this->declare_parameter<double>("outpost_model_process_sigma_y", 0.0);
-      this->declare_parameter<double>("outpost_model_process_sigma_theta", 0.0);
-      this->declare_parameter<double>("outpost_model_measure_sigma_x", 0.0);
-      this->declare_parameter<double>("outpost_model_measure_sigma_alpha", 0.0);
-      this->declare_parameter<double>("outpost_model_measure_sigma_beta", 0.0);
-      this->declare_parameter<double>("outpost_model_measure_sigma_theta", 0.0);
-
       using ParamsMap = std::map<std::string, rclcpp::ParameterValue>;
       using P = rclcpp::ParameterValue;
 

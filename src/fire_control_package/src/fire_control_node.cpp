@@ -277,7 +277,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
 
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
     result.aim_pitch = bullet_solve_->bulletCompensation(
-      horizontal_dist, aim_position.z(), 0, shoot_params_.bullet_speed, result.bullet_flight_time);
+      horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
   }
   // debug
   {
@@ -420,8 +420,16 @@ void FireControlNode::controlGimbalCallback()
 
       // 上位机做宽泛限制
       EulerAngle gimbal_orientation_range_host_limit = gimbal_orientation_range;
-      gimbal_orientation_range_host_limit.pitch *= 3.0;
-      gimbal_orientation_range_host_limit.yaw   *= 3.0;
+      if constexpr (ROBOT_TYPE == RobotType::Hero)
+      {
+        gimbal_orientation_range_host_limit.pitch *= shoot_params_.pitch_allow_ratio;
+        gimbal_orientation_range_host_limit.yaw   *= shoot_params_.yaw_allow_ratio;
+      }
+      else
+      {
+        gimbal_orientation_range_host_limit.pitch *= 3.0;
+        gimbal_orientation_range_host_limit.yaw   *= 3.0;
+      }
 
       const bool is_gimbal_orientation_in_allowable_range =
         isGimbalOrientationInAllowableRange(
@@ -439,6 +447,11 @@ void FireControlNode::controlGimbalCallback()
       shoot_params_.gimbal_follow_target = (std::abs(spinning_target.hit_state.dtheta) > shoot_params_.spinning_speed_threshold) ? false : true;
       target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
       debug_msg_.is_gimbal_follow = shoot_params_.gimbal_follow_target;
+
+      if constexpr (ROBOT_TYPE == RobotType::Hero)
+      {
+        target_gimbal_orientation.yaw = aim_center_yaw;
+      }
 
       const auto tracker_stamp = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
       const double target_valid_time = (this->now() - tracker_stamp).seconds();

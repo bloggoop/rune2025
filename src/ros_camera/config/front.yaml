@@ -1,4 +1,4 @@
-/camera_node:
+/camera_frame:
   ros__parameters:
     exposure_time: 1500.0 # can be changed
     gain: 16.0 # can be changed

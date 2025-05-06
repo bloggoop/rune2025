@@ -24,6 +24,7 @@ void NormalSpinning_Model::declareParams()
       {"normal_spinning_model_process_sigma_x",         P(0.0)},
       {"normal_spinning_model_process_sigma_y",         P(0.0)},
       {"normal_spinning_model_process_sigma_z",         P(0.0)},
+      {"normal_spinning_model_process_sigma_pz",        P(0.0)},
       {"normal_spinning_model_process_sigma_alpha",     P(0.0)},
       {"normal_spinning_model_process_sigma_r",         P(0.0)},
       {"normal_spinning_model_measurement_sigma_x",     P(0.0)},

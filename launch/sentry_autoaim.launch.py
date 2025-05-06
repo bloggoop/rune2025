@@ -30,7 +30,7 @@ def generate_launch_description():
         get_package_share_directory('fire_control_package'), 'config', 'fire_params.yaml')
     
     transform_topic_name = {
-        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
         "pub_odom_units_topic_name": "/autoaim/odom/units",
         "pub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
         "pub_debug_time_match_yaw_topic_name": "/autoaim/debug/odom/yaw",
@@ -56,8 +56,8 @@ def generate_launch_description():
     }
 
     HIK_Main_Recognition_config = {
-        "sub_image_topic_name": "/camera_bridge/camera_frame/image",
-        "sub_camera_info_topic_name": "/camera_bridge/camera_frame/camera_info",
+        "sub_image_topic_name": "/camera/front/capture",
+        "sub_camera_info_topic_name": "/camera/front/camera_info",
         "pub_armors_topic_name": "/autoaim/camera/units",
         "debug": {
             "debug": True,                          # 调试模式
@@ -75,25 +75,35 @@ def generate_launch_description():
             "dist_length_ratio": False,             # 显示灯条对距离比筛除
             'classifier': True,                     # 显示数字识别
         },
-        "is_use_buffer": True,
+        "is_use_buffer": False,
     }
 
     cv_model_tracker_topic_name = {
-        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
         "sub_odom_units_topic_name": "/autoaim/odom/units",
         "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
         "pub_odom_units_topic_name": "/tracker/cv_model/odom_units",
-        "pub_odom_tracked_units_topic_name": "/tracker/cv_model/odom_tracked_units"
+        "pub_odom_tracked_units_topic_name": "/tracker/cv_model/odom_tracked_units",
+        "debug_topic": "/debug/cv_model"
     }
     normal_spinning_model_tracker_topic_name = {
-        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
         "sub_odom_units_topic_name": "/autoaim/odom/units",
         "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
         "pub_odom_units_topic_name": "/tracker/normal_spinning_model/odom_units",
         "pub_odom_tracked_units_topic_name": "/tracker/normal_spinning_model/odom_tracked_units"
     }
+    outpost_spin_model_tracker_topic_name = {
+        "debug": False,
+        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
+        "sub_odom_units_topic_name": "/autoaim/odom/units",
+        "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
+        "pub_odom_units_topic_name": "/tracker/outpost_spinning_model/odom_units",
+        "pub_odom_tracked_units_topic_name": "/tracker/outpost_spinning_model/odom_tracked_units"
+    }
     outpost_spinning_model_tracker_topic_name = {
-        "sub_camera_units_topic_name": "/autoaim/camera/units",
+        "debug": False,
+        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
         "sub_odom_units_topic_name": "/autoaim/odom/units",
         "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
         "pub_odom_units_topic_name": "/tracker/outpost_spinning_model/odom_units",
@@ -180,21 +190,21 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
             
-            # ComposableNode(
-            #     package='ros_camera',
-            #     plugin='rmCamera::CameraNode',
-            #     name='camera_node',
-            #     parameters=[camera_params_],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
-
             ComposableNode(
-                package='camera_bridge',
-                plugin='CameraBridge::HIK',
+                package='ros_camera',
+                plugin='rmCamera::CameraNode',
                 name='camera_frame',
-                parameters=[HIK_Main_config],
-                extra_arguments=[{'use_intra_process_comms': False}]
+                parameters=[camera_params_],
+                extra_arguments=[{'use_intra_process_comms': True}]
                 ),
+
+            # ComposableNode(
+            #     package='camera_bridge',
+            #     plugin='CameraBridge::HIK',
+            #     name='camera_frame',
+            #     parameters=[HIK_Main_config],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
 
             ComposableNode(
                 package='information_package',
@@ -245,11 +255,18 @@ def generate_launch_description():
                 ),
             ComposableNode(
                 package='tracker',
-                plugin='rm::tracker::OutpostSpinning_Model',
-                name='OutpostSpinning_Model',
-                parameters=[filter_config, outpost_spinning_model_tracker_topic_name],
+                plugin='rm::tracker::OutpostSpin_Model',
+                name='OutpostSpin_Model',
+                parameters=[filter_config, outpost_spin_model_tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
+            # ComposableNode(
+            #     package='tracker',
+            #     plugin='rm::tracker::OutpostSpinning_Model',
+            #     name='OutpostSpinning_Model',
+            #     parameters=[filter_config, outpost_spinning_model_tracker_topic_name],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
             
             ComposableNode(
                 package='rune',

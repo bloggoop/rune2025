@@ -359,7 +359,7 @@ private:
   }
   static constexpr double deg2rad(double deg) noexcept
   {
-    constexpr double DEG_TO_RAD = M_PI * 180.0;
+    constexpr double DEG_TO_RAD = M_PI / 180.0;
     return deg * DEG_TO_RAD;
   }
   static constexpr double std_rad(double angle) noexcept
@@ -385,8 +385,10 @@ private:
     s.center_x += s.center_dx * dt;
     s.center_y += s.center_dy * dt;
     s.center_z += s.center_dz * dt;
-    s.theta += s.dtheta * dt;
-    s.theta = std_rad(s.theta);
+    s.z1       += s.center_dz * dt;
+    s.z2       += s.center_dz * dt;
+    s.theta    += s.dtheta * dt;
+    s.theta    = std_rad(s.theta);
     return s;
   }
 
