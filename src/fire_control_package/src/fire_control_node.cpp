@@ -6,8 +6,8 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
 : Node("tracker_node", options)
 {
   RCLCPP_INFO(this->get_logger(), "Fire Control Node start...");
-  RCLCPP_WARN(this->get_logger(), "ROBOT ID is %d", ROBOT_TYPE);
-
+  RCLCPP_WARN(this->get_logger(), "ROBOT ID is %s", getEnumValueNameString<ROBOT_TYPE>().c_str());
+  
   declareParams();
   updateParams();
   checkParams();
@@ -29,14 +29,6 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
       std::bind(&FireControlNode::tracked_spinning_unitsCallback,
         this,
         std::placeholders::_1));
-  sub_tracker_balance_spinning_units_ =
-    this->create_subscription<rm_msg::TrackedSpinningUnits>(
-      "/tracker/balance_spinning_model/odom_tracked_units",
-      rclcpp::SensorDataQoS(),
-      std::bind(
-        &FireControlNode::tracked_balance_spinning_unitsCallback,
-        this,
-        std::placeholders::_1));
   
   sub_tracker_outpost_spinning_units_ =
     this->create_subscription<rm_msg::TrackedSpinningUnits>(
@@ -53,7 +45,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
       std::bind(&FireControlNode::tracked_rune_unitsCallback,
       this,
       std::placeholders::_1));
-  if constexpr (ROBOT_TYPE == 0)
+  if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {
     sub_invincible_state_ = 
     this->create_subscription<rm_msg::InvincibleState>(
@@ -193,12 +185,6 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       armor[2] = getArmor(result.hit_state.theta + M_PI,     result.hit_state.z1, result.hit_state.r1, result.now_state.theta + M_PI);
       armor[3] = getArmor(result.hit_state.theta - M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta - M_PI / 2);
     }
-    if (trackType == "BalanceInfantry")
-    {
-      armor_cnt = 2;
-      armor[0] = getArmor(result.hit_state.theta,        result.hit_state.center_z, result.hit_state.r1, result.now_state.theta);
-      armor[1] = getArmor(result.hit_state.theta + M_PI, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta + M_PI);
-    }
     if (trackType == "Outpost")
     {
       armor_cnt = 3;
@@ -291,7 +277,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
 
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
     result.aim_pitch = bullet_solve_->bulletCompensation(
-      horizontal_dist, aim_position.z(), 0, shoot_params_.bullet_speed, result.bullet_flight_time);
+      horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
   }
   // debug
   {
@@ -420,33 +406,52 @@ void FireControlNode::controlGimbalCallback()
           spinning_target.aim_armor_hit_state.center_x * spinning_target.aim_armor_hit_state.center_x +
           spinning_target.aim_armor_hit_state.center_y * spinning_target.aim_armor_hit_state.center_y);
 
-      if constexpr (ROBOT_TYPE == 0)
+      if constexpr (ROBOT_TYPE == RobotType::Sentry)
       {
         if (id_lock_ == 0 || id_lock_ == 5 || id_lock_ == 1)
         {
           target_gimbal_orientation.yaw = aim_armor_yaw;
         }
       }
-      else if constexpr (ROBOT_TYPE == 1)
+
+      const EulerAngle gimbal_orientation_range = getAllowableRange(
+        aim_target_horizontal_dist,
+        (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
+
+      // 上位机做宽泛限制
+      EulerAngle gimbal_orientation_range_host_limit = gimbal_orientation_range;
+      if constexpr (ROBOT_TYPE == RobotType::Hero)
       {
-        const auto [yaw_offset, pitch_offset] = getBigBulletOffset(
-          spinning_target.aim_armor_hit_state.dtheta,
-          aim_target_horizontal_dist);
-        
-        target_gimbal_orientation.yaw += deg2rad(yaw_offset);
-        target_gimbal_orientation.pitch += deg2rad(pitch_offset);
+        gimbal_orientation_range_host_limit.pitch *= shoot_params_.pitch_allow_ratio;
+        gimbal_orientation_range_host_limit.yaw   *= shoot_params_.yaw_allow_ratio;
+      }
+      else
+      {
+        gimbal_orientation_range_host_limit.pitch *= 3.0;
+        gimbal_orientation_range_host_limit.yaw   *= 3.0;
       }
 
       const bool is_gimbal_orientation_in_allowable_range =
         isGimbalOrientationInAllowableRange(
-          aim_target_horizontal_dist,
           target_gimbal_orientation,
           now_gimbal_orientation,
-          (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
+          gimbal_orientation_range);
+      // 下位机做具体限制
+      EulerAngle gimbal_orientation_range_slave_limit = gimbal_orientation_range;
+      gimbal_orientation_range_slave_limit.pitch *= shoot_params_.pitch_allow_ratio;
+      gimbal_orientation_range_slave_limit.yaw   *= shoot_params_.yaw_allow_ratio;
+      send_packet.pitch_allow_range = gimbal_orientation_range_slave_limit.pitch;
+      send_packet.yaw_allow_range = gimbal_orientation_range_slave_limit.yaw;
+
       
       shoot_params_.gimbal_follow_target = (std::abs(spinning_target.hit_state.dtheta) > shoot_params_.spinning_speed_threshold) ? false : true;
       target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
       debug_msg_.is_gimbal_follow = shoot_params_.gimbal_follow_target;
+
+      if constexpr (ROBOT_TYPE == RobotType::Hero)
+      {
+        target_gimbal_orientation.yaw = aim_center_yaw;
+      }
 
       const auto tracker_stamp = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
       const double target_valid_time = (this->now() - tracker_stamp).seconds();
@@ -500,12 +505,27 @@ void FireControlNode::controlGimbalCallback()
 
       const double aim_target_horizontal_dist =
         std::sqrt(aim_armor_target.x()*aim_armor_target.x() + aim_armor_target.y()*aim_armor_target.y());
+
+      const EulerAngle gimbal_orientation_range = getAllowableRange(
+        aim_target_horizontal_dist,
+        (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
+
+      // 上位机做宽泛限制
+      EulerAngle gimbal_orientation_range_host_limit = gimbal_orientation_range;
+      gimbal_orientation_range_host_limit.pitch *= 3.0;
+      gimbal_orientation_range_host_limit.yaw   *= 3.0;
+
       const bool is_gimbal_orientation_in_allowable_range =
         isGimbalOrientationInAllowableRange(
-          aim_target_horizontal_dist,
           target_gimbal_orientation,
           now_gimbal_orientation,
-          aim_armor_size == "Small" ? ArmorSize::SMALL : ArmorSize::BIG);
+          gimbal_orientation_range);
+      // 下位机做具体限制
+      EulerAngle gimbal_orientation_range_slave_limit = gimbal_orientation_range;
+      gimbal_orientation_range_slave_limit.pitch *= shoot_params_.pitch_allow_ratio;
+      gimbal_orientation_range_slave_limit.yaw   *= shoot_params_.yaw_allow_ratio;
+      send_packet.pitch_allow_range = gimbal_orientation_range_slave_limit.pitch;
+      send_packet.yaw_allow_range = gimbal_orientation_range_slave_limit.yaw;
 
       const bool is_bullet_flight_time_in_range = linear_target.bullet_flight_time < shoot_params_.max_bullet_flight_time;
 
@@ -564,22 +584,10 @@ void FireControlNode::controlGimbalCallback()
       target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset); 
     }
 
-    //TODO: 打符不能像自瞄一样自动开火
-    // const bool is_gimbal_orientation_in_allowable_range =
-    //   isGimbalOrientationInAllowableRange(
-    //     target_gimbal_orientation,
-    //     now_gimbal_orientation,
-    //     deg2rad(5.0),
-    //     deg2rad(5.0));
-
-    // if (is_gimbal_orientation_in_allowable_range)
-    // {
-    //   fire_command = FireCommand::OPEN_FIRE;
-    // }
-
+    // 打符手动开火
     fire_command = FireCommand::CEASE_FIRE;
 
-      send_packet.shoot_frequency = static_cast<uint8_t>(4);
+    send_packet.shoot_frequency = static_cast<uint8_t>(4);
   }
   else
   {
@@ -637,7 +645,7 @@ void FireControlNode::controlGimbalCallback()
       }
     }
   }
-  if constexpr (ROBOT_TYPE == 0)
+  if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {
     if(is_invincible[(id_lock_ < 5) ? id_lock_ : (id_lock_-1)])
         fire_command = FireCommand::CEASE_FIRE;
@@ -751,24 +759,28 @@ void FireControlNode::updateLockId()
   }
 
   // 根据不同的机器人类型选择不同的锁定策略
-  static_assert(ROBOT_TYPE == 0 || ROBOT_TYPE == 1 || ROBOT_TYPE == 2, "Unknown ROBOT_TYPE");
-  if constexpr (ROBOT_TYPE == 0)
+  try
   {
-    id_lock_ = getLockIdForSentry(id_lock_, now_stamp, linear_state, spinning_state);
+    id_lock_ = getLockIdFunctionMap_.at(ROBOT_TYPE)(id_lock_, now_stamp, linear_state, spinning_state);
   }
-  else if constexpr (ROBOT_TYPE == 1)
+  catch(const std::out_of_range& e)
   {
-    id_lock_ = getLockIdForHero(id_lock_, now_stamp, linear_state, spinning_state);
+    getLockIdForInfantry(id_lock_, now_stamp, linear_state, spinning_state);
+    RCLCPP_ERROR(this->get_logger(), "%s getLockId Handler is empty(%s), use Infantry", getEnumValueNameString<ROBOT_TYPE>().c_str(), e.what());
   }
-  else if constexpr (ROBOT_TYPE == 2)
-  {
-    id_lock_ = getLockIdForInfantry(id_lock_, now_stamp, linear_state, spinning_state);
-  }
-  else
-  {
-    // TODO: Wait for compiler update fix.
-    // static_assert(false, "Unknown ROBOT_TYPE");
-  }
+}
+
+FireControlNode::EulerAngle FireControlNode::getAllowableRange(
+  double aim_target_distance,
+  ArmorSize armor_size)
+{
+  constexpr double ARMOR_HEIGHT_HALF = 125.0 / 2.0 / 1e3;
+  constexpr double SMALL_ARMOR_WIDTH_HALF = 135.0 / 2.0 / 1e3;
+  constexpr double BIG_ARMOR_WIDTH_HALF = 229.0 / 2.0 / 1e3;
+  const double pitch_diff_range = std::atan2(ARMOR_HEIGHT_HALF, aim_target_distance);
+  const double aim_armor_width_half = (armor_size == ArmorSize::SMALL) ? SMALL_ARMOR_WIDTH_HALF : BIG_ARMOR_WIDTH_HALF;
+  const double yaw_diff_range = std::atan2(aim_armor_width_half, aim_target_distance);
+  return {0.0, pitch_diff_range, yaw_diff_range};
 }
 
 bool FireControlNode::isGimbalOrientationInAllowableRange(
@@ -777,33 +789,18 @@ bool FireControlNode::isGimbalOrientationInAllowableRange(
   EulerAngle gimbal_orientation,
   ArmorSize armor_size)
 {
-  const auto [expect_roll, expect_pitch, expect_yaw] = expect_orientation;
-  const auto [gimbal_roll, gimbal_pitch, gimbal_yaw] = gimbal_orientation;
+  const auto& range = getAllowableRange(aim_target_distance, armor_size);
 
-  // TODO: 装甲板尺寸注意修改，以后使用参数服务器
-  
-  const double yaw_diff = std::abs(expect_yaw - gimbal_yaw);
-  const double pitch_diff = std::abs(expect_pitch - gimbal_pitch);
-  
-  constexpr double ARMOR_HEIGHT_HALF = 125.0 / 2.0 / 1e3;
-  constexpr double SMALL_ARMOR_WIDTH_HALF = 135.0 / 2.0 / 1e3;
-  constexpr double BIG_ARMOR_WIDTH_HALF = 229.0 / 2.0 / 1e3;
-
-  const double pitch_diff_range = std::atan2(ARMOR_HEIGHT_HALF, aim_target_distance);
-  const double aim_armor_width_half = (armor_size == ArmorSize::SMALL) ? SMALL_ARMOR_WIDTH_HALF : BIG_ARMOR_WIDTH_HALF;
-  const double yaw_diff_range = std::atan2(aim_armor_width_half, aim_target_distance);
-
-  if (yaw_diff > yaw_diff_range * shoot_params_.yaw_allow_ratio) return false;
-  if (pitch_diff > pitch_diff_range * shoot_params_.pitch_allow_ratio) return false;
-
-  return true;
+  return isGimbalOrientationInAllowableRange(
+    expect_orientation,
+    gimbal_orientation,
+    range);
 }
 
 bool FireControlNode::isGimbalOrientationInAllowableRange(
     EulerAngle expect_orientation,
     EulerAngle gimbal_orientation,
-    double yaw_range,
-    double pitch_range)
+    EulerAngle angle_range)
 {
   const auto [expect_roll, expect_pitch, expect_yaw] = expect_orientation;
   const auto [gimbal_roll, gimbal_pitch, gimbal_yaw] = gimbal_orientation;
@@ -811,8 +808,8 @@ bool FireControlNode::isGimbalOrientationInAllowableRange(
   const double yaw_diff = std::abs(expect_yaw - gimbal_yaw);
   const double pitch_diff = std::abs(expect_pitch - gimbal_pitch);
   
-  if (yaw_diff > yaw_range) return false;
-  if (pitch_diff > pitch_range) return false;
+  if (yaw_diff > angle_range.yaw) return false;
+  if (pitch_diff > angle_range.pitch) return false;
 
   return true;
 }
@@ -825,18 +822,6 @@ void FireControlNode::tracked_spinning_unitsCallback(
     if (tracked_units->tracked_units.at(unit_id).is_tracked)
     {
       spinning_target_status_.tracked_units.at(unit_id) = tracked_units->tracked_units.at(unit_id);
-    }
-  }
-}
-void FireControlNode::tracked_balance_spinning_unitsCallback(
-  const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units)
-{
-  // only infantry 3 to 5
-  for (int unit_id = 2; unit_id < 4; ++unit_id)
-  {
-    if (balance_spinning_units->tracked_units.at(unit_id).is_tracked)
-    {
-      spinning_target_status_.tracked_units.at(unit_id) = balance_spinning_units->tracked_units.at(unit_id);
     }
   }
 }

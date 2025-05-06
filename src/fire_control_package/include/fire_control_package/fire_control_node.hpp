@@ -83,7 +83,15 @@ class FireControlNode : public rclcpp::Node
     Hero: 1
     Infantry: 2
   */
-  static constexpr int ROBOT_TYPE = 2;
+  enum class RobotType
+  {
+    UnKnown = -1,
+    Sentry = 0,
+    Hero = 1,
+    Infantry = 2,
+    AirRobot = 3
+  };
+  static constexpr RobotType ROBOT_TYPE = RobotType::Infantry;
   struct EulerAngle
   {
     double roll;
@@ -114,48 +122,48 @@ class FireControlNode : public rclcpp::Node
   struct LinearResultUnit
   {
     bool is_ok = false;
-    rclcpp::Time observe_stamp{};
-    rclcpp::Time now_stamp{};
-    rclcpp::Time hit_stamp{};
-    autoaim_sys_interfaces::msg::TargetState observe_state{};
-    autoaim_sys_interfaces::msg::TargetState now_state{};
-    autoaim_sys_interfaces::msg::TargetState hit_state{};
-    double aim_yaw{};
-    double aim_pitch{};
-    double bullet_flight_time{};
+    rclcpp::Time observe_stamp;
+    rclcpp::Time now_stamp;
+    rclcpp::Time hit_stamp;
+    autoaim_sys_interfaces::msg::TargetState observe_state;
+    autoaim_sys_interfaces::msg::TargetState now_state;
+    autoaim_sys_interfaces::msg::TargetState hit_state;
+    double aim_yaw;
+    double aim_pitch;
+    double bullet_flight_time;
   };
   struct SpinResultUnit
   {
     bool is_ok = false;
     std::string unit_type;
-    autoaim_sys_interfaces::msg::SpinningState observe_state{};
-    autoaim_sys_interfaces::msg::SpinningState now_state{};
-    autoaim_sys_interfaces::msg::SpinningState hit_state{};
-    autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state{}; // 瞄准的装甲板当前时刻的状态
-    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state{}; // 瞄准的装甲板击中时刻的状态
-    rclcpp::Time observe_stamp{};
-    rclcpp::Time now_stamp{};
-    rclcpp::Time hit_stamp{};
+    autoaim_sys_interfaces::msg::SpinningState observe_state;
+    autoaim_sys_interfaces::msg::SpinningState now_state;
+    autoaim_sys_interfaces::msg::SpinningState hit_state;
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state; // 瞄准的装甲板当前时刻的状态
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state; // 瞄准的装甲板击中时刻的状态
+    rclcpp::Time observe_stamp;
+    rclcpp::Time now_stamp;
+    rclcpp::Time hit_stamp;
     double relativeAngle;
-    double aim_yaw{};
-    double aim_pitch{};
-    double bullet_flight_time{};
+    double aim_yaw;
+    double aim_pitch;
+    double bullet_flight_time;
   };
 
   struct RuneResultUnit
   {
     bool is_ok = false;
     std::string rune_type;
-    [[maybe_unused]] autoaim_sys_interfaces::msg::TargetState observe_state{};
-    [[maybe_unused]] autoaim_sys_interfaces::msg::TargetState now_state{};
-    autoaim_sys_interfaces::msg::TargetState hit_state{};
-    [[maybe_unused]] rclcpp::Time observe_stamp{};
-    [[maybe_unused]] rclcpp::Time now_stamp{};
-    rclcpp::Time hit_stamp{};
+    autoaim_sys_interfaces::msg::TargetState observe_state;
+    autoaim_sys_interfaces::msg::TargetState now_state;
+    autoaim_sys_interfaces::msg::TargetState hit_state;
+    rclcpp::Time observe_stamp;
+    rclcpp::Time now_stamp;
+    rclcpp::Time hit_stamp;
 
-    double aim_yaw{};
-    double aim_pitch{};
-    double bullet_flight_time{};
+    double aim_yaw;
+    double aim_pitch;
+    double bullet_flight_time;
   };
   
 
@@ -250,7 +258,6 @@ private:
 
   rclcpp::Subscription<rm_msg::TrackedUnits>::SharedPtr sub_tracker_units_;
   rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_spinning_units_;
-  rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_balance_spinning_units_;
   rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_outpost_spinning_units_;
   rclcpp::Subscription<rm_msg::TrackedRune>::SharedPtr          sub_tracker_rune_units_;
   rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr send_serial_data_;
@@ -272,11 +279,20 @@ private:
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
-  void tracked_balance_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units);
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
   void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
   void invincible_stateCallback(const rm_msg::InvincibleState::ConstSharedPtr& invincible_states);
   void updateLockId();
+
+  using getLockIdFunction = std::function<int(int, const rclcpp::Time&, const rm_msg::TrackedUnits&, const rm_msg::TrackedSpinningUnits&)>;
+  const std::unordered_map<RobotType, getLockIdFunction> getLockIdFunctionMap_ = {
+    {RobotType::UnKnown,  [this](auto... args) { return getLockIdForInfantry(args...); }},
+    {RobotType::Sentry,   [this](auto... args) { return getLockIdForSentry(args...); }},
+    {RobotType::Hero,     [this](auto... args) { return getLockIdForHero(args...); }},
+    {RobotType::Infantry, [this](auto... args) { return getLockIdForInfantry(args...); }},
+    {RobotType::AirRobot, [this](auto... args) { return getLockIdForInfantry(args...); }}
+  };
+  
   int getLockIdForSentry
   (int last_lock_id,
    const rclcpp::Time& now_stamp,
@@ -293,7 +309,6 @@ private:
    const rm_msg::TrackedUnits& ls,
    const rm_msg::TrackedSpinningUnits& ss);
 
-  std::pair<double, double> getBigBulletOffset(double dtheta, double distance);
   LinearResultUnit computeLinearAim();
   SpinResultUnit computeSpinningAim();
   RuneResultUnit computeRuneAim();
@@ -314,6 +329,7 @@ private:
 
 
   // 根据云台角度, 计算和目标的偏差, 得出是否可以开火
+  EulerAngle getAllowableRange(double aim_target_distance, ArmorSize armor_size);
   bool isGimbalOrientationInAllowableRange(
     double aim_target_distance,
     EulerAngle expect_orientation,
@@ -322,8 +338,7 @@ private:
   bool isGimbalOrientationInAllowableRange(
     EulerAngle expect_orientation,
     EulerAngle gimbal_orientation,
-    double yaw_range,
-    double pitch_range);
+    EulerAngle angle_range);
 
   EulerAngle getGimbalEulerAngle();
   EulerAngle Quaterniond2EulerAngle(const Eigen::Quaterniond & q);
@@ -337,18 +352,25 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::FireControlDebug>::SharedPtr pub_debug_msg_;
   autoaim_sys_interfaces::msg::FireControlDebug debug_msg_;
   
-  constexpr inline double rad2deg(double rad) { return rad / M_PI * 180.0; }
-  constexpr inline double deg2rad(double deg) { return deg / 180.0 * M_PI; }
-  static inline double std_rad(double angle)
+  static constexpr double rad2deg(double rad) noexcept
+  {
+    constexpr double RAD_TO_DEG = 180.0 / M_PI;
+    return rad * RAD_TO_DEG;
+  }
+  static constexpr double deg2rad(double deg) noexcept
+  {
+    constexpr double DEG_TO_RAD = M_PI / 180.0;
+    return deg * DEG_TO_RAD;
+  }
+  static constexpr double std_rad(double angle) noexcept
   {
     const double result = std::fmod(angle + M_PI, 2.0 * M_PI);
     if (result <= 0.0) return result + M_PI;
     return result - M_PI;
   }
-  // constexpr inline double c(const double a, const double b) { return std::sqrt(a * a + b * b); }
-  // constexpr inline double csq(const double a, const double b) { return a * a + b * b; }
+
   static inline rm_msg::TargetState updateLinearStatus(
-    const rm_msg::TargetState & status, const double dt)
+    const rm_msg::TargetState& status, const double dt) noexcept
   {
     auto s = status;
     s.x += s.dx * dt;
@@ -357,15 +379,101 @@ private:
     return s;
   }
   static inline rm_msg::SpinningState updateSpinStatus(
-    const rm_msg::SpinningState & status, const double dt)
+    const rm_msg::SpinningState& status, const double dt) noexcept
   {
     auto s = status;
     s.center_x += s.center_dx * dt;
     s.center_y += s.center_dy * dt;
     s.center_z += s.center_dz * dt;
-    s.theta += s.dtheta * dt;
-    s.theta = std_rad(s.theta);
+    s.z1       += s.center_dz * dt;
+    s.z2       += s.center_dz * dt;
+    s.theta    += s.dtheta * dt;
+    s.theta    = std_rad(s.theta);
     return s;
+  }
+
+  constexpr std::string_view trim(std::string_view sv)
+  {
+    const auto first = sv.find_first_not_of(" \t\n\r");
+    if (first == std::string_view::npos) return {};
+    const auto last = sv.find_last_not_of(" \t\n\r");
+    return sv.substr(first, last - first + 1);
+  }
+
+  template <auto V>
+  constexpr std::string getEnumValueNameString()
+  {
+    return std::string(getEnumValueNameStringView<V>());
+  }
+
+  template <auto V>
+  constexpr std::string_view getEnumValueNameStringView()
+  {
+    static_assert(std::is_enum_v<decltype(V)>, "Template parameter must be an enum value");
+    return extract_enum_name<V>();
+  }
+
+  template <auto V>
+  constexpr std::string_view extract_enum_name()
+  {
+    std::string_view pretty_function = __PRETTY_FUNCTION__;
+#if defined(__clang__) || defined(__GNUC__)
+    constexpr std::string_view prefix = "[with ";
+    const size_t prefix_pos = pretty_function.find(prefix);
+    if (prefix_pos == std::string_view::npos) return {};
+    
+    const size_t end_bracket = pretty_function.find(']', prefix_pos);
+    if (end_bracket == std::string_view::npos) return {};
+    
+    std::string_view args_str = pretty_function.substr(
+        prefix_pos + prefix.size(),
+        end_bracket - (prefix_pos + prefix.size())
+    );
+        
+    size_t start = 0;
+    // split args_str by ';'
+    while (start < args_str.size())
+    {
+      size_t semicolon_pos = args_str.find(';', start);
+      std::string_view param = trim(args_str.substr(
+        start,
+        (semicolon_pos == std::string_view::npos) ? args_str.size() - start : semicolon_pos - start
+      ));
+      
+      // 更新start位置
+      start = (semicolon_pos == std::string_view::npos) ? args_str.size() : semicolon_pos + 1;
+      
+      // 分割参数名和值
+      size_t equal_pos = param.find('=');
+      if (equal_pos == std::string_view::npos) continue;
+      
+      std::string_view name = trim(param.substr(0, equal_pos));
+      std::string_view value = trim(param.substr(equal_pos + 1));
+      
+      // split name and value
+      if (name == "auto V")
+      {
+        size_t last_colon = value.rfind("::");
+        return (last_colon == std::string_view::npos) ? value : value.substr(last_colon + 2);
+      }
+    }
+#elif defined(_MSC_VER)
+    constexpr std::string_view prefix = "extract_enum_name<";
+    const size_t prefix_pos = pretty_function.find(prefix);
+    if (prefix_pos == std::string_view::npos) return {};
+    
+    const size_t start_pos = prefix_pos + prefix.size();
+    const size_t end_pos = pretty_function.find('>', start_pos);
+    if (end_pos == std::string_view::npos) return {};
+    
+    std::string_view value = trim(pretty_function.substr(start_pos, end_pos - start_pos));
+    
+    size_t last_colon = value.rfind("::");
+    return (last_colon == std::string_view::npos) ? value : value.substr(last_colon + 2);
+#else
+#endif
+        
+    return {};
   }
 };
 }  // namespace rm

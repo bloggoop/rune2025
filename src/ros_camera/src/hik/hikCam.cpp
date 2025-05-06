@@ -152,7 +152,7 @@ int64 CameraNode::computeDif(const int cnt)
   return (tmpHigh << 32L) + (tmpLow);
 }
 
-CameraNode::CameraNode(const rclcpp::NodeOptions & options) : Node("camera_node", options)
+CameraNode::CameraNode(const rclcpp::NodeOptions & options) : Node("camera_frame", options)
 {
   if(Pname::outputTime)
   {
@@ -312,7 +312,7 @@ CameraNode::CameraNode(const rclcpp::NodeOptions & options) : Node("camera_node"
     image_transport::create_camera_publisher(this, camera_namespace_ + Pname::topic, qos);
 
   img_ptr_->data.resize(height_ * width_ * 3);
-  img_ptr_->header.frame_id      = "camera";
+  img_ptr_->header.frame_id      = "camera_frame";
   img_ptr_->header.stamp.nanosec = 0;
   img_ptr_->encoding             = "bgr8";
 
@@ -356,7 +356,7 @@ void CameraNode::captureFunc()
           //0.2-0.3ms
           img_ptr_.reset(new sensor_msgs::msg::Image());
           img_ptr_->data.resize(height_ * width_ * 3);
-          img_ptr_->header.frame_id      = "camera";
+          img_ptr_->header.frame_id      = "camera_frame";
           img_ptr_->header.stamp.nanosec = 0;
           img_ptr_->encoding             = "bgr8";
         }
