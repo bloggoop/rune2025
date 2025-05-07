@@ -905,13 +905,6 @@ void FireControlNode::get_yaw_queue(int unit_id)
     armor[2] = getArmor(result.hit_state.theta + M_PI,     result.hit_state.z1, result.hit_state.r1, result.now_state.theta + M_PI);
     armor[3] = getArmor(result.hit_state.theta - M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta - M_PI / 2);
   }
-  if (trackType == "Outpost")
-  {
-    armor_cnt = 3;
-    armor[0] = getArmor(result.hit_state.theta,                result.hit_state.center_z, result.hit_state.r1, result.now_state.theta);
-    armor[1] = getArmor(result.hit_state.theta + M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta + M_PI * 2 / 3);
-    armor[2] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
-  }
   getyawstart_time =spinning_target_status_.tracked_units.at(unit_id).header.stamp;
   rclcpp::Time each_yaw_time = spinning_target_status_.tracked_units.at(unit_id).header.stamp;  
   rclcpp::Time compare_time =spinning_target_status_.tracked_units.at(unit_id).header.stamp;
@@ -922,7 +915,7 @@ void FireControlNode::get_yaw_queue(int unit_id)
    const double now_2_hit = result.bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time;
    result.aim_armor_hit_state = updateSpinStatus(result.now_state, now_2_hit);
   }
-  for (double  i =0.0 ;i< 5.0;i +=0.002)
+  for (double  i =0.0 ;i< 1.0;i +=0.002)
   {
    int x = i *100;
    result.aim_hit_predict_state = updateSpinStatus(result.aim_armor_hit_state,i);
@@ -947,82 +940,85 @@ void FireControlNode::get_yaw_queue(int unit_id)
     aim_position.y() = s.center_y - armor[armor_id][3] * sin(yaw);
     aim_position.z() = armor[armor_id][2];
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
-    double pitch = bullet_solve_->bulletCompensation(
-    horizontal_dist, aim_position.z(), 0, shoot_params_.bullet_speed, result.bullet_flight_time);
+    double pitch;
+
+    for (int step = 0; step < steps_num; ++step)
+    { 
+      pitch = bullet_solve_->bulletCompensation(
+        horizontal_dist, aim_position.z(), 0, shoot_params_.bullet_speed, result.bullet_flight_time);
+    } 
+
     Eigen::Vector2d tarVec(result.aim_hit_predict_state.center_x, result.aim_hit_predict_state.center_y);
     Eigen::Vector2d armorVec(aim_position.x(), aim_position.y());
     armorVec = tarVec - armorVec;
     tarVec.normalize(), armorVec.normalize();
     const double rltA = acos(tarVec.dot(armorVec));
+    //第一次限制
     if((rltA>= -M_PI/4 ) && (rltA <= M_PI/4))
     {
-      double solving_speed = (-( aim_position.y() * (armor[armor_id][3] * sin(yaw)))-(aim_position.x() * (armor[armor_id][3] * cos(yaw)))) * result.aim_hit_predict_state.dtheta /((aim_position.x() * aim_position.x()) + (aim_position.y() * aim_position.y()));
+     double solving_speed = (-( aim_position.y() * (armor[armor_id][3] * sin(yaw)))-(aim_position.x() * (armor[armor_id][3] * cos(yaw)))) * result.aim_hit_predict_state.dtheta /((aim_position.x() * aim_position.x()) + (aim_position.y() * aim_position.y()));
      if(compare_id != armor_id)
      {
-      next_armor_id ++;
+      next_armor_id ++;    //计算下一个装甲板的id
       compare_id = armor_id;
      }
      select_trajectory_armor.emplace_back(each_yaw_time,solving_speed, std::atan2(aim_position.y(), aim_position.x()),0.0,next_armor_id);
      select_pitch.emplace_back(each_yaw_time,solving_speed,pitch,0.0,next_armor_id);
-     if((rltA>= -M_PI/6 ) && (rltA <= M_PI/6))
+     if((rltA>= -M_PI/6 ) && (rltA <= M_PI/6)) //第二次限制用来储存轨迹规划所用的yaw
      {  
      trajectory_armor.emplace_back(each_yaw_time,solving_speed, std::atan2(aim_position.y(), aim_position.x()), 0.0,next_armor_id);
      }
     }
    }
-    rclcpp::Duration duration(std::chrono::milliseconds(2));
+    rclcpp::Duration duration(std::chrono::milliseconds(2));//每次增加2ms用来之后的更新调用
     each_yaw_time = each_yaw_time + duration;
   } 
+ }
+ //如果ready_tr_yaw不为空就可以进行判断是跟随状态还是轨迹规划状态
   if(ready_tr_yaw.size() != 0)
   {
+  //在上一次的代码中找到当前时间对应的信息
   auto it_select = std::find_if(
     ready_tr_yaw.begin(), 
     ready_tr_yaw.end(), 
     [this](const decltype(ready_tr_yaw)::value_type& entry) {
         return entry.yaw_stamp.seconds() >= this->getyawstart_time.seconds();}); 
+    //保护性处理防止崩溃
+    if (it_select == ready_tr_yaw.end() || it_select == ready_tr_yaw.begin()) {
+      RCLCPP_ERROR(this->get_logger(), "Invalid iterator in get_yaw");
+      return ; // 返回一个默认值
+    }    
+    //入如果当前是在轨迹规划处理的状态
     if((it_select)->next_armor_id  == -1)
     {
+    //在当前时间轴下找到轨迹规划开始的时间
     auto it_start_first = std::find_if(
       ready_tr_yaw.begin(), 
       ready_tr_yaw.end(), 
       [this](const GimbalInformation& entry) {
           return entry.yaw_stamp.seconds()> this->select_trajectory_armor[0].yaw_stamp.seconds();});
-    //Todo:实时轨迹规划
-    auto it_compare= std::find_if(
-      trajectory_armor.begin(), 
-      trajectory_armor.end(), 
-  [this](const decltype(trajectory_armor)::value_type& entry) {
-    return entry.yaw_stamp.seconds() >= this->compare__trtime.seconds();
-    });
+    //找到轨迹规划结束的时间
     auto it_end_first = std::find_if(
       it_start_first, 
       ready_tr_yaw.end(), 
-      [it_compare](const GimbalInformation& entry) {
-        return entry.yaw_stamp.seconds() >= it_compare->yaw_stamp.seconds();});
-    auto it_need = std::find_if(
-      trajectory_armor.begin(), 
-      trajectory_armor.end(),
-      [&it_end_first](const GimbalInformation& entry) {
-        return entry.yaw_stamp.seconds() >= it_end_first->yaw_stamp.seconds();});
+      [this](const GimbalInformation& entry) {
+        return entry.yaw_stamp.seconds() >= this->compare_trtime.seconds();});
+    //用来擦除trajectory_armor中与需要规划的轨迹重复的部分
     auto it_delete = std::find_if(
         trajectory_armor.begin(), 
         trajectory_armor.end(),
-        [&it_need ](const GimbalInformation& entry) {
-          return entry.yaw_stamp.seconds() >= it_need ->yaw_stamp.seconds();});
-    size_t position_t = std::distance(trajectory_armor.begin(),  it_delete );
-    if(position_t >2)
+        [&it_end_first](const GimbalInformation& entry) {
+          return entry.yaw_stamp.seconds() >= it_end_firs ->yaw_stamp.seconds();});
+
+    size_t position_t = std::distance(trajectory_armor.begin(),  it_delete );//计算需要擦除的位置
+    if(position_t >2)  //防止误计算不需要擦除的位置也可能是1
      {
       trajectory_armor.erase(trajectory_armor.begin(), it_delete);
-      it_need = std::find_if(
-          trajectory_armor.begin(), 
-          trajectory_armor.end(),
-          [&it_end_first](const GimbalInformation& entry) {
-            return entry.yaw_stamp.seconds() >= it_end_first->yaw_stamp.seconds();});
       it_delete = std::find_if(
         trajectory_armor.begin(), 
         trajectory_armor.end(),
-        [&it_need ](const GimbalInformation& entry) {
-          return entry.yaw_stamp.seconds() >= it_need ->yaw_stamp.seconds();});
+        [&it_end_first ](const GimbalInformation& entry) {
+          return entry.yaw_stamp.seconds() >= it_end_first ->yaw_stamp.seconds();});
      }
     //实时轨迹规划
      TP instance(500);
@@ -1036,6 +1032,7 @@ void FireControlNode::get_yaw_queue(int unit_id)
      instance.PlanTrajectory(state,first_trajectory_time);
      instance.MaxAccel();
      double max_yaw_accel = instance.GetMaxAccel();
+    //更新轨迹规划计算出来的新曲线，储存到一个新的vector中用来拼接轨迹
     for (auto current_it = it_start_first-1; current_it < it_end_first; ++current_it) 
      {
       double yaw = instance.Update(current_it->yaw_stamp.seconds()-(it_start_first-1)->yaw_stamp.seconds());
@@ -1049,18 +1046,19 @@ void FireControlNode::get_yaw_queue(int unit_id)
        Storage_splicing_yaw.emplace_back(current_it->yaw_stamp,current_it->yaw_rate,yaw,accel,-1);
        }
      }
-    size_t position = std::distance(trajectory_armor.begin(), it_need);
-    rclcpp::Duration duration(std::chrono::milliseconds(2));
+    //从拼接后的轨迹来进行计算下面两个else逻辑与此逻辑相同，仅在此段进行注释
+    size_t position = std::distance(trajectory_armor.begin(), it_delete);  //计算位置
+    rclcpp::Duration duration(std::chrono::milliseconds(2));   //减少2ms用来确保第一次的compare_time永远小于时间
     compare_time = compare_time - duration;
     for(size_t i=position;i<trajectory_armor.size()-1;i++)
      {
       const auto & data = trajectory_armor[i];
       const auto & data_next = trajectory_armor[i+1];
-      if(trajectory_armor[i].yaw_stamp.seconds() <= compare_time.seconds())
+      if(trajectory_armor[i].yaw_stamp.seconds() <= compare_time.seconds()) //如果已经在轨迹规划的时间段则不继续进行规划
       {
         continue;
       }
-      if(data.next_armor_id != data_next.next_armor_id)
+      if(data.next_armor_id != data_next.next_armor_id)  //如果在trajectory_armor中id发生变化则意味着装甲板发生切换
       {
         TP instance(500);
         state(0) = trajectory_armor[i].yaw;
@@ -1070,9 +1068,8 @@ void FireControlNode::get_yaw_queue(int unit_id)
         state(4) = 0.0;
         state(5) = 0.0;
         double t;
-        for(size_t j= i+1;j<trajectory_armor.size();j++)
+        for(size_t j= i+1;j<trajectory_armor.size();j++) //计算即将被击打的装甲板的时间是否足够允许被击打
         { 
-
           if(trajectory_armor[j].next_armor_id !=trajectory_armor[j+1].next_armor_id )
           {
             t =(trajectory_armor[j].yaw_stamp - trajectory_armor[i+1].yaw_stamp).seconds();
@@ -1084,19 +1081,19 @@ void FireControlNode::get_yaw_queue(int unit_id)
         instance.PlanTrajectory(state,trajectory_time);
         instance.MaxAccel();
         double max_accel = instance.GetMaxAccel();
-        if ((max_accel <= 70.0) &&(t >=shoot_params_.stop_fire_time))
+        if ((max_accel <= 70.0) &&(t >=shoot_params_.stop_fire_time)) //打击四块装甲板，将他们的时间储存起来
         { 
           compare_time = trajectory_armor[i+2].yaw_stamp;
           tr_time_que.emplace_back(data.yaw_stamp,data_next.yaw_stamp);
         }
-        else
+        else //打击两块装甲板或者更少的情况，计算逻辑与上面一样
         {
           for(size_t j= i+1;j<trajectory_armor.size()-1;j++)
           { 
             if(trajectory_armor[j].next_armor_id !=trajectory_armor[j+1].next_armor_id )
             { 
         
-              state(1) = trajectory_armor[j+1].yaw;
+              state(1) = trajectory_armor[j+1].yaw;  //更新选定的目标的角速度和角度
               state(3) = trajectory_armor[j+1].yaw_rate;
               double t_predict;
               for(size_t k= j+1;k<trajectory_armor.size();k++)
@@ -1113,7 +1110,7 @@ void FireControlNode::get_yaw_queue(int unit_id)
               double max_accel_double = instance.GetMaxAccel();
               if ((max_accel_double <= 70.0) &&(t_predict >=shoot_params_.stop_fire_time))
               { 
-                compare_time = trajectory_armor[j+2].yaw_stamp; 
+                compare_time = trajectory_armor[j+2].yaw_stamp;   //轨迹规划的截至时间用来确保后续一定不会进入轨迹规划
                 tr_time_que.emplace_back(data.yaw_stamp,trajectory_armor[j+1].yaw_stamp);
                 break;
               }
@@ -1122,19 +1119,22 @@ void FireControlNode::get_yaw_queue(int unit_id)
         }
       }
      }
-     //第二步
+     //第二步，利用找到的时间进行轨迹的拼接
      for (const auto& tr_time_pair : tr_time_que) 
      {
+      //找到轨迹规划开始的时间
       auto start_it_second = std::find_if(
             select_trajectory_armor.begin(), 
             select_trajectory_armor.end(), 
             [&tr_time_pair](const decltype(select_trajectory_armor)::value_type& entry) {
                 return (std::abs(entry.yaw_stamp.seconds() -tr_time_pair.first.seconds())<1e-6);});
+      //找到轨迹规划结束的时间
       auto end_it_second = std::find_if(
             start_it_second, 
             select_trajectory_armor.end(), 
             [&tr_time_pair](const decltype(select_trajectory_armor)::value_type& entry) {
                 return (std::abs(entry.yaw_stamp.seconds() -tr_time_pair.second.seconds())<1e-6);});
+      //利用轨迹规划的时间找到轨迹
       TP instance(500);
       state(0) = start_it_second->yaw;
       state(1) = end_it_second->yaw;
@@ -1156,6 +1156,7 @@ void FireControlNode::get_yaw_queue(int unit_id)
               return (std::abs(entry.yaw_stamp.seconds() - current_it->yaw_stamp.seconds())) < 1e-6;
           }
       );
+      //对轨迹规划中替换与trajectory_armor中重复的部分进行替换
       if((it_find_repeat != trajectory_armor.end())&&( current_it != start_it_second))
         { 
           it_find_repeat->yaw_stamp =current_it->yaw_stamp;
@@ -1170,14 +1171,24 @@ void FireControlNode::get_yaw_queue(int unit_id)
         }
        }
      } 
+     //第三步进行轨迹拼接
      std::merge(
       trajectory_armor.begin(), trajectory_armor.end(),
       Storage_splicing_yaw.begin(), Storage_splicing_yaw.end(),
       std::back_inserter(all_yaw),
       [](const GimbalInformation& a, const GimbalInformation& b) {
           return a.yaw_stamp < b.yaw_stamp;});
+      //找到当前时刻的轨迹时间
+      for (const auto& each_all_yaw :all_yaw) 
+      {
+        if((each_all_yaw.yaw_stamp.seconds() >=compare_trtime.seconds()) && (each_all_yaw.next_armor_id != -1))
+        {
+          compare_trtime = each_all_yaw.yaw_stamp;
+          break;
+        }
+      }
     }
-    else 
+    else //轨迹规划中跟踪的时间
      {
       rclcpp::Duration duration(std::chrono::milliseconds(2));
       compare_time = compare_time - duration;
@@ -1311,7 +1322,7 @@ void FireControlNode::get_yaw_queue(int unit_id)
         all_yaw.end(), 
         [](const decltype(all_yaw)::value_type& entry) {
             return (entry.next_armor_id >= 1);});
-      compare__trtime = it_compare->yaw_stamp;
+      compare_trtime = it_compare->yaw_stamp;
      }
   }
   else 
@@ -1448,7 +1459,7 @@ void FireControlNode::get_yaw_queue(int unit_id)
     all_yaw.end(), 
     [](const decltype(all_yaw)::value_type& entry) {
         return (entry.next_armor_id >= 1);});
-    compare__trtime= it_compare->yaw_stamp;
+    compare_trtime= it_compare->yaw_stamp;
   }
   ready_tr_yaw.clear();
   ready_tr_yaw.reserve(num_samples);
@@ -1465,8 +1476,7 @@ void FireControlNode::get_yaw_queue(int unit_id)
    rate = (all_yaw[i+1].yaw -all_yaw[i].yaw) / (all_yaw[i+1].yaw_stamp.seconds() -all_yaw[i].yaw_stamp.seconds());
    }
    ready_tr_yaw.emplace_back(all_yaw[i].yaw_stamp,rate,all_yaw[i].yaw,all_yaw[i].yaw_accel,all_yaw[i].next_armor_id);
-  }
- }
+  } 
 }
 double linearInterpolation(double x0, double y0, double x1, double y1, double x) 
 {

@@ -266,7 +266,7 @@ private:
   //轨迹规划用来进行开火判断
   int select_id = -1;
   //存储轨迹规划结束的时间
-  rclcpp::Time compare__trtime;
+  rclcpp::Time compare_trtime;
   // ID Lock
   int id_lock_ = -1;
   rclcpp::Time id_lock_stamp_ = this->now();
