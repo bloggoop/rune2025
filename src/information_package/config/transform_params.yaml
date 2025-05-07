@@ -1,8 +1,8 @@
 /information_package:
   ros__parameters:
-    gimbal2camera/translation/x: 0.06358
-    gimbal2camera/translation/y: 0.03495
-    gimbal2camera/translation/z: 0.04430
+    gimbal2camera/translation/x: 0.08610
+    gimbal2camera/translation/y: 0.00
+    gimbal2camera/translation/z: -0.03193
     gimbal2camera/rotation/x: 0.0
     gimbal2camera/rotation/y: 0.0
     gimbal2camera/rotation/z: 0.0
