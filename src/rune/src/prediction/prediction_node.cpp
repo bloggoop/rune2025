@@ -18,16 +18,28 @@ PredictionNode::PredictionNode(const rclcpp::NodeOptions & options)
   pub_target_ =
     this->create_publisher<rune_sys_interfaces::msg::Target>(target_pub_topic_name_, 10);
 
-  odom_x_pub_ = 
-    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/odom/x", 10);
+  odom_fanblade_x_pub_ = 
+    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/odom/fanblade/x", 10);
 
-  odom_y_pub_ = 
-    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/odom/y", 10);
+  odom_fanblade_y_pub_ = 
+    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/fanblade/odom/y", 10);
 
-  odom_z_pub_ = 
-    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/odom/z", 10);
+  odom_fanblade_z_pub_ = 
+    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/odom/fanblade/z", 10);
 
-  now_angle_pub_ = 
+  odom_R_x_pub_ =
+    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/odom/R/x", 10);
+  
+  odom_R_y_pub_ = 
+    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/odom/R/y", 10);
+  
+  odom_R_z_pub_ =
+    this->create_publisher<std_msgs::msg::Float64>("/rune/debug/odom/R/z", 10);
+  
+  pre_angle_pub_ = 
+    this->create_publisher<std_msgs::msg::Float64>("/rune/pre_angle", 10);
+  
+  now_angle_pub_ =
     this->create_publisher<std_msgs::msg::Float64>("/rune/now_angle", 10);
 
   rune_statue_str_ = this->declare_parameter<std::string>("autoaim_mode", "normal");
@@ -96,17 +108,29 @@ void PredictionNode::fanbladeCallback(
     // const cv::Point3d r_center_odom = {1.7, -4.8, 1.6};
 
   //5.3日debug用
-  std_msgs::msg::Float64 x;
-  x.data = fanblade_center_odom.x;
-  odom_x_pub_ -> publish(x);
+  std_msgs::msg::Float64 fanblade_x;
+  fanblade_x.data = fanblade_center_odom.x;
+  odom_fanblade_x_pub_ -> publish(fanblade_x);
 
-  std_msgs::msg::Float64 y;
-  y.data = fanblade_center_odom.y;
-  odom_y_pub_ -> publish(y);
+  std_msgs::msg::Float64 fanblade_y;
+  fanblade_y.data = fanblade_center_odom.y;
+  odom_fanblade_y_pub_ -> publish(fanblade_y);
 
-  std_msgs::msg::Float64 z;
-  z.data = fanblade_center_odom.z;
-  odom_z_pub_ -> publish(z);
+  std_msgs::msg::Float64 fanblade_z;
+  fanblade_z.data = fanblade_center_odom.z;
+  odom_fanblade_z_pub_ -> publish(fanblade_z);
+
+  std_msgs::msg::Float64 r_x;
+  r_x.data = r_center_odom.x;
+  odom_R_x_pub_ ->publish(r_x);
+
+  std_msgs::msg::Float64 r_y;
+  r_y.data = r_center_odom.y;
+  odom_R_y_pub_ ->publish(r_y);
+
+  std_msgs::msg::Float64 r_z;
+  r_z.data = r_center_odom.z;
+  odom_R_z_pub_ ->publish(r_z);
 
   now_angle_ = std::atan2(fanblade_center_odom.z - r_center_odom.z,
                           fanblade_center_odom.y - r_center_odom.y);
@@ -200,14 +224,14 @@ void PredictionNode::fanbladeCallback(
                                 0,
                                 bullet_speed_,
                                 bullet_fly_time_);
-  bullet_fly_time_ = bullet_fly_time_ * 1.0e3; /**< ms*/
+  bullet_fly_time_ = bullet_fly_time_ * 1.0e3 + 800; /**< ms + 通信延迟*/
   // RCLCPP_INFO(this->get_logger(), "bullet_fly_time: %lf ms", bullet_fly_time_);
   // RCLCPP_INFO(this->get_logger(), "prediction init time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
 
   try
   {
     pre_angle_ = predictor_ceres->predict((*time_buffer_)[QUEUE_LENGTH - 1],
-                                          bullet_fly_time_,
+                                          bullet_fly_time_ + 0.8 + 100,
                                           rune_statue_,
                               (*angle_buffer_)[QUEUE_LENGTH - 1]);
     // RCLCPP_INFO(this->get_logger(), "init angle: %lf", (*angle_buffer_)[QUEUE_LENGTH - 1]);
@@ -223,6 +247,15 @@ void PredictionNode::fanbladeCallback(
       error_prediction_count_++;
       return;
     }
+
+    // pre_angle_ = 13.0/180.0*M_PI;
+    std_msgs::msg::Float64 pre_angle ;
+    float pre_angle_location = pre_angle_ / M_PI * 180.0+now_angle_ / M_PI * 180.0;
+    if(pre_angle_location>360){
+      pre_angle_location -= 360;
+    }
+    pre_angle.data = pre_angle_location;
+    pre_angle_pub_->publish(pre_angle);    
     // RCLCPP_INFO(this->get_logger(), "pre-angle: %lf", pre_angle_ / M_PI * 180.0);
     // RCLCPP_INFO(this->get_logger(), "cost-time: %ld", predictor_ceres->getTimeCost());
     // RCLCPP_INFO(this->get_logger(), "omega: %lf", predictor_ceres->getOmega());

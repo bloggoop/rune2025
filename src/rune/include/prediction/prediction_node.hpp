@@ -117,10 +117,14 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pre_x_{nullptr};
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pre_y_{nullptr};
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pre_z_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> pre_angle_pub_{nullptr};
   std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> now_angle_pub_{nullptr};
-  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_x_pub_{nullptr};
-  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_y_pub_{nullptr};
-  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_z_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_fanblade_x_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_fanblade_y_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_fanblade_z_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_R_x_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_R_y_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_R_z_pub_{nullptr};
 
   /**
    * @brief The fan blade pose is inferred from the predicted Angle

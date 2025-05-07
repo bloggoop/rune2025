@@ -271,7 +271,6 @@ namespace rune {
     bool infer_success = infer();
     if(infer_success){
       return postprocess();
-
     }
     else {
       throw std::runtime_error("OpenVINO inference failed!");

@@ -82,17 +82,17 @@ namespace rune{
     };
 
     struct Params{
-      double RuneRadius = 0;
-      double RHeight = 0;
+      double RuneRadius = 700;
+      double RHeight = 158.1;
     };
 
     struct DebugParams
     {
-      bool raw_img_        = true; /**< 是否显示接收到的原图*/
+      bool raw_img_        = false; /**< 是否显示接收到的原图*/
       bool rec_img_        = true;  /**< 是否显示识别图*/
       bool record_rec_img_ = false; /**< 录制识别图*/
-      bool show_pnp        = true;  /**< 是否显示pnp解算目标坐标轴*/
-      bool show_err_contours_ = true;  /**< 是否显示错误轮廓*/
+      bool show_pnp        = false;  /**< 是否显示pnp解算目标坐标轴*/
+      bool show_err_contours_ = false;  /**< 是否显示错误轮廓*/
     };
 
     struct CameraInfo
@@ -126,7 +126,7 @@ namespace rune{
     OpenVINO_node::RuneRotationStatue judgeRotation(Eigen::Vector2f now_vec, Eigen::Vector2f last_vec);
 
   private:
-    bool debug_ = true; /**< 总调试开关 */
+    bool debug_ = false; /**< 总调试开关 */
 
     // std::string R_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "models/R.onnx";
     std::string target_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "/models/best.onnx";
