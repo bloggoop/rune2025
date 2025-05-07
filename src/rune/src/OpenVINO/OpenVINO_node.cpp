@@ -226,9 +226,9 @@ rclcpp::Node("OpenVINO_node", options)
     fanblade_msg.quaternion.orientation = tf2::toMsg(tf2_quaternion);
       
     /* RuneRotation: 0->NONE 1->CW 2->CCW */
-    //目前识别效果对于识别旋转方向来说，比较不稳定，保险起见五帧取一个差值
-    now_vec_ = Eigen::Vector2f(fanblade_->pnp_detection_points_2D_[7].x, fanblade_->pnp_detection_points_2D_[5].y);
-    if(rotation_count_ == 5) {
+    //目前识别效果对于识别旋转方向来说，比较不稳定，保险起见十帧取一个差值
+    now_vec_ = Eigen::Vector2f(fanblade_->pnp_detection_points_2D_[5].x-fanblade_->pnp_detection_points_2D_[7].x, fanblade_->pnp_detection_points_2D_[5].y-fanblade_->pnp_detection_points_2D_[7].y);
+    if(rotation_count_ == 10) {
       rotation_count_ = 0;
       rune_rotation_ = judgeRotation(last_vec_, now_vec_);
       last_vec_ = now_vec_;
@@ -242,7 +242,8 @@ rclcpp::Node("OpenVINO_node", options)
     else if (last_rune_rotation_ != rune_rotation_) {
       error_rotation_count_++;
       fanblade_msg.rotation = last_rune_rotation_ == RuneRotationStatue::CW ? 1u : 2u;
-      if (error_rotation_count_ > 3) {
+      if (error_rotation_count_ > 25) {
+        RCLCPP_ERROR(this->get_logger(), "shit!");
         fanblade_msg.rotation = rune_rotation_ == RuneRotationStatue::CW ? 1u : 2u;
         last_rune_rotation_ = rune_rotation_;
         error_rotation_count_ = 0;
