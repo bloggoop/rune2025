@@ -195,6 +195,8 @@ class FireControlNode : public rclcpp::Node
     double serial_delay_time = 0.001;
     // 云台跟随目标, 还是瞄中间, 只用于反陀螺
     bool gimbal_follow_target = true;
+    //是否开启轨迹规划
+    bool is_trajectory = true;
     // 击打中间和跟随的转速阈值
     double spinning_speed_threshold = 1.5*M_PI;
     // 当滤波器丢失锁定的目标后, 持续跟踪多久目标
@@ -214,6 +216,7 @@ class FireControlNode : public rclcpp::Node
     double fire_time = 0.06;
     //关火准备时间
     double stop_fire_time = 0.06;
+
     double max_tracker_dist = 7.0;
     double hight_shoot_dist = 5.0;
     int change_threshold_up = 4;
@@ -241,22 +244,12 @@ public:
 
 private:
   Eigen::Vector<double, 6> state{0,0,0,0,0,0};
-  //云台yaw的数据
-  std::vector<GimbalInformation> select_trajectory_armor{};
-  //储存四块装甲板yaw的数据
-  std::vector<std::vector<std::pair<double, double>>> armor_yaw_data{};
   //云台pitch数据
-  std::vector<GimbalInformation> select_pitch{};
-  //进行角度限制后的yaw轴角度
-  std::vector<GimbalInformation> trajectory_armor{};   
-  //用来轨迹规划拼接用的yaw
-  std::vector<GimbalInformation> Storage_splicing_yaw {};
-  //轨迹规划中用来拼接时间用
-  std::vector<std::pair<rclcpp::Time, rclcpp::Time>> tr_time_que;
+  std::vector<std::vector<GimbalInformation>> select_pitch{};
   //轨迹规划中拼接完成后的完整曲线
-  std::vector<GimbalInformation> all_yaw{};
+  std::vector<std::vector<GimbalInformation>> all_yaw{};
   //轨迹规划中用来储存上次yaw曲线用的曲线
-  std::vector<GimbalInformation> ready_tr_yaw{};
+  std::vector<std::vector<GimbalInformation>> ready_tr_yaw{};
   //获取角度开始时间             
   rclcpp::Time getyawstart_time; 
   //下一块装甲板id
@@ -321,8 +314,7 @@ private:
   void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
   void invincible_stateCallback(const rm_msg::InvincibleState::ConstSharedPtr& invincible_states);
   void updateLockId();
-  double get_yaw(rclcpp::Time time);
-  double get_pitch(rclcpp::Time time);
+  SpinResultUnit get_yaw(rclcpp::Time time);
   int getLockIdForSentry
   (int last_lock_id,
    const rclcpp::Time& now_stamp,

@@ -21,6 +21,7 @@ FireControlNode::updateParams()
   shoot_params_.shoot_delay_time           = this->get_parameter("shoot_delay_time").as_double();
   shoot_params_.serial_delay_time          = this->get_parameter("serial_delay_time").as_double();
   shoot_params_.gimbal_follow_target       = this->get_parameter("gimbal_follow_target").as_bool();
+  shoot_params_.is_trajectory              = this->get_parameter("is_trajectory").as_bool();
   shoot_params_.spinning_speed_threshold   = this->get_parameter("spinning_speed_threshold").as_double();
   shoot_params_.keep_look_time             = this->get_parameter("keep_look_time").as_double();
   shoot_params_.yaw_allow_ratio            = this->get_parameter("yaw_allow_ratio").as_double();
@@ -60,6 +61,7 @@ FireControlNode::declareParams()
     shoot_params_.shoot_delay_time           = this->declare_parameter<double>("shoot_delay_time", 0.075);
     shoot_params_.serial_delay_time          = this->declare_parameter<double>("serial_delay_time", 0.001);
     shoot_params_.gimbal_follow_target       = this->declare_parameter<bool>("gimbal_follow_target", true);
+    shoot_params_.is_trajectory              = this->declare_parameter<bool>("is_trajectory", true);
     shoot_params_.spinning_speed_threshold   = this->declare_parameter<double>("spinning_speed_threshold", 1.5*M_PI);
     shoot_params_.keep_look_time             = this->declare_parameter<double>("keep_look_time", 0.5);
     shoot_params_.yaw_allow_ratio            = this->declare_parameter<double>("yaw_allow_ratio", 1.2);
@@ -105,6 +107,7 @@ FireControlNode::checkParams()
       "shoot_delay_time",
       "serial_delay_time",
       "gimbal_follow_target",
+      "is_trajectory",
       "spinning_speed_threshold",
       "keep_look_time",
       "yaw_allow_ratio",
