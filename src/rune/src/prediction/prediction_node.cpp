@@ -224,7 +224,7 @@ void PredictionNode::fanbladeCallback(
                                 0,
                                 bullet_speed_,
                                 bullet_fly_time_);
-  bullet_fly_time_ = bullet_fly_time_ * 1.0e3 + 800; /**< ms + 通信延迟*/
+  bullet_fly_time_ = bullet_fly_time_ * 1.0e3 + 30; /**< ms + 通信延迟*/
   // RCLCPP_INFO(this->get_logger(), "bullet_fly_time: %lf ms", bullet_fly_time_);
   // RCLCPP_INFO(this->get_logger(), "prediction init time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
 
