@@ -209,7 +209,7 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
     Eigen::Matrix3d rotation_matrix{
       {r_mat.at<double>(0, 0), r_mat.at<double>(0, 1), r_mat.at<double>(0, 2)},
       {r_mat.at<double>(1, 0), r_mat.at<double>(1, 1), r_mat.at<double>(1, 2)},
-      {r_mat.at<double>(2, 0), r_mat.at<double>(2, 1), r_mat.at<double>(2, 2)}  
+      {r_mat.at<double>(2, 0), r_mat.at<double>(2, 1), r_mat.at<double>(2, 2)}
     };
     Eigen::Matrix<double, 3, 1> translation_vec(t_vec_REP_103.at<double>(0, 0),
                                                 t_vec_REP_103.at<double>(1, 0),
