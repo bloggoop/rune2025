@@ -403,13 +403,13 @@ void FireControlNode::controlGimbalCallback()
     // 根据使用的Tracker模型进行火控
     if (model_type == TrackerModelType::SPINNING_MODEL)
     { 
-      const auto spinning_trajectory_target = get_yaw(this->now()); // TODO: 有问题
       double aim_armor_yaw;
       if(shoot_params_.is_trajectory)
       {
-      target_gimbal_orientation.pitch =spinning_trajectory_target.aim_pitch;
-      target_gimbal_orientation.yaw =spinning_trajectory_target.aim_yaw;
-      aim_armor_yaw = spinning_trajectory_target.aim_yaw;
+        const auto spinning_trajectory_target = get_yaw(this->now()); // TODO: 有问题
+        target_gimbal_orientation.pitch =spinning_trajectory_target.aim_pitch;
+        target_gimbal_orientation.yaw =spinning_trajectory_target.aim_yaw;
+        aim_armor_yaw = spinning_trajectory_target.aim_yaw;
       }
       else
       {
@@ -417,7 +417,7 @@ void FireControlNode::controlGimbalCallback()
         target_gimbal_orientation.yaw =spinning_target.aim_yaw;
         aim_armor_yaw = spinning_target.aim_yaw;
       }
-      // const double aim_armor_yaw = ;
+
       const double aim_center_yaw = std::atan2(
         spinning_target.aim_armor_hit_state.center_y,
         spinning_target.aim_armor_hit_state.center_x);
@@ -457,7 +457,7 @@ void FireControlNode::controlGimbalCallback()
       shoot_params_.gimbal_follow_target = (std::abs(spinning_target.hit_state.dtheta) > shoot_params_.spinning_speed_threshold) ? false : true;
       if(!shoot_params_.is_trajectory)
       {
-      target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
+        target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
       }
       debug_msg_.is_gimbal_follow = shoot_params_.gimbal_follow_target;
 
@@ -479,10 +479,9 @@ void FireControlNode::controlGimbalCallback()
       {
         fire_command = FireCommand::OPEN_FIRE;
       }
-      if(shoot_params_.is_trajectory)
+      if (shoot_params_.is_trajectory)
       {
-      if(select_id == 2) fire_command = FireCommand::CEASE_FIRE;
-      else fire_command = FireCommand::OPEN_FIRE;
+        fire_command = (select_id == 2) ? FireCommand::CEASE_FIRE : FireCommand::OPEN_FIRE;
       }
       const auto& dist_s = spinning_target.aim_armor_hit_state;
       const double dist = std::sqrt(
@@ -849,7 +848,14 @@ void FireControlNode::tracked_spinning_unitsCallback(
   
   if (shoot_params_.is_trajectory)
   {
-    load_spin_units(tracked_units);
+    try
+    {
+      load_spin_units(tracked_units);
+    }
+    catch(const std::exception& e)
+    {
+      RCLCPP_ERROR(get_logger(), "TP Load Spin Units Error: %s", e.what());
+    }
   }
 }
 
@@ -858,18 +864,16 @@ void FireControlNode::load_spin_units(const rm_msg::TrackedSpinningUnits::ConstS
   size_t num_armors = 10;   
   size_t num_samples = 1000;
 
-  if(ready_tr_yaw.size() == 0)
+  if (ready_tr_yaw.size() == 0)
   {
     for (size_t i = 0; i < num_armors; ++i) 
     {
-
       std::vector<GimbalInformation> inner_vector;
       inner_vector.reserve(num_samples);
       select_pitch.push_back(inner_vector);
       all_yaw.push_back(inner_vector);
       ready_tr_yaw.push_back(inner_vector);
     }
-   
   }
  
   for (int unit_id = 0; unit_id < 8; ++unit_id)
@@ -877,10 +881,10 @@ void FireControlNode::load_spin_units(const rm_msg::TrackedSpinningUnits::ConstS
     if (tracked_units->tracked_units.at(unit_id).is_tracked)
     {
       spinning_target_status_.tracked_units.at(unit_id) = tracked_units->tracked_units.at(unit_id);
-      all_yaw[unit_id].clear();
-      select_pitch[unit_id].clear();
-      select_pitch[unit_id].reserve(num_samples);
-      all_yaw[unit_id].reserve(num_samples);
+      all_yaw.at(unit_id).clear();
+      select_pitch.at(unit_id).clear();
+      select_pitch.at(unit_id).reserve(num_samples);
+      all_yaw.at(unit_id).reserve(num_samples);
       const int recentLinearChange = linear_chi_change_time_.at(unit_id).size();
       bool isCVModel = (model_type == TrackerModelType::CV_MODEL);
       if (
