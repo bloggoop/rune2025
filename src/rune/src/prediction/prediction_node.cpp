@@ -224,14 +224,14 @@ void PredictionNode::fanbladeCallback(
                                 0,
                                 bullet_speed_,
                                 bullet_fly_time_);
-  bullet_fly_time_ = bullet_fly_time_ * 1.0e3 + 30; /**< ms + 通信延迟*/
+  bullet_fly_time_ = bullet_fly_time_ * 1.0e3 + 55; /**< ms*/
   // RCLCPP_INFO(this->get_logger(), "bullet_fly_time: %lf ms", bullet_fly_time_);
   // RCLCPP_INFO(this->get_logger(), "prediction init time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
 
   try
   {
     pre_angle_ = predictor_ceres->predict((*time_buffer_)[QUEUE_LENGTH - 1],
-                                          bullet_fly_time_ + 0.8 + 100,
+                                          bullet_fly_time_ ,
                                           rune_statue_,
                               (*angle_buffer_)[QUEUE_LENGTH - 1]);
     // RCLCPP_INFO(this->get_logger(), "init angle: %lf", (*angle_buffer_)[QUEUE_LENGTH - 1]);
@@ -250,7 +250,7 @@ void PredictionNode::fanbladeCallback(
 
     // pre_angle_ = 13.0/180.0*M_PI;
     std_msgs::msg::Float64 pre_angle ;
-    float pre_angle_location = pre_angle_ / M_PI * 180.0+now_angle_ / M_PI * 180.0;
+    float pre_angle_location = pre_angle_ / M_PI * 180.0 + now_angle_ / M_PI * 180.0;
     if(pre_angle_location>360){
       pre_angle_location -= 360;
     }
@@ -302,7 +302,7 @@ void PredictionNode::fanbladeCallback(
   rune_sys_interfaces::msg::Target target_msg;
   target_msg.header.stamp = fanblade_msg->header.stamp;
   target_msg.header.frame_id = "camera_frame";
-  target_msg.angle = now_angle_;
+  target_msg.angle = pre_angle_ + now_angle_;
   target_msg.is_tracked = true;
   target_msg.pose.position.x = target_pose_cameraframe(0);
   target_msg.pose.position.y = target_pose_cameraframe(1);
