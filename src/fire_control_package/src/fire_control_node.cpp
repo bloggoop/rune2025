@@ -47,6 +47,9 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
       std::bind(&FireControlNode::tracked_rune_unitsCallback,
       this,
       std::placeholders::_1));
+
+  using namespace std::chrono_literals;
+  
   if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {
     sub_invincible_state_ = 
@@ -57,8 +60,42 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
         this,
         std::placeholders::_1));  
     is_invincible.fill(false);
+
+    sentry_feel_timer_ =
+      this->create_wall_timer(100ms, [this](){
+        try
+        {
+          feelGimbalCallback();
+        }
+        catch(const std::exception& e)
+        {
+          RCLCPP_ERROR(get_logger(), "feelGimbalCallback() error: %s", e.what());
+        };
+      });
+
+    sub_left_camera_units_ =
+      this->create_subscription<rm_msg::Units>(
+          "/left_recognition/autoaim/HIK_Left/units",
+          rclcpp::SensorDataQoS(),
+          std::bind(&FireControlNode::left_camera_callback,
+          this,
+          std::placeholders::_1));
+    sub_right_camera_units_ =
+      this->create_subscription<rm_msg::Units>(
+          "/right_recognition/autoaim/HIK_Right/units",
+          rclcpp::SensorDataQoS(),
+          std::bind(&FireControlNode::right_camera_callback,
+          this,
+          std::placeholders::_1));
+    sub_back_camera_units_ =
+      this->create_subscription<rm_msg::Units>(
+          "/back_recognition/autoaim/HIK_Back/units",
+          rclcpp::SensorDataQoS(),
+          std::bind(&FireControlNode::back_camera_callback,
+          this,
+          std::placeholders::_1));
   }
-  using namespace std::chrono_literals;
+  
   control_gimbal_timer_ =
     this->create_wall_timer(10ms, std::bind(&FireControlNode::controlGimbalCallback, this));
   update_param_timer_ =
@@ -701,6 +738,129 @@ void FireControlNode::controlGimbalCallback()
     reinterpret_cast<uint8_t *>(&send_packet),
     reinterpret_cast<uint8_t *>(&send_packet) + sizeof(send_packet), serial_data.data.begin());
   send_serial_data_->publish(serial_data);
+}
+
+void FireControlNode::feelGimbalCallback()
+{
+  // Remove
+  if ((now() - left_camera_units_.header.stamp).seconds() > 1.0)
+  {
+    left_camera_units_ = autoaim_sys_interfaces::msg::Units{};
+  }
+  if ((now() - right_camera_units_.header.stamp).seconds() > 1.0)
+  {
+    right_camera_units_ = autoaim_sys_interfaces::msg::Units{};
+  }
+  if ((now() - back_camera_units_.header.stamp).seconds() > 1.0)
+  {
+    back_camera_units_ = autoaim_sys_interfaces::msg::Units{};
+  }
+
+  if (id_lock_ != -1) return;
+
+  double yaw_offset = 0;
+  autoaim_sys_interfaces::msg::Units units;
+  bool is_has_hero = false;
+
+  auto is_units_empty = [&](const autoaim_sys_interfaces::msg::Units& units)->bool{
+    bool is_empty = true;
+    for (const auto& unit : units.units) {
+      if (unit.armors.empty()) continue;
+
+      is_empty = false;
+      break;
+    }
+    return is_empty;
+  };
+
+  auto is_units_has_hero = [&](const autoaim_sys_interfaces::msg::Units& units)->bool{
+    return !units.units.at(0).armors.empty();
+  };
+
+  auto clear_send = [&](){
+    DownloadCMD_2 send_packet{};
+    send_packet.is_find_target = 0u;
+    send_packet.is_hero = 0u;
+    send_packet.big_yaw_target_offset = 0.f;
+
+    drivers_interfaces::msg::SerialData serial_data;
+    serial_data.cmd = 2;
+    serial_data.data.resize(sizeof(send_packet));
+    std::copy(
+      reinterpret_cast<uint8_t *>(&send_packet),
+      reinterpret_cast<uint8_t *>(&send_packet) + sizeof(send_packet), serial_data.data.begin());
+    send_serial_data_->publish(serial_data);
+  };
+
+  if (is_units_has_hero(left_camera_units_))
+  {
+    is_has_hero = true;
+    units = left_camera_units_;
+  }
+  else if (is_units_has_hero(right_camera_units_))
+  {
+    is_has_hero = true;
+    units = right_camera_units_;
+  }
+  else if (is_units_has_hero(back_camera_units_))
+  {
+    is_has_hero = true;
+    units = back_camera_units_;
+  }
+
+  if (!is_has_hero)
+  {
+    if (!is_units_empty(left_camera_units_))
+    {
+      units = left_camera_units_;
+      yaw_offset = M_PI / 2.0;
+      // RCLCPP_INFO(get_logger(), "left");
+    }
+    else if (!is_units_empty(right_camera_units_))
+    {
+      units = right_camera_units_;
+      yaw_offset = -M_PI / 2.0;
+      // RCLCPP_INFO(get_logger(), "right");
+    }
+    else if (!is_units_empty(back_camera_units_))
+    {
+      units = back_camera_units_;
+      yaw_offset = M_PI;
+      // RCLCPP_INFO(get_logger(), "back");
+    }
+    else
+    {
+      clear_send();
+      return;
+    }
+  }
+
+  for (size_t id = 0; id < 8; ++id)
+  {
+    const auto unit = units.units.at(id);
+
+    if (unit.armors.empty()) continue;
+    if (unit.armors.at(0).pose.position.x > 5) continue;
+
+    const auto& armor = unit.armors.at(0);
+    id_lock_ = id;
+    DownloadCMD_2 send_packet{};
+    send_packet.is_find_target = 1u;
+    send_packet.is_hero = is_has_hero;
+    const double std_control_big_yaw = std_rad(yaw_offset + std::atan2(armor.pose.position.y, armor.pose.position.x));
+    send_packet.big_yaw_target_offset = static_cast<float>(std_control_big_yaw);
+
+    RCLCPP_INFO_THROTTLE(get_logger(), *get_clock(), 2000, "Sentry Feel Unit id: %ld", id);
+
+    drivers_interfaces::msg::SerialData serial_data;
+    serial_data.cmd = 2;
+    serial_data.data.resize(sizeof(send_packet));
+    std::copy(
+      reinterpret_cast<uint8_t *>(&send_packet),
+      reinterpret_cast<uint8_t *>(&send_packet) + sizeof(send_packet), serial_data.data.begin());
+    send_serial_data_->publish(serial_data);
+    return;
+  }
 }
 
 void FireControlNode::sendHealthCheck()
@@ -1640,6 +1800,21 @@ void FireControlNode::invincible_stateCallback(const rm_msg::InvincibleState::Co
 {
     is_invincible = invincible_states->is_invincible;
 }
+
+void FireControlNode::left_camera_callback(const rm_msg::Units& units)
+{
+  left_camera_units_ = units;
+}
+void FireControlNode::right_camera_callback(const rm_msg::Units& units)
+{
+  right_camera_units_ = units;
+}
+void FireControlNode::back_camera_callback(const rm_msg::Units& units)
+{
+  back_camera_units_ = units;
+}
+
+
 FireControlNode::EulerAngle FireControlNode::Quaterniond2EulerAngle(const Eigen::Quaterniond & q)
 {
   // Get armor yaw
