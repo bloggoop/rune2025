@@ -196,13 +196,13 @@ void InformationNode::HandleUploadCMD_6(const rclcpp::Time& receive_stamp, const
   q.setRPY(
     0.0,
     receive_packet.pitch_motor_angle,
-    receive_packet.yaw_motor_angle);
+    -receive_packet.yaw_motor_angle);
   q.normalize();
   t.transform.rotation = tf2::toMsg(q);
 
   t.transform.translation.x = 0.0;
   t.transform.translation.y = 0.0;
-  t.transform.translation.z = -0.2;
+  t.transform.translation.z = -0.1765;
   tf2_broadcaster_->sendTransform(t);
 }
 
@@ -230,23 +230,35 @@ void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
 void InformationNode::modifyMyTeamColor(uint8_t my_team_color)
 {
   // Change Fire Control Params
+  rclcpp::Parameter param{};
   if (my_team_color == RED_TEAM)
   {
-    reco_param_client_modify_->set_parameters({
-      rclcpp::Parameter("lightbar_color", "Blue")});
-    rune_openvino_param_client_modify_->set_parameters({
-      rclcpp::Parameter("lightbar_color", "Blue")});
+    param = rclcpp::Parameter("lightbar_color", "Blue");
   }
   else if (my_team_color == BLUE_TEAM)
   {
-    reco_param_client_modify_->set_parameters({
-      rclcpp::Parameter("lightbar_color", "Red")});
-    rune_openvino_param_client_modify_->set_parameters({
-      rclcpp::Parameter("lightbar_color", "Red")});
+    param = rclcpp::Parameter("lightbar_color", "Red");
   }
   else
   {
     RCLCPP_ERROR(this->get_logger(), "Unknown team color: %x", my_team_color);
+  }
+
+  reco_param_client_modify_->set_parameters({param});
+  rune_openvino_param_client_modify_->set_parameters({param});
+
+  if constexpr (ROBOT_TYPE == RobotType::Sentry)
+  {
+    if (back_reco_param_client_modify_ || left_reco_param_client_modify_ || right_reco_param_client_modify_)
+    {
+      back_reco_param_client_modify_->set_parameters({param});
+      left_reco_param_client_modify_->set_parameters({param});
+      right_reco_param_client_modify_->set_parameters({param});
+    }
+    else
+    {
+      RCLCPP_ERROR(get_logger(), "One or more of the Sentry Feel Reco Param Client Modifys is nullptr");
+    }
   }
 }
 void InformationNode::modifyParameters(uint8_t AllowToAttackOutpost,uint8_t AllowToAttackEngineer)
