@@ -574,12 +574,12 @@ void FireControlNode::controlGimbalCallback()
     if (autoaim_mode_ == "big")
     {
       const double rune_yaw_offset = 0.0;
-      const double rune_pitch_offset = 1.1;
+      const double rune_pitch_offset = 0.0;
       target_gimbal_orientation.yaw = rune_target.aim_yaw + deg2rad(rune_yaw_offset);
       target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset);
     } else 
     {
-      const double rune_pitch_offset = 1.0;
+      const double rune_pitch_offset = 0.0;
       target_gimbal_orientation.yaw = rune_target.aim_yaw;
       target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset); 
     }

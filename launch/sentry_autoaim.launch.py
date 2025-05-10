@@ -112,17 +112,17 @@ def generate_launch_description():
 
 # ------------------------------------------ rune config ----------------------------------------- #
     # 比赛使用参数
-    rune_reco_config = os.path.join(
-        get_package_share_directory('rune'),
-        'config',
-        'reco_config.yaml'
-    )
-    # 家里测试使用参数
-    rune_reco_hometest_config = os.path.join(
-        get_package_share_directory('rune'),
-        'config',
-        'reco_home_test.yaml'
-    )
+    # rune_reco_config = os.path.join(
+    #     get_package_share_directory('rune'),
+    #     'config',
+    #     'reco_config.yaml'
+    # )
+    # # 家里测试使用参数
+    # rune_reco_hometest_config = os.path.join(
+    #     get_package_share_directory('rune'),
+    #     'config',
+    #     'reco_home_test.yaml'
+    # )
     rune_control_config = os.path.join(
         get_package_share_directory('rune'),
         'config',
@@ -152,6 +152,13 @@ def generate_launch_description():
                    '--qx', '0.0', '--qy', '0.0', '--qz', '0.0', '--qw', '1.0']
     )
 
+    #OpenVINO参数
+    openvino_config = os.path.join(
+        get_package_share_directory('rune'),
+        'config',
+        'OpenVINO_rune.yaml'
+    )
+
 # ---------------------------------------- ComposableNode ---------------------------------------- #
     sentry_auto_system = ComposableNodeContainer(
         name='sentry_auto_system_container',
@@ -173,7 +180,7 @@ def generate_launch_description():
                 name='bag_recorder',
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-            
+
             ComposableNode(
                 package='transform',
                 plugin='rm::transform::Coordinate',
@@ -181,7 +188,7 @@ def generate_launch_description():
                 parameters=[transform_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-            
+
             ComposableNode(
                 package='rune',
                 plugin='rune::TransformNode',
@@ -189,7 +196,7 @@ def generate_launch_description():
                 namespace='rune',
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-            
+
             ComposableNode(
                 package='ros_camera',
                 plugin='rmCamera::CameraNode',
@@ -213,7 +220,7 @@ def generate_launch_description():
                 parameters=[information_camera_config],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-            
+
             ComposableNode(
                 package='drivers',
                 plugin='drivers::SerialBridge',
@@ -229,15 +236,31 @@ def generate_launch_description():
                 parameters=[HIK_Main_Recognition_config, recognition_config, reco_sub_pub_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
-            
+            # ComposableNode(
+            #   package = 'rune',
+            #   plugin = 'rune::TestNode',
+            #   name = 'TestNode',
+            #   namespace = 'rune',
+            #   extra_arguments=[{'use_intra_process_comms': True}]
+            # ),
+
             ComposableNode(
-                package='rune',
-                plugin='rune::RecognitionNode',
-                name='recognition_node',
-                namespace='rune',
-                parameters=[rune_reco_config],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
+              package = 'rune',
+              plugin = 'rune::OpenVINO_node',
+              name = 'OpenVINO_node',
+              namespace = 'rune',
+              parameters = [openvino_config],
+              extra_arguments=[{'use_intra_process_comms': True}]
+            ),
+
+            # ComposableNode(
+            #     package='rune',
+            #     plugin='rune::RecognitionNode',
+            #     name='recognition_node',
+            #     namespace='rune',
+            #     parameters=[rune_reco_config],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
             
             ComposableNode(
                 package='tracker',

@@ -17,6 +17,19 @@ TrackerNode::TrackerNode(const rclcpp::NodeOptions & options) : Node("TrackerNod
 
   pub_tracked_target_ =
     this->create_publisher<autoaim_sys_interfaces::msg::TrackedRune>(pub_odom_tracker_target_, 10);
+  pub_debug_x = 
+    this->create_publisher<std_msgs::msg::Float64> (pub_debug_x_topic, 10);
+  pub_debug_y = 
+    this->create_publisher<std_msgs::msg::Float64> (pub_debug_y_topic, 10);
+  pub_debug_z = 
+    this->create_publisher<std_msgs::msg::Float64> (pub_debug_z_topic, 10);
+  pub_debug_before_x = 
+    this->create_publisher<std_msgs::msg::Float64> (pub_odom_tracker_x, 10);
+  pub_debug_before_y =
+    this->create_publisher<std_msgs::msg::Float64> (pub_odom_tracker_y, 10);
+  pub_debug_before_z = 
+    this->create_publisher<std_msgs::msg::Float64> (pub_odom_tracker_z, 10);
+  
   pub_debug_chi_ = this->create_publisher<std_msgs::msg::Float64>("debug_rune_chi", 10);
 
   tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
@@ -86,12 +99,23 @@ void TrackerNode::TargetCallback(
     }
   }
 
+  std_msgs::msg::Float64 x_before, y_before, z_before;
+  x_before.data = odom_point.position.x;
+  pub_debug_before_x -> publish(x_before);
+
+  y_before.data = odom_point.position.y;
+  pub_debug_before_y -> publish(y_before);
+
+  z_before.data = odom_point.position.z;
+  pub_debug_before_z -> publish(z_before);
+
   //init filter
   if (tracker_->target_status == TargetStatus::LOST)
   {
     //reset
     cv_model::EKF::State x0;
     x0 << odom_point.position.x, 0, odom_point.position.y, 0, odom_point.position.z, 0;
+
     if (!tracker_->ekf)
     {
       tracker_->ekf = std::make_shared<cv_model::EKF>(x0);
@@ -157,6 +181,14 @@ void TrackerNode::TargetCallback(
     tracked_rune_msg.target_state.dx = target_state[cv_model::EKF::dX];
     tracked_rune_msg.target_state.dy = target_state[cv_model::EKF::dY];
     tracked_rune_msg.target_state.dz = target_state[cv_model::EKF::dZ];
+
+    std_msgs::msg::Float64 x, y, z;
+    x.data = target_state[cv_model::EKF::X];
+    y.data = target_state[cv_model::EKF::Y];
+    z.data = target_state[cv_model::EKF::Z];
+    pub_debug_x -> publish(x);
+    pub_debug_y -> publish(y);
+    pub_debug_z -> publish(z);
     pub_tracked_target_->publish(tracked_rune_msg);
   }
 
