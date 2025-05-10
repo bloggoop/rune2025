@@ -766,6 +766,7 @@ void FireControlNode::feelGimbalCallback()
     bool is_empty = true;
     for (const auto& unit : units.units) {
       if (unit.armors.empty()) continue;
+      if ("Outpost" == unit.unit_type) continue;
 
       is_empty = false;
       break;
