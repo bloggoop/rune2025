@@ -30,7 +30,6 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/InformationDebug.msg"
   "msg/CvTrackerDebug.msg"
   "msg/NormalSpinningTrackerDebug.msg"
-  "msg/BalanceSpinningTrackerDebug.msg"
   "msg/OutpostSpinningTrackerDebug.msg"
   "msg/TransformDebug.msg"
   "msg/InvincibleState.msg"

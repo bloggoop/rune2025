@@ -37,13 +37,13 @@ target_link_libraries(NormalSpinning_Model Ceres::ceres)
 rclcpp_components_register_node(NormalSpinning_Model
         PLUGIN rm::tracker::NormalSpinning_Model
         EXECUTABLE NormalSpinning_Model_module)
-# Balance Spinning Model
-ament_auto_add_library(BalanceSpinning_Model SHARED
-        DIRECTORY src/BalanceSpinning_Model)
-target_link_libraries(BalanceSpinning_Model Ceres::ceres)
-rclcpp_components_register_node(BalanceSpinning_Model
-        PLUGIN rm::tracker::BalanceSpinning_Model
-        EXECUTABLE BalanceSpinning_Model_module)
+# Normal Spinn Model New
+ament_auto_add_library(OutpostSpin_Model SHARED
+        DIRECTORY src/OutpostSpin_Model)
+target_link_libraries(OutpostSpin_Model Ceres::ceres)
+rclcpp_components_register_node(OutpostSpin_Model
+        PLUGIN rm::tracker::OutpostSpin_Model
+        EXECUTABLE OutpostSpin_Model_module)
 # Outpost Spinning Model
 ament_auto_add_library(OutpostSpinning_Model SHARED
         DIRECTORY src/OutpostSpinning_Model)
@@ -66,4 +66,5 @@ endif()
 
 ament_auto_package(
         INSTALL_TO_SHARE
+        launch
         config)

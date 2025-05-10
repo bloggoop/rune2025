@@ -29,9 +29,11 @@
 #include <chrono>
 #include <string_view>
 #include <unordered_map>
+#include <type_traits>
 
 // ROS2
 #include <rclcpp/rclcpp.hpp>
+#include <rclcpp/parameter.hpp>
 #include <image_transport/image_transport.hpp>
 #include <sensor_msgs/msg/camera_info.hpp>
 #include <sensor_msgs/msg/image.hpp>
@@ -49,25 +51,42 @@
 
 #include "recognition_package/NumClassifier.hpp"
 #include "recognition_package/SolvePose.hpp"
+
+#include "recognition_package/readerwritercircularbuffer.h"
 // clang-format on
 
-#ifndef COMPUTE_EXPENSE
-/**
- * @brief 计算执行时间
- * @param time_cost 储存变量
- * @param op 储存方式
- * @param func 执行单元
- */
-#define COMPUTE_EXPENSE(time_cost, op, func) do{ \
-    const auto start_stamp = this->now(); \
-    func; \
-    const auto end_stamp = this->now(); \
-    time_cost op (end_stamp - start_stamp).to_chrono<std::chrono::microseconds>();\
-  }while(0)
-#endif
 
 namespace rm
 {
+/**
+ * @brief 计算执行时间
+ * @param func 待计算函数
+ * @param args 参数
+ * @return 有返回值时返回结果和时间，无返回值时返回时间
+ */
+template<typename Func, typename ...Args>
+inline auto compute_expense(Func&& func, Args&&...args)
+{
+  using ResultType = decltype(std::invoke(std::forward<Func>(func), std::forward<Args>(args)...));
+
+  const auto start = std::chrono::high_resolution_clock::now();
+
+  if constexpr (std::is_void_v<ResultType>)
+  {
+    std::invoke(std::forward<Func>(func), std::forward<Args>(args)...);
+    const auto end = std::chrono::high_resolution_clock::now();
+    
+    return std::chrono::duration_cast<std::chrono::microseconds>(end - start);
+  }
+  else
+  {
+    ResultType result = std::invoke(std::forward<Func>(func), std::forward<Args>(args)...);
+    const auto end = std::chrono::high_resolution_clock::now();
+
+    return std::make_pair(std::move(result), std::chrono::duration_cast<std::chrono::microseconds>(end - start));
+  }
+}
+
 template <class T>
 concept Point2D = requires(T &t)
 {
@@ -249,8 +268,10 @@ private:
       std::chrono::microseconds net_total;
   };
 
-#define MAKE_CONST_SHARED(type, name) const std::shared_ptr<type> name = std::make_shared<type>()
-#define DEFINE_SHARED(type, name) std::shared_ptr<type> name
+
+
+#define MAKE_CONST_UNIQUE(type, name) const std::unique_ptr<type> name = std::make_unique<type>()
+#define DEFINE_UNIQUE(type, name) std::unique_ptr<type> name
   // 定义话题名
   std::string sub_image_topic_name_                  = "/camera/front/capture";
   std::string sub_camera_info_topic_name_            = "/camera/front/camera_info";
@@ -267,16 +288,16 @@ private:
   bool         debug_       = false;                        /**< 调试模式 */
   DebugParams  debug_params_  {};                           /**< 调试参数 */
   DebugExpense debug_expense_ {};                           /**< 开销分析 */
-  MAKE_CONST_SHARED   (cv::Mat,         src_image_);        /**< 原图 */
-  MAKE_CONST_SHARED   (ImageChannels,   channel_imgs_);     /**< 通道图 */
-  MAKE_CONST_SHARED   (cv::Mat,         gray_img_);         /**< 灰度图 */
-  MAKE_CONST_SHARED   (cv::Mat,         binary_img_);       /**< 二值图 */
-  MAKE_CONST_SHARED   (LightBars,       lightbars_);        /**< 灯条组 */
-  MAKE_CONST_SHARED   (LightBarCouples, lightbar_couples_); /**< 灯条对组 */
-  MAKE_CONST_SHARED   (Armors,          armors_);           /**< 装甲板组 */
-  DEFINE_SHARED       (NumClassifier,   num_classifier_);   /**< 数字分类器 */
-  MAKE_CONST_SHARED   (SolvePose,       solve_);            /**< 姿态解算器 */
-  MAKE_CONST_SHARED   (cv::Mat,         debug_img_);        /**< 调试照片 */
+  MAKE_CONST_UNIQUE   (cv::Mat,         src_image_);        /**< 原图 */
+  MAKE_CONST_UNIQUE   (ImageChannels,   channel_imgs_);     /**< 通道图 */
+  MAKE_CONST_UNIQUE   (cv::Mat,         gray_img_);         /**< 灰度图 */
+  MAKE_CONST_UNIQUE   (cv::Mat,         binary_img_);       /**< 二值图 */
+  MAKE_CONST_UNIQUE   (LightBars,       lightbars_);        /**< 灯条组 */
+  MAKE_CONST_UNIQUE   (LightBarCouples, lightbar_couples_); /**< 灯条对组 */
+  MAKE_CONST_UNIQUE   (Armors,          armors_);           /**< 装甲板组 */
+  DEFINE_UNIQUE       (NumClassifier,   num_classifier_);   /**< 数字分类器 */
+  MAKE_CONST_UNIQUE   (SolvePose,       solve_);            /**< 姿态解算器 */
+  MAKE_CONST_UNIQUE   (cv::Mat,         debug_img_);        /**< 调试照片 */
   rclcpp::Subscription<sensor_msgs::msg::Image>::SharedPtr                sub_image_;
   rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr           sub_camera_info_;
 
@@ -288,8 +309,11 @@ private:
   image_transport::Publisher                                              debug_src_image_pub_;
   image_transport::Publisher                                              debug_rec_image_pub_;
   image_transport::Publisher                                              debug_classifier_input_pub_;
-#undef MAKE_CONST_SHARED
-#undef DEFINE_SHARED
+#undef MAKE_CONST_UNIQUE
+#undef DEFINE_UNIQUE
+
+  moodycamel::BlockingReaderWriterCircularBuffer<sensor_msgs::msg::Image::SharedPtr> image_buffer_{15};
+  std::jthread image_thread_;
 
   /**
      * @brief 识别
@@ -298,8 +322,8 @@ private:
      */
   void
   detect(
-    const std::shared_ptr<cv::Mat> & src_img,
-    const std::shared_ptr<Armors> & armors);
+    const cv::Mat & src_img,
+    const std::unique_ptr<Armors> & armors);
 
   /**
      * @brief 查找灯条
@@ -308,8 +332,8 @@ private:
      */
   void
   findLightbar(
-    const std::shared_ptr<cv::Mat> & binary_img,
-    const std::shared_ptr<LightBars> & lightbars);
+    const cv::Mat & binary_img,
+    const std::unique_ptr<LightBars> & lightbars);
 
   /**
      * @brief 匹配灯条对
@@ -318,8 +342,8 @@ private:
      */
   void
   matchLightbarCouple(
-    const std::shared_ptr<LightBars> & lightbars,
-    const std::shared_ptr<LightBarCouples> & lightbar_couples);
+    const LightBars & lightbars,
+    const std::unique_ptr<LightBarCouples> & lightbar_couples);
 
   /**
      * @brief 匹配装甲板
@@ -328,8 +352,8 @@ private:
      */
   void
   getArmor(
-    const std::shared_ptr<LightBarCouples> & lightbar_couples,
-    const std::shared_ptr<Armors> & armors);
+    const LightBarCouples & lightbar_couples,
+    const std::unique_ptr<Armors> & armors);
 
   /**
      * @brief 判断装甲板尺寸
@@ -363,7 +387,7 @@ private:
      * @param image_msg 图像消息
      */
   void
-  imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr & image_msg);
+  imageCallback(const sensor_msgs::msg::Image::ConstSharedPtr& image_msg);
 
   /**
      * @brief 相机参数回调函数
@@ -378,6 +402,10 @@ private:
      * @brief 从ROS2参数服务器定义参数
      */
   void declareParams();
+  /**
+     * @brief 从ROS2参数服务器加载参数
+     */
+  void loadParams();
   /**
      * @brief 从ROS2参数服务器更新参数
      */

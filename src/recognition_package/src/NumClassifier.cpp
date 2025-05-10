@@ -25,19 +25,19 @@ NumClassifier::NumClassifier(
 {
   auto pkg_path = ament_index_cpp::get_package_share_directory("recognition_package");
 
-  iae_01_ = std::make_shared<IAE::OpenvinoEngine>(IAE::OpenvinoEngine(
+  iae_01_ = std::make_unique<IAE::OpenvinoEngine>(IAE::OpenvinoEngine(
     pkg_path + "/" + iae_01_model_path_,
     ov::element::f32,
     {1, 1, 32, 32},
     "CPU",
     {"No", "Yes"}));
-  iae_cla8_ = std::make_shared<IAE::OpenvinoEngine>(IAE::OpenvinoEngine(
+  iae_cla8_ = std::make_unique<IAE::OpenvinoEngine>(IAE::OpenvinoEngine(
     pkg_path + "/" + iae_cla8_model_path_,
     ov::element::f32,
     {1, 1, 32, 32},
     "CPU",
     {"One", "Two", "Three", "Four", "Five", "Outpost", "Sentry", "Base"}));
-  iae_all_ = std::make_shared<IAE::OpenvinoEngine>(IAE::OpenvinoEngine(
+  iae_all_ = std::make_unique<IAE::OpenvinoEngine>(IAE::OpenvinoEngine(
     pkg_path + "/" + iae_all_model_path_,
     ov::element::f32,
     {1, 1, 32, 32},

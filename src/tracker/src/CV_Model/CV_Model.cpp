@@ -21,23 +21,31 @@ CV_Model::CV_Model(const rclcpp::NodeOptions& options)
   declareParams();
   checkParams();
 
-  camera_units_sub_.subscribe(this, SubCameraUnits_topicname_);
-  odom_units_sub_.subscribe(this, SubOdomUnits_topicname_);
-  camera2odom_sub_.subscribe(this, SubCamera2Odom_topicname_);
+  // Build ROS2 Components
+  const std::string sub_camera_units_topic = get_parameter("sub_camera_units_topic_name").as_string();
+  const std::string sub_odom_units_topic   = get_parameter("sub_odom_units_topic_name").as_string();
+  const std::string sub_camera2odom_topic  = get_parameter("sub_camera2odom_topic_name").as_string();
+  const std::string pub_odom_units_topic   = get_parameter("pub_odom_units_topic_name").as_string();
+  const std::string pub_odom_tracked_units_topic = get_parameter("pub_odom_tracked_units_topic_name").as_string();
+
+  camera_units_sub_.subscribe(this, sub_camera_units_topic);
+  odom_units_sub_.subscribe(this, sub_odom_units_topic);
+  camera2odom_sub_.subscribe(this, sub_camera2odom_topic);
   sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), camera_units_sub_, odom_units_sub_, camera2odom_sub_);
   sync_->registerCallback(&CV_Model::unitsCallback, this);
 
   pub_odom_units_ =
     this->create_publisher<autoaim_sys_interfaces::msg::Units>(
-      PubOdomUnits_topicname_,
+      pub_odom_units_topic,
       10);
   pub_odom_tracked_units_ =
     this->create_publisher<autoaim_sys_interfaces::msg::TrackedUnits>(
-      PubOdomTrackedUnits_topicname_,
+      pub_odom_tracked_units_topic,
       10);
 
+  const std::string debug_topic = get_parameter("debug_topic").as_string();
   pub_cv_tracker_debug_ =
-    this->create_publisher<autoaim_sys_interfaces::msg::CvTrackerDebug>("/tracker/debug/cv_model", 10);
+    this->create_publisher<autoaim_sys_interfaces::msg::CvTrackerDebug>(debug_topic, 10);
   // Init Tracker
   // const double chi_square_threshold = this->get_parameter("cv_model_chi_square_threshold").as_double();
   for (auto& unit_tracker : unit_trackers_)
@@ -228,13 +236,13 @@ void CV_Model::unitsCallback
     autoaim_sys_interfaces::msg::TrackedArmor tracked_armor_msg;
     tracked_armor_msg.label = unit_tracker.armor_label;
     tracked_armor_msg.size = unit_tracker.armor_size;
-    const auto& Xp = unit_tracker.lkf->Xp();
-    tracked_armor_msg.target_state.x  = Xp[LKF::Predict::X];
-    tracked_armor_msg.target_state.dx = Xp[LKF::Predict::dX];
-    tracked_armor_msg.target_state.y  = Xp[LKF::Predict::Y];
-    tracked_armor_msg.target_state.dy = Xp[LKF::Predict::dY];
-    tracked_armor_msg.target_state.z  = Xp[LKF::Predict::Z];
-    tracked_armor_msg.target_state.dz = Xp[LKF::Predict::dZ];
+    const auto& Xe = unit_tracker.lkf->Xe();
+    tracked_armor_msg.target_state.x  = Xe[LKF::Predict::X];
+    tracked_armor_msg.target_state.dx = Xe[LKF::Predict::dX];
+    tracked_armor_msg.target_state.y  = Xe[LKF::Predict::Y];
+    tracked_armor_msg.target_state.dy = Xe[LKF::Predict::dY];
+    tracked_armor_msg.target_state.z  = Xe[LKF::Predict::Z];
+    tracked_armor_msg.target_state.dz = Xe[LKF::Predict::dZ];
     tracked_unit_msg.tracked_armor = tracked_armor_msg;
     tracked_unit_msg.chi_square_count = unit_tracker.lkf->ChiSquare_err_count();
     cv_tracker_debug_msg_.chi_square_r.at(i) = unit_trackers_.at(i).lkf->ChiSquare();

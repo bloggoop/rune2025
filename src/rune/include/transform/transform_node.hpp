@@ -54,7 +54,7 @@ public:
                            const rclcpp::Time & stamp);
 
 private:
-  const std::string sub_fanblade_topic_name_ = "/rune/fanblade";
+  const std::string sub_fanblade_topic_name_ = "/rune/openvino/rec_info";
   const std::string pub_fanblade_odom_topic_ = "/rune/transform/odom/fanblade";
   const std::string pub_camera2odom_topic_   = "/rune/transform/camera2odom";
 

@@ -24,9 +24,9 @@ private:
   std::string iae_01_model_path_   = "models/01/01.onnx";
   std::string iae_cla8_model_path_ = "models/cla/cla.onnx";
   std::string iae_all_model_path_  = "models/all/all.onnx";
-  std::shared_ptr<IAE::OpenvinoEngine> iae_01_;
-  std::shared_ptr<IAE::OpenvinoEngine> iae_cla8_;
-  std::shared_ptr<IAE::OpenvinoEngine> iae_all_;
+  std::unique_ptr<IAE::OpenvinoEngine> iae_01_;
+  std::unique_ptr<IAE::OpenvinoEngine> iae_cla8_;
+  std::unique_ptr<IAE::OpenvinoEngine> iae_all_;
   double classifier_threshold_ = 0.6;
 
 public:

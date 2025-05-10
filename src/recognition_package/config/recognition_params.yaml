@@ -1,19 +1,5 @@
-/recognition_package:
+/**:
   ros__parameters:
-   debug: true                                # 调试模式
-   debug_src: false                           # 显示原图
-   debug_rec: true                            # 显示识别图
-   debug_classifier_input: true               # 显示数字识别输入
-   debug_lightbar_area: false                 # 显示面积筛除
-   debug_lightbar_fit_degree: false           # 显示拟合度筛除
-   debug_lightbar_angle: false                # 显示角度筛除
-   debug_lightbar_h_w_ratio: false            # 显示长宽比筛除
-   debug_enemy_lightbar: false                # 显示敌方灯条
-   debug_perpendicularity: false              # 显示垂直度筛除
-   debug_angle_diff: false                    # 显示灯条对角度筛除
-   debug_length_ratio: false                  # 显示灯条对长度比筛除
-   debug_dist_length_ratio: false             # 显示灯条对距离比筛除
-   debug_classifier: true                     # 显示数字识别
    # 预处理参数
    binarization_threshold_min: 100.0          # 二值化阈值
    # 灯条检测参数

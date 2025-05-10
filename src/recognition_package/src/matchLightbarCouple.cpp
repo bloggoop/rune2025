@@ -15,18 +15,18 @@ namespace rm
 {
 void
 RecognitionNode::matchLightbarCouple(
-  const std::shared_ptr<LightBars>       & lightbars,
-  const std::shared_ptr<LightBarCouples> & lightbar_couples)
+  const LightBars                        & lightbars,
+  const std::unique_ptr<LightBarCouples> & lightbar_couples)
 {
-  if (UNLIKELY(lightbars->empty()))
+  if (UNLIKELY(lightbars.empty()))
   {
     throw std::runtime_error("The lightbars is empty");
   }
 
   // 筛选出灯条对
-  for (auto left_lightbar = lightbars->cbegin(); left_lightbar != lightbars->cend(); ++left_lightbar)
+  for (auto left_lightbar = lightbars.cbegin(); left_lightbar != lightbars.cend(); ++left_lightbar)
   {
-    for (auto right_lightbar = left_lightbar + 1; right_lightbar != lightbars->cend(); ++right_lightbar)
+    for (auto right_lightbar = left_lightbar + 1; right_lightbar != lightbars.cend(); ++right_lightbar)
     {
       cv::Point2f left_lightbar_points[4]{}, right_lightbar_points[4]{};
       left_lightbar->points(left_lightbar_points);
@@ -54,8 +54,7 @@ RecognitionNode::matchLightbarCouple(
         {
           if (UNLIKELY(debug_params_.perpendicularity && debug_))
           {
-            COMPUTE_EXPENSE(
-              debug_expense_.debug, +=,
+            debug_expense_.debug += compute_expense([&](){
               drawRectParameter(
                 *debug_img_,
                 *left_lightbar, *right_lightbar,
@@ -63,7 +62,8 @@ RecognitionNode::matchLightbarCouple(
                 left_lightbar_points[1],
                 "perpendicularity",
                 std::acos(armor_perpendicularity) * 180.0 / CV_PI,
-                cv::Scalar(255, 255, 255)));
+                cv::Scalar(255, 255, 255));
+            });
           }
           continue;
         }
@@ -78,8 +78,7 @@ RecognitionNode::matchLightbarCouple(
         {
           if (UNLIKELY(debug_params_.angle_diff && debug_))
           {
-            COMPUTE_EXPENSE(
-              debug_expense_.debug, +=,
+            debug_expense_.debug += compute_expense([&](){
               drawRectParameter(
                 *debug_img_,
                 *left_lightbar, *right_lightbar,
@@ -87,7 +86,8 @@ RecognitionNode::matchLightbarCouple(
                 left_lightbar_points[1],
                 "angle_diff",
                 angle_diff,
-                cv::Scalar(255, 255, 255)));
+                cv::Scalar(255, 255, 255));
+            });
           }
           continue;
         }
@@ -103,8 +103,7 @@ RecognitionNode::matchLightbarCouple(
         {
           if (UNLIKELY(debug_params_.length_ratio && debug_))
           {
-            COMPUTE_EXPENSE(
-              debug_expense_.debug, +=,
+            debug_expense_.debug += compute_expense([&](){
               drawRectParameter(
                 *debug_img_,
                 *left_lightbar, *right_lightbar,
@@ -112,7 +111,8 @@ RecognitionNode::matchLightbarCouple(
                 left_lightbar_points[1],
                 "length_ratio",
                 length_ratio,
-                cv::Scalar(255, 255, 255)));
+                cv::Scalar(255, 255, 255));
+            });
           }
           continue;
         }
@@ -142,8 +142,7 @@ RecognitionNode::matchLightbarCouple(
         {
           if (UNLIKELY(debug_params_.dist_length_ratio && debug_))
           {
-            COMPUTE_EXPENSE(
-              debug_expense_.debug, +=,
+            debug_expense_.debug += compute_expense([&](){
               drawRectParameter(
                 *debug_img_,
                 *left_lightbar, *right_lightbar,
@@ -151,7 +150,8 @@ RecognitionNode::matchLightbarCouple(
                 left_lightbar_points[1],
                 "dist_length_ratio",
                 dist_length_ratio,
-                cv::Scalar(255, 255, 255)));
+                cv::Scalar(255, 255, 255));
+            });
           }
           continue;
         }

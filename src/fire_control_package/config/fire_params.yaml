@@ -28,6 +28,3 @@
     hight_shoot_dist: 5.0           # 高射距离
     allow_attack_engineer: false
     allow_attack_outpost: false
-    ## 英雄火控专用参数
-    big_bullet_yaw_offsets:   [0.0, 0.0, 0.0, 0.0] # 大弹丸偏移, 单位度
-    big_bullet_pitch_offsets: [0.0, 0.0, 0.0, 0.0] # 大弹丸偏移, 单位度

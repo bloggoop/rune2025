@@ -175,23 +175,28 @@ private:
   void receiveCallback(const drivers_interfaces::msg::SerialData::ConstSharedPtr & serial_data);
 
   void HandleUploadCMD_1(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
-  void HandleUploadCMD_2([[maybe_unused]]const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+  void HandleUploadCMD_2(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   void HandleUploadCMD_3(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   void HandleUploadCMD_4(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+  void HandleUploadCMD_5(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+  void HandleUploadCMD_6(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+
   using HandleFunction = std::function<void(const rclcpp::Time&, const std::vector<uint8_t>&)>;
   const std::unordered_map<uint8_t, HandleFunction> handle_packet_ = {
-    {1U, std::bind(&InformationNode::HandleUploadCMD_1, this, std::placeholders::_1, std::placeholders::_2)},
-    {2U, std::bind(&InformationNode::HandleUploadCMD_2, this, std::placeholders::_1, std::placeholders::_2)},
-    {3U, std::bind(&InformationNode::HandleUploadCMD_3, this, std::placeholders::_1, std::placeholders::_2)},
-    {4U, std::bind(&InformationNode::HandleUploadCMD_4, this, std::placeholders::_1, std::placeholders::_2)}};
+    {1U, [this](auto... args){ return HandleUploadCMD_1(args...); }},
+    {2U, [this](auto... args){ return HandleUploadCMD_2(args...); }},
+    {3U, [this](auto... args){ return HandleUploadCMD_3(args...); }},
+    {4U, [this](auto... args){ return HandleUploadCMD_4(args...); }},
+    {5U, [this](auto... args){ return HandleUploadCMD_5(args...); }},
+    {6U, [this](auto... args){ return HandleUploadCMD_6(args...); }}
+  };
 
   void modifyAutoAimMode(uint8_t autoaim_mode);
-  void modifyParameters(uint8_t my_team);
-  void modifyParameters(uint8_t autoaim_status, uint8_t my_team, uint8_t AllowToAttackOutpost,uint8_t AllowToAttackEngineer);
+  void modifyMyTeamColor(uint8_t my_team_color);
+  void modifyParameters(uint8_t AllowToAttackOutpost,uint8_t AllowToAttackEngineer);
   // TF2
   std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf2_broadcaster_;
-  std::shared_ptr<tf2_ros::StaticTransformBroadcaster> tf2_static_broadcaster_;
 
   // Params
   std::unordered_map<uint8_t, std::string> autoaim_mode_map_ = {
@@ -201,7 +206,7 @@ private:
     {0x03,     "big"}
   };
   AsyncParametersClientModify::SharedPtr reco_param_client_modify_;
-  AsyncParametersClientModify::SharedPtr rune_reco_param_client_modify_;
+  AsyncParametersClientModify::SharedPtr rune_openvino_param_client_modify_;
   AsyncParametersClientModify::SharedPtr fc_param_client_modify_;
   AsyncParametersClientModify::SharedPtr rune_pre_param_client_modify_;
   AsyncParametersClientModify::SharedPtr camera_param_client_modify_;

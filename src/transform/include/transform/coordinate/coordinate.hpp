@@ -55,13 +55,6 @@ namespace transform
 class Coordinate : public rclcpp::Node
 {
 private:
-  // Set topic names
-  std::string SubCameraUnits_topicname_ = "/autoaim/camera/units";
-  std::string PubOdomUnits_topicname_   = "/autoaim/odom/units";
-  std::string PubCamera2Odom_topicname_ = "/autoaim/transform/camera2odom";
-  std::string PubTimeMatchDebugYaw_topicname_ = "/autoaim/debug/odom/yaw";
-  std::string PubTimeMatchDebugPitch_topicname_ = "/autoaim/debug/odom/pitch";
-
   // Publisher
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr pub_odom_units_;
   rclcpp::Publisher<geometry_msgs::msg::TransformStamped>::SharedPtr pub_camera2odom_;
@@ -69,6 +62,9 @@ private:
   // Debug for Time Match
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_time_match_yaw_;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_time_match_pitch_;
+
+  std::string source_frame_;
+  std::string target_frame_;
 
   // TF2
   std::shared_ptr<tf2_ros::Buffer>                                            tf2_buffer_{nullptr};
@@ -80,6 +76,8 @@ public:
   ~Coordinate() = default;
 
   void unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSharedPtr& camera_units);
+  void declareParams();
+  void loadParams();
 
   template <typename Scalar>
   constexpr inline Scalar rad2deg(Scalar rad) { return rad / M_PI * 180.0; }

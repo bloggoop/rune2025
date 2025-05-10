@@ -22,9 +22,7 @@ void InformationNode::HandleUploadCMD_1(const rclcpp::Time& receive_stamp, const
   t.header.stamp = receive_stamp - rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1.0e-3);
   t.header.frame_id = "odom_frame";
   t.child_frame_id = "gimbal_frame";
-  tf2::Quaternion q(
-    receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
-  //      pub_imu_->publish(imu_msg);
+  tf2::Quaternion q(receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
   q.normalize();
   t.transform.rotation = tf2::toMsg(q);
   tf2_broadcaster_->sendTransform(t);
@@ -57,8 +55,7 @@ void InformationNode::HandleUploadCMD_2(const rclcpp::Time& receive_stamp, const
     - rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1e-3);
     t.header.frame_id = "odom_frame";
     t.child_frame_id = "gimbal_frame";
-    tf2::Quaternion q(
-      receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
+    tf2::Quaternion q(receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
     q.normalize();
     t.transform.rotation = tf2::toMsg(q);
     tf2_broadcaster_->sendTransform(t);
@@ -77,11 +74,10 @@ void InformationNode::HandleUploadCMD_2(const rclcpp::Time& receive_stamp, const
 
     imu_msg.header.frame_id = "IMU";
     imu_msg.header.stamp =
-      receive_stamp -
-      rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1e-3);
+      receive_stamp
+      - rclcpp::Duration::from_seconds(receive_packet.INSTimeCost * 1e-3);
 
-    tf2::Quaternion q(
-      receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
+    tf2::Quaternion q(receive_packet.q_x, receive_packet.q_y, receive_packet.q_z, receive_packet.q_w);
     q.normalize();
 
     imu_msg.orientation = tf2::toMsg(q);
@@ -98,8 +94,9 @@ void InformationNode::HandleUploadCMD_2(const rclcpp::Time& receive_stamp, const
   modifyAutoAimMode(receive_packet.autoaim_mode);
 }
 
-void InformationNode::HandleUploadCMD_3([[maybe_unused]]const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
+void InformationNode::HandleUploadCMD_3(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
 {
+  RCL_UNUSED(receive_stamp);
   UploadCMD_3 receive_packet;
   if (data.size() != sizeof(receive_packet))
   {
@@ -113,11 +110,12 @@ void InformationNode::HandleUploadCMD_3([[maybe_unused]]const rclcpp::Time& rece
     data.end(),
     reinterpret_cast<uint8_t *>(&receive_packet));
   
-  modifyParameters(receive_packet.my_team);
+  modifyMyTeamColor(receive_packet.my_team_color);
 }
 
-void InformationNode::HandleUploadCMD_4([[maybe_unused]]const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
+void InformationNode::HandleUploadCMD_4(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
 {
+  RCL_UNUSED(receive_stamp);
   UploadCMD_4 receive_packet;
   if (data.size() != sizeof(receive_packet))
   {
@@ -131,18 +129,81 @@ void InformationNode::HandleUploadCMD_4([[maybe_unused]]const rclcpp::Time& rece
     data.end(),
     reinterpret_cast<uint8_t *>(&receive_packet));
   
-  modifyParameters(receive_packet.autoaim_mode, receive_packet.my_team,receive_packet.AllowToAttackOutpost,receive_packet.AllowToAttackEngineer);
+  modifyParameters(receive_packet.AllowToAttackOutpost,receive_packet.AllowToAttackEngineer);
   std::bitset<8> InvincibleState(receive_packet.InvincibleTarget);
   if(InvincibleState[0])
   {
     autoaim_sys_interfaces::msg::InvincibleState invincible_msg;
     invincible_msg.header.stamp = this->now();
-    for(size_t i = 1; i < 7 ; i++)
+    for(size_t i = 1; i < 7; i++)
     {
         invincible_msg.is_invincible[i-1] = InvincibleState[i];
     }
     pub_invincible_state_->publish(invincible_msg);
   }
+}
+
+void InformationNode::HandleUploadCMD_5(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
+{
+  RCL_UNUSED(receive_stamp);
+  UploadCMD_5 receive_packet;
+  if (data.size() != sizeof(receive_packet))
+  {
+    RCLCPP_ERROR(
+      this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(5)",
+      data.size(), sizeof(receive_packet));
+    return;
+  }
+  std::copy(
+    data.begin(),
+    data.end(),
+    reinterpret_cast<uint8_t *>(&receive_packet));
+
+  RCLCPP_INFO(
+    get_logger(),
+    "bullet_id: %d, is_shoot_success: %d, is_reference_recv: %d, gimbal_pitch: %f, bullet_speed: %f, shoot_delay: %f",
+    receive_packet.bullet_id,
+    receive_packet.is_shoot_success,
+    receive_packet.is_reference_recv,
+    receive_packet.gimbal_pitch,
+    receive_packet.bullet_speed,
+    receive_packet.shoot_delay);
+}
+
+void InformationNode::HandleUploadCMD_6(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
+{
+  UploadCMD_6 receive_packet;
+  if (data.size() != sizeof(receive_packet))
+  {
+    RCLCPP_ERROR(
+      this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(6)",
+      data.size(), sizeof(receive_packet));
+    return;
+  }
+  std::copy(
+    data.begin(),
+    data.end(),
+    reinterpret_cast<uint8_t *>(&receive_packet));
+  
+  // TF2 Publish
+  geometry_msgs::msg::TransformStamped t;
+  t.header.stamp = receive_stamp;
+  t.header.frame_id = "gimbal_frame";
+  t.child_frame_id = "big_gimbal_frame";
+
+  // TODO: 电控关于坐标系的定义并不统一确定，这里需要修改!
+  tf2::Quaternion q;
+  q.setRPY(
+    0.0,
+    receive_packet.pitch_motor_angle,
+    receive_packet.yaw_motor_angle);
+  q.normalize();
+  t.transform.rotation = tf2::toMsg(q);
+
+  t.transform.translation.x = 0.0;
+  t.transform.translation.y = 0.0;
+  t.transform.translation.z = -0.2;
+  tf2_broadcaster_->sendTransform(t);
 }
 
 void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
@@ -154,7 +215,7 @@ void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
   rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
   reco_param_client_modify_->set_parameters({
     rclcpp::Parameter("NodeStatus", reco_status)});
-  rune_reco_param_client_modify_->set_parameters({
+  rune_openvino_param_client_modify_->set_parameters({
     rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1)});
 
   const double autoaim_expo = this->get_parameter("autoaim_expo").as_double();
@@ -166,54 +227,34 @@ void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
     rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain : rune_gain)});
 }
 
-void InformationNode::modifyParameters(uint8_t my_team)
+void InformationNode::modifyMyTeamColor(uint8_t my_team_color)
 {
   // Change Fire Control Params
-  if (my_team == RED_TEAM)
+  if (my_team_color == RED_TEAM)
   {
     reco_param_client_modify_->set_parameters({
       rclcpp::Parameter("lightbar_color", "Blue")});
-    rune_reco_param_client_modify_->set_parameters({
+    rune_openvino_param_client_modify_->set_parameters({
       rclcpp::Parameter("lightbar_color", "Blue")});
   }
-  else if (my_team == BLUE_TEAM)
+  else if (my_team_color == BLUE_TEAM)
   {
     reco_param_client_modify_->set_parameters({
       rclcpp::Parameter("lightbar_color", "Red")});
-    rune_reco_param_client_modify_->set_parameters({
+    rune_openvino_param_client_modify_->set_parameters({
       rclcpp::Parameter("lightbar_color", "Red")});
   }
   else
   {
-    RCLCPP_ERROR(this->get_logger(), "Unknown team color: %x", my_team);
+    RCLCPP_ERROR(this->get_logger(), "Unknown team color: %x", my_team_color);
   }
 }
-void InformationNode::modifyParameters(uint8_t autoaim_status, uint8_t my_team ,uint8_t AllowToAttackOutpost,uint8_t AllowToAttackEngineer)
+void InformationNode::modifyParameters(uint8_t AllowToAttackOutpost,uint8_t AllowToAttackEngineer)
 {
   // Change Fire Control Params
-  const std::string autoaim_mode = autoaim_mode_map_.at(autoaim_status);
-  const auto lightbar_color = my_team == RED_TEAM ? "Blue" : "Red";
-  const int reco_status = (autoaim_mode == "autoaim" || autoaim_mode == "normal") ? 1 : 0;
-  // RCLCPP_INFO(this->get_logger(), "Autoaim mode: %s", autoaim_mode.c_str());
   using namespace std::chrono_literals;
-  fc_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode)});
   
   fc_param_client_modify_->set_parameters({rclcpp::Parameter("allow_attack_engineer", static_cast<bool>(AllowToAttackEngineer))});
   fc_param_client_modify_->set_parameters({rclcpp::Parameter("allow_attack_outpost", static_cast<bool>(AllowToAttackOutpost))});
-  // rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode)});
-  reco_param_client_modify_->set_parameters({
-    rclcpp::Parameter("lightbar_color", lightbar_color),
-    rclcpp::Parameter("NodeStatus", reco_status)});
-  rune_reco_param_client_modify_->set_parameters({
-    rclcpp::Parameter("lightbar_color", lightbar_color),
-    rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1)});
-
-  const double autoaim_expo = this->get_parameter("autoaim_expo").as_double();
-  const double autoaim_gain = this->get_parameter("autoaim_gain").as_double();
-  const double rune_expo = this->get_parameter("rune_expo").as_double();
-  const double rune_gain = this->get_parameter("rune_gain").as_double();
-  camera_param_client_modify_->set_parameters({
-    rclcpp::Parameter("exposure_time", reco_status == 1 ? autoaim_expo : rune_expo),
-    rclcpp::Parameter("gain", reco_status == 1 ? autoaim_gain : rune_gain)});
 }
 } // namespace rm

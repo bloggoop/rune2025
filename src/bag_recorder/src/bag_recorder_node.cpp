@@ -56,7 +56,6 @@ BagRecorder::BagRecorder(const rclcpp::NodeOptions & options)
     create_sub<geometry_msgs::msg::TransformStamped>("/autoaim/transform/camera2odom", 10),
     create_sub<autoaim_sys_interfaces::msg::TrackedUnits>("/tracker/cv_model/odom_tracked_units", 10),
     create_sub<autoaim_sys_interfaces::msg::TrackedSpinningUnits>("/tracker/normal_spinning_model/odom_tracked_units", 10),
-    create_sub<autoaim_sys_interfaces::msg::TrackedSpinningUnits>("/tracker/balance_spinning_model/odom_tracked_units", 10),
     create_sub<autoaim_sys_interfaces::msg::TrackedSpinningUnits>("/tracker/outpost_spinning_model/odom_tracked_units", 10),
     create_sub<rune_sys_interfaces::msg::Fanblade>("/rune/fanblade", 10),
     create_sub<rune_sys_interfaces::msg::Fanblade>("/rune/transform/odom/fanblade", 10),

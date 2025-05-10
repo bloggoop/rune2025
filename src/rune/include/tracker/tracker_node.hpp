@@ -60,12 +60,18 @@ class TrackerNode : public rclcpp::Node
 public:
   explicit TrackerNode(const rclcpp::NodeOptions & options);
   ~TrackerNode();
-
+ 
 private:
   bool debug_ = false;
   const std::string sub_camera_target_topic_ = "/rune/target";
   const std::string sub_camera2odom_topic_ = "/rune/transform/camera2odom";
   const std::string pub_odom_tracker_target_ = "/rune/tracker/target";
+  const std::string pub_odom_tracker_x = "/rune/tracker/debug/before/x";
+  const std::string pub_odom_tracker_y = "/rune/tracker/debug/before/y";
+  const std::string pub_odom_tracker_z = "/rune/tracker/debug/before/z";
+  const std::string pub_debug_x_topic = "/rune/tracker/debug/x";
+  const std::string pub_debug_y_topic = "/rune/tracker/debug/y";
+  const std::string pub_debug_z_topic = "/rune/tracker/debug/z";
 
   std::unique_ptr<Params> params_ = std::make_unique<Params>();
   std::shared_ptr<Tracker> tracker_ = std::make_shared<Tracker>();
@@ -82,6 +88,13 @@ private:
   std::unique_ptr<tf2_ros::Buffer> tf_buffer_;
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_{nullptr};
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_chi_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_before_x;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_before_y;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_before_z;
+  
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_x;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_y;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_z;
 
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedRune>::SharedPtr pub_tracked_target_{};
   rclcpp::Publisher<geometry_msgs::msg::PoseStamped>::SharedPtr pub_odom_target_debug_{};
