@@ -838,7 +838,22 @@ bool FireControlNode::isGimbalOrientationInAllowableRange(
 void FireControlNode::tracked_spinning_unitsCallback(
   const rm_msg::TrackedSpinningUnits::ConstSharedPtr & tracked_units)
 { 
+  for (int unit_id = 0; unit_id < 8; ++unit_id)
+  {
+    if (tracked_units->tracked_units.at(unit_id).is_tracked)
+    {
+      spinning_target_status_.tracked_units.at(unit_id) = tracked_units->tracked_units.at(unit_id);
+    }
+  }
+  
+  if (shoot_params_.is_trajectory)
+  {
+    load_spin_units(tracked_units);
+  }
+}
 
+void FireControlNode::load_spin_units(const rm_msg::TrackedSpinningUnits::ConstSharedPtr & tracked_units)
+{
   size_t num_armors = 10;   
   size_t num_samples = 1000;
 
@@ -876,6 +891,7 @@ void FireControlNode::tracked_spinning_unitsCallback(
     }
   }
 }
+
 void FireControlNode::get_yaw_queue(int unit_id)
 { 
   std::vector<std::pair<rclcpp::Time, rclcpp::Time>> tr_time_que; //轨迹规划中用来拼接时间用
