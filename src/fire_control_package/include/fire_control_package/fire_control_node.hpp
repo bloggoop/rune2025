@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <ranges>
 #include <cmath>
+#include <chrono>
 // clang-format on
 
 // Eigen
@@ -68,6 +69,9 @@
 // Bullet Solve
 #include "fire_control_package/bullet_solve.hpp"
 
+//trajectory
+#include "fire_control_package/TrajectoryPlanning.hpp"
+
 namespace rm
 {
 namespace rm_msg
@@ -78,11 +82,6 @@ using namespace drivers_interfaces::msg;
 
 class FireControlNode : public rclcpp::Node
 {
-  /*
-    Sentry: 0
-    Hero: 1
-    Infantry: 2
-  */
   enum class RobotType
   {
     UnKnown = -1,
@@ -92,6 +91,18 @@ class FireControlNode : public rclcpp::Node
     AirRobot = 3
   };
   static constexpr RobotType ROBOT_TYPE = RobotType::Infantry;
+  
+  struct GimbalInformation
+  {
+    rclcpp::Time yaw_stamp;
+    double yaw_rate;
+    double yaw;
+    double yaw_accel;
+    int next_armor_id;
+    GimbalInformation(rclcpp::Time yaw_stamp, double yaw_rate, double yaw, double yaw_accel, int next_armor_id)
+    : yaw_stamp(yaw_stamp), yaw_rate(yaw_rate), yaw(yaw), yaw_accel(yaw_accel), next_armor_id(next_armor_id) {}
+  };
+  
   struct EulerAngle
   {
     double roll;
@@ -136,14 +147,17 @@ class FireControlNode : public rclcpp::Node
   {
     bool is_ok = false;
     std::string unit_type;
+
     autoaim_sys_interfaces::msg::SpinningState observe_state;
     autoaim_sys_interfaces::msg::SpinningState now_state;
     autoaim_sys_interfaces::msg::SpinningState hit_state;
-    autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state; // 瞄准的装甲板当前时刻的状态
-    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state; // 瞄准的装甲板击中时刻的状态
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state;   // 瞄准的装甲板当前时刻的状态
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state;   // 瞄准的装甲板击中时刻的状态
+    autoaim_sys_interfaces::msg::SpinningState aim_hit_predict_state; //对面车体通过yaw队列更新后的状态
     rclcpp::Time observe_stamp;
     rclcpp::Time now_stamp;
     rclcpp::Time hit_stamp;
+    
     double relativeAngle;
     double aim_yaw;
     double aim_pitch;
@@ -165,8 +179,6 @@ class FireControlNode : public rclcpp::Node
     double aim_pitch;
     double bullet_flight_time;
   };
-  
-
   struct ShootFrequency
   {
     uint8_t low  = 16;
@@ -189,6 +201,8 @@ class FireControlNode : public rclcpp::Node
     double serial_delay_time = 0.001;
     // 云台跟随目标, 还是瞄中间, 只用于反陀螺
     bool gimbal_follow_target = true;
+    //是否开启轨迹规划
+    bool is_trajectory = true;
     // 击打中间和跟随的转速阈值
     double spinning_speed_threshold = 1.5*M_PI;
     // 当滤波器丢失锁定的目标后, 持续跟踪多久目标
@@ -202,9 +216,12 @@ class FireControlNode : public rclcpp::Node
     double yaw_offset = -0.3;
     // 调整弹道
     double pitch_offset = -0.3;
-
     // 丢识别后允许一段时间内提供开火选择
     double target_valid_for_fire_time = 2;
+    //开火准备时间
+    double fire_time = 0.06;
+    //关火准备时间
+    double stop_fire_time = 0.06;
 
     double max_tracker_dist = 7.0;
     double hight_shoot_dist = 5.0;
@@ -232,6 +249,23 @@ public:
   explicit FireControlNode(const rclcpp::NodeOptions & options);
 
 private:
+  Eigen::Vector<double, 6> state{0,0,0,0,0,0};
+  //云台pitch数据
+  std::vector<std::vector<GimbalInformation>> select_pitch{};
+  //轨迹规划中拼接完成后的完整曲线
+  std::vector<std::vector<GimbalInformation>> all_yaw{};
+  //轨迹规划中用来储存上次yaw曲线用的曲线
+  std::vector<std::vector<GimbalInformation>> ready_tr_yaw{};
+  //获取角度开始时间             
+  rclcpp::Time getyawstart_time; 
+  //下一块装甲板id
+  int next_armor_id = 0;
+  //用来对比的id
+  int compare_id = 0;
+  //轨迹规划用来进行开火判断
+  int select_id = -1;
+  //存储轨迹规划结束的时间
+  double compare_trtime;
   // ID Lock
   int id_lock_ = -1;
   rclcpp::Time id_lock_stamp_ = this->now();
@@ -278,11 +312,18 @@ private:
   std::shared_ptr<BulletSolve>            bullet_solve_;
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
+  void get_yaw_queue(int unit_id);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
+
+  inline void load_spin_units(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& tracked_units);
+  void tracked_balance_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& balance_spinning_units);
+
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
   void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
   void invincible_stateCallback(const rm_msg::InvincibleState::ConstSharedPtr& invincible_states);
   void updateLockId();
+
+  SpinResultUnit get_yaw(rclcpp::Time time);
 
   using getLockIdFunction = std::function<int(int, const rclcpp::Time&, const rm_msg::TrackedUnits&, const rm_msg::TrackedSpinningUnits&)>;
   const std::unordered_map<RobotType, getLockIdFunction> getLockIdFunctionMap_ = {
