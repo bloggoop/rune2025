@@ -539,15 +539,15 @@ void FireControlNode::controlGimbalCallback()
 
     if (autoaim_mode_ == "big")
     {
-      // const double rune_yaw_offset = 0.0;
-      // const double rune_pitch_offset = 0.0;
-      target_gimbal_orientation.yaw = rune_target.aim_yaw;
-      target_gimbal_orientation.pitch = rune_target.aim_pitch;
+      const double rune_yaw_offset = 0.0;
+      const double rune_pitch_offset = 0.0;
+      target_gimbal_orientation.yaw = rune_target.aim_yaw + deg2rad(rune_yaw_offset);
+      target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset);
     } else 
     {
-      // const double rune_pitch_offset = 1.0;
+      const double rune_pitch_offset = 0.0;
       target_gimbal_orientation.yaw = rune_target.aim_yaw;
-      target_gimbal_orientation.pitch = rune_target.aim_pitch; 
+      target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset); 
     }
 
     //TODO: 打符不能像自瞄一样自动开火
@@ -634,8 +634,8 @@ void FireControlNode::controlGimbalCallback()
   
   send_packet.yaw = static_cast<float>(target_gimbal_orientation.yaw);
   send_packet.pitch = static_cast<float>(target_gimbal_orientation.pitch);
-  send_packet.yaw_allow_range = M_PI;
-  send_packet.pitch_allow_range = M_PI;
+  send_packet.yaw_allow_range = 0.5 * M_PI;
+  send_packet.pitch_allow_range = 0.5 * M_PI;
   send_packet.health_check = 1;
   send_packet.target_state = 1;
   send_packet.target_label = id_lock_ + 1U;

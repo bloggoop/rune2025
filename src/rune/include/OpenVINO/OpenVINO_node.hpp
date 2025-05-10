@@ -101,7 +101,6 @@ namespace rune{
       std::vector<double> dist_coeffs_;
       size_t image_width_  = 1440;
       size_t image_height_ = 1080;
-      bool rec_img_ = false;
     };
 
     struct Timecost 
@@ -126,11 +125,11 @@ namespace rune{
     OpenVINO_node::RuneRotationStatue judgeRotation(Eigen::Vector2f now_vec, Eigen::Vector2f last_vec);
 
   private:
-    bool debug_ = false; /**< 总调试开关 */
+    bool debug_ = true; /**< 总调试开关 */
 
     // std::string R_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "models/R.onnx";
     std::string target_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "/models/best.onnx";
-    NodeStatus node_status_;
+    NodeStatus node_status_ = NodeStatus::ON_DEACTIVATE;
 
     int error_rotation_count_{};
     int rotation_count_ = 0;

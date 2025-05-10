@@ -215,7 +215,7 @@ void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
   rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
   reco_param_client_modify_->set_parameters({
     rclcpp::Parameter("NodeStatus", reco_status)});
-  rune_reco_param_client_modify_->set_parameters({
+  rune_openvino_param_client_modify_->set_parameters({
     rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1)});
 
   const double autoaim_expo = this->get_parameter("autoaim_expo").as_double();
@@ -234,14 +234,14 @@ void InformationNode::modifyMyTeamColor(uint8_t my_team_color)
   {
     reco_param_client_modify_->set_parameters({
       rclcpp::Parameter("lightbar_color", "Blue")});
-    rune_reco_param_client_modify_->set_parameters({
+    rune_openvino_param_client_modify_->set_parameters({
       rclcpp::Parameter("lightbar_color", "Blue")});
   }
   else if (my_team_color == BLUE_TEAM)
   {
     reco_param_client_modify_->set_parameters({
       rclcpp::Parameter("lightbar_color", "Red")});
-    rune_reco_param_client_modify_->set_parameters({
+    rune_openvino_param_client_modify_->set_parameters({
       rclcpp::Parameter("lightbar_color", "Red")});
   }
   else

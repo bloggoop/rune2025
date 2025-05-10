@@ -67,8 +67,8 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
     std::make_shared<AsyncParametersClientModify>(this, "recognition_package");
   fc_param_client_modify_ =
     std::make_shared<AsyncParametersClientModify>(this, "fire_control_package");
-  rune_reco_param_client_modify_ =
-    std::make_shared<AsyncParametersClientModify>(this, "/rune/recognition_node");
+  rune_openvino_param_client_modify_ =
+    std::make_shared<AsyncParametersClientModify>(this, "/rune/OpenVINO_node");
   rune_pre_param_client_modify_ =
     std::make_shared<AsyncParametersClientModify>(this, "/rune/prediction_node");
   camera_param_client_modify_ =
