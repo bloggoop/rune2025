@@ -402,7 +402,8 @@ void FireControlNode::controlGimbalCallback()
 
     // 根据使用的Tracker模型进行火控
     if (model_type == TrackerModelType::SPINNING_MODEL)
-    { const auto spinning_trajectory_target = get_yaw(this->now());
+    { 
+      const auto spinning_trajectory_target = get_yaw(this->now()); // TODO: 有问题
       double aim_armor_yaw;
       if(shoot_params_.is_trajectory)
       {
