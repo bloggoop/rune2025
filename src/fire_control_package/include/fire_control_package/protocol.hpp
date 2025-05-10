@@ -108,13 +108,27 @@ struct DownloadCMD_1
 
 /**
  * @author Zheng Junzhe
- * @version 2.0.0
+ * @version 2.1.0
  * @brief 哨兵大Yaw控制信息下载协议
  */
 struct DownloadCMD_2
 {
-  float control_angle; // 哨兵大Yaw控制角度
-} __attribute__((__packed__));
+  uint8_t is_find_target;
+  uint8_t is_hero;
+  float big_yaw_target_offset;
+}__attribute__((__packed__));
+
+/**
+ * @author Zheng Junzhe
+ * @version 2.1.0
+ * @brief 英雄位置(frame: 大Yaw车体中心)
+ */
+struct DownloadCMD_3
+{
+  uint8_t is_lock;
+  float position_x;
+  float position_y;
+}__attribute__((__packed__));
 }
 
 #endif // PROTOCOL_HPP
