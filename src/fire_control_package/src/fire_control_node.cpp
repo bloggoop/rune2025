@@ -714,8 +714,8 @@ void FireControlNode::controlGimbalCallback()
   
   send_packet.yaw = static_cast<float>(target_gimbal_orientation.yaw);
   send_packet.pitch = static_cast<float>(target_gimbal_orientation.pitch);
-  send_packet.health_check = 1;
-  send_packet.target_state = 1;
+  send_packet.health_check = 1U;
+  send_packet.target_state = (model_type == TrackerModelType::CV_MODEL) ? 1U : 2U;
   send_packet.target_label = id_lock_ + 1U;
 
   // debug show on 操作手客户端
