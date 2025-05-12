@@ -428,18 +428,18 @@ void FireControlNode::controlGimbalCallback()
     // 根据使用的Tracker模型进行火控
     if (model_type == TrackerModelType::SPINNING_MODEL)
     { 
-      double aim_armor_yaw;
+      double aim_armor_yaw{};
       if(shoot_params_.is_trajectory)
       {
         const auto spinning_trajectory_target = get_yaw(this->now()); // TODO: 有问题
-        target_gimbal_orientation.pitch =spinning_trajectory_target.aim_pitch;
-        target_gimbal_orientation.yaw =spinning_trajectory_target.aim_yaw;
+        target_gimbal_orientation.pitch = spinning_trajectory_target.aim_pitch;
+        target_gimbal_orientation.yaw = spinning_trajectory_target.aim_yaw;
         aim_armor_yaw = spinning_trajectory_target.aim_yaw;
       }
       else
       {
-        target_gimbal_orientation.pitch=spinning_target.aim_pitch;
-        target_gimbal_orientation.yaw =spinning_target.aim_yaw;
+        target_gimbal_orientation.pitch = spinning_target.aim_pitch;
+        target_gimbal_orientation.yaw = spinning_target.aim_yaw;
         aim_armor_yaw = spinning_target.aim_yaw;
       }
 
@@ -494,7 +494,7 @@ void FireControlNode::controlGimbalCallback()
 
       
       shoot_params_.gimbal_follow_target = (std::abs(spinning_target.hit_state.dtheta) > shoot_params_.spinning_speed_threshold) ? false : true;
-      if(!shoot_params_.is_trajectory)
+      if (!shoot_params_.is_trajectory)
       {
         target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
       }
