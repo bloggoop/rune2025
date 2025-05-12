@@ -208,7 +208,20 @@ void InformationNode::HandleUploadCMD_6(const rclcpp::Time& receive_stamp, const
 
 void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
 {
-  const std::string autoaim_mode_str = autoaim_mode_map_.at(autoaim_mode);
+  std::string autoaim_mode_str = autoaim_mode_map_.at(autoaim_mode);
+
+  // Protect
+  if constexpr (ROBOT_TYPE == RobotType::Hero)
+  {
+    if (autoaim_mode_str == "small" || autoaim_mode_str == "big")
+    {
+      autoaim_mode_str = "autoaim";
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 1000,
+        "The ROBOT_TYPE is Hero, but get autoaim_mode is %s, use autoaim", autoaim_mode_str);
+    }
+  }
+
   const int reco_status = (autoaim_mode_str == "autoaim" || autoaim_mode_str == "normal") ? 1 : 0;
   // RCLCPP_INFO(this->get_logger(), "Autoaim mode: %s", autoaim_mode.c_str());
   fc_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
