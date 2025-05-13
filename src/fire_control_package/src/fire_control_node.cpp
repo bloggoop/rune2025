@@ -463,6 +463,9 @@ void FireControlNode::controlGimbalCallback()
         }
       }
 
+      target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+      target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+
       const EulerAngle gimbal_orientation_range = getAllowableRange(
         aim_target_horizontal_dist,
         (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
@@ -646,6 +649,9 @@ void FireControlNode::controlGimbalCallback()
     fire_command = FireCommand::CEASE_FIRE;
 
     send_packet.shoot_frequency = static_cast<uint8_t>(4);
+
+    target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+    target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
   }
   else
   {
@@ -653,8 +659,6 @@ void FireControlNode::controlGimbalCallback()
     return;
   }
 
-  target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-  target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
   
   {  // debug
     debug_msg_.expect_yaw = rad2deg(target_gimbal_orientation.yaw);
