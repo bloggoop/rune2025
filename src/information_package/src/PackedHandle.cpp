@@ -218,19 +218,24 @@ void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
       autoaim_mode_str = "autoaim";
       RCLCPP_WARN_THROTTLE(
         get_logger(), *get_clock(), 1000,
-        "The ROBOT_TYPE is Hero, but get autoaim_mode is %s, use autoaim", autoaim_mode_str);
+        "The ROBOT_TYPE is Hero, but get autoaim_mode is %s, use autoaim", autoaim_mode_str.c_str());
     }
   }
 
   const int reco_status = (autoaim_mode_str == "autoaim" || autoaim_mode_str == "normal") ? 1 : 0;
   // RCLCPP_INFO(this->get_logger(), "Autoaim mode: %s", autoaim_mode.c_str());
   fc_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
-  rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
+
+  if constexpr (ROBOT_TYPE != RobotType::Hero)
+  {
+    rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
+    rune_openvino_param_client_modify_->set_parameters({
+      rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1)});
+  }
+
   reco_param_client_modify_->set_parameters({
     rclcpp::Parameter("NodeStatus", reco_status)});
-  rune_openvino_param_client_modify_->set_parameters({
-    rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1)});
-
+  
   const double autoaim_expo = this->get_parameter("autoaim_expo").as_double();
   const double autoaim_gain = this->get_parameter("autoaim_gain").as_double();
   const double rune_expo = this->get_parameter("rune_expo").as_double();
@@ -258,7 +263,12 @@ void InformationNode::modifyMyTeamColor(uint8_t my_team_color)
   }
 
   reco_param_client_modify_->set_parameters({param});
-  rune_openvino_param_client_modify_->set_parameters({param});
+
+  if constexpr (ROBOT_TYPE != RobotType::Hero)
+  {
+    rune_openvino_param_client_modify_->set_parameters({param});
+  }
+
 
   if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {
