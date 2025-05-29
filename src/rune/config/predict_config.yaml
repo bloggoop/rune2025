@@ -1,0 +1,5 @@
+rune/PredictionNode:
+  ros__parameters:
+    bullet_speed: 23.0 # 子弹速度（m/s）
+    time_offset: 100   #时间延迟，ms
+    pre_angle_offset: 2.7 # 预测角度偏移，rad

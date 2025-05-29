@@ -146,18 +146,20 @@ void PredictionNode::fanbladeCallback(
   // RCLCPP_INFO(this->get_logger(), "angle: %lf", now_angle_ / M_PI * 180.0);
 
   const double dif_angle = now_angle_ - last_angle_;
-  if (std::abs(dif_angle) < 0.1)
+  if (std::abs(dif_angle) < 0.3)
   {
     angle_ += dif_angle;
+    // time_buffer_ .clean();
+    // angle_buffer_ .clean();
   }
   // RCLCPP_INFO(this->get_logger(), "dif-angle: %lf", dif_angle);
 
   /* ROS2 time stamp to ms */
   now_time_ = fanblade_msg->header.stamp.sec * 1.0e3 + fanblade_msg->header.stamp.nanosec * 1.0e-6;
 
-  if (time_sequence_->size() != QUEUE_LENGTH)
+  if (time_sequence_->size() != QUEUE_LENGTH && frame_count_ == 0)
   {
-    time_sequence_->emplace_back(now_time_);
+    time_sequence_->emplace_back(now_time_* 0.001);
 
     if (angle_sequence_->size() == 1)
     {
@@ -166,15 +168,17 @@ void PredictionNode::fanbladeCallback(
     }
     else
     {
-      angle_sequence_->emplace_back(angle_);
+      angle_sequence_->emplace_back(now_angle_);
     }
+    frame_count_++;
   }
-  else
+  else if (frame_count_ == 0)
   {
     angle_sequence_->pop_front();
     time_sequence_->pop_front();
-    angle_sequence_->emplace_back(angle_);
-    time_sequence_->emplace_back(now_time_);
+    angle_sequence_->emplace_back(now_angle_);
+    time_sequence_->emplace_back(now_time_* 0.001);
+    frame_count_++;
 
     std::copy(time_sequence_->begin(), time_sequence_->end(), time_buffer_->begin());
     std::copy(angle_sequence_->begin(), angle_sequence_->end(), angle_buffer_->begin());
@@ -190,6 +194,7 @@ void PredictionNode::fanbladeCallback(
       rune_rotation_statue_ = fanblade_msg->rotation == 1 ? RuneRotationStatue::CW : RuneRotationStatue::CCW;
     }
   }
+  frame_count_--;
 
   /* ---------------------------------- Verify data availability ---------------------------------- */
   int zero_count = std::count(time_buffer_->begin(), time_buffer_->end(), 0.0);
@@ -222,9 +227,9 @@ void PredictionNode::fanbladeCallback(
                                               fanblade_msg->fanblade_center.position.y * fanblade_msg->fanblade_center.position.y),
                                  fanblade_msg->fanblade_center.position.z,
                                 0,
-                                bullet_speed_,
+                                predict_params_->bullet_speed_,
                                 bullet_fly_time_);
-  bullet_fly_time_ = bullet_fly_time_ * 1.0e3 + 55; /**< ms*/
+  bullet_fly_time_ = bullet_fly_time_ * 1.0e3 + 155; /**< ms*/
   // RCLCPP_INFO(this->get_logger(), "bullet_fly_time: %lf ms", bullet_fly_time_);
   // RCLCPP_INFO(this->get_logger(), "prediction init time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
 
@@ -243,6 +248,7 @@ void PredictionNode::fanbladeCallback(
     }
     if (pre_angle_ > 60.0 / 180.0 * M_PI)
     {
+      predictor_ceres->is_fixed = false;
       RCLCPP_WARN(this->get_logger(), "pre_angle_ is too big, it will reset!");
       error_prediction_count_++;
       return;
@@ -337,8 +343,8 @@ void PredictionNode::fanbladeCallback(
 void PredictionNode::inferencePose(cv::Point3f & target_pose, const double dif_angle)
 {
   const double angle = std::abs(dif_angle);
-  double x     = rune_radius_ * std::sin(angle);
-  double y     = rune_radius_ * (1 - std::cos(angle));
+  double x     = predict_params_->rune_radius_ * std::sin(angle);
+  double y     = predict_params_->rune_radius_ * (1 - std::cos(angle));
 
   if (rune_rotation_statue_ == RuneRotationStatue::CW)
   {

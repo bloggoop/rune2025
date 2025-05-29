@@ -41,7 +41,7 @@
 
 namespace rune
 {
-constexpr int QUEUE_LENGTH = 3;
+constexpr int QUEUE_LENGTH = 17;
 constexpr int DW = 10;
 
 /**
@@ -60,6 +60,10 @@ public:
   PredictionNode(const rclcpp::NodeOptions & options);
   ~PredictionNode();
 
+  void declareParams();
+
+  void updateParams();
+
   void fanbladeCallback(const rune_sys_interfaces::msg::Fanblade::ConstSharedPtr & fanblade_msg);
 
 private:
@@ -70,10 +74,16 @@ private:
   RuneStatue rune_statue_;
   RuneRotationStatue rune_rotation_statue_;
 
-  const double bullet_speed_ = 22.8;   /**< 弹速*/
-  const double rune_radius_ = 700.0;   /**< 能量机关半径（mm）*/
+  struct PreParams {
+    double bullet_speed_ = 22.8;   /**< 弹速*/
+    double rune_radius_ = 700.0;   /**< 能量机关半径（mm）*/
+    double time_offset_ = 100.0;      /**< 时间偏移*/
+    double pre_angle_offset_ = 2.7 / 180.0 * M_PI;  /**< 预测角度偏移*/
+  };
+  
   double bullet_fly_time_ = 0.0;       /**< 预测时间（子弹飞行时间）*/
   uint8_t error_prediction_count_ = 0; /**< 预测错误计数*/
+  int frame_count_ = 0;                /**< 帧计数*/
 
   double angle_ = 0.0;      /**< 修正后的角度 rad*/
   double now_time_ = 0.0;   /**< 当前的时间 ms*/
@@ -94,11 +104,12 @@ private:
   std::shared_ptr<AngleBuffer> angle_buffer_ = std::make_shared<AngleBuffer>();
   /* 修正后的时间缓冲，单位为 ms */
   std::shared_ptr<TimeBuffer> time_buffer_ = std::make_shared<TimeBuffer>();
-
   std::shared_ptr<BulletSolve> bullet_solve_ = std::make_shared<BulletSolve>();
+  std::shared_ptr<PreParams> predict_params_ = std::make_shared<PreParams>(); 
   std::unique_ptr<rune::PredictorCeres<QUEUE_LENGTH>> predictor_ceres =
     std::make_unique<rune::PredictorCeres<QUEUE_LENGTH>>();
-  // std::shared_ptr<rm::Predictor<QUEUE_LENGTH, DW>> predictor =
+  
+  // std::shared_ptr<rm::Predictor<QUEUE_LENGTH, >> predictor =
   //   std::make_shared<rm::Predictor<QUEUE_LENGTH, DW>>();
 
   const std::string fanblade_sub_topic_name_ = "/rune/transform/odom/fanblade";
@@ -108,6 +119,8 @@ private:
   const std::string pre_x_debug_pub_name_ = "/rune/debug/pre_x";
   const std::string pre_y_debug_pub_name_ = "/rune/debug/pre_y";
   const std::string pre_z_debug_pub_name_ = "/rune/debug/pre_z";
+
+  rclcpp::TimerBase::SharedPtr params_timer_ {nullptr};
 
   rclcpp::Subscription<rune_sys_interfaces::msg::Fanblade>::SharedPtr sub_fanblade_{nullptr};
 
