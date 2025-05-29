@@ -43,6 +43,7 @@ template <int queue_length = 200>
 class PredictorCeres
 {
 public:
+  bool is_fixed = false;
   // func  --> angle = B * sin(omega * t) + C * cos(omega * t) + b * t + c
   // params --> [B, omega, C, b, c]
   struct CostFunctor
@@ -93,17 +94,18 @@ private:
     params_[0] = 0.0;
     params_[1] = 1.942;
     params_[2] = 0.0;
-    params_[3] = 0.0;
+    params_[3] = 1.02;
     params_[4] = 0.0;
-    is_fixed = false;
+    
   }
 
   double spd_small_ = static_cast<double>((M_PI) / 3.0); /**< 小符角速度*/
   double spd_big_ = static_cast<double>((M_PI / 3.0 * 1.2));
-  const double pre_angle_offset_ = 2.7 / 180.0 * M_PI;
+  const double pre_angle_offset_small_ = 2.7 / 180.0 * M_PI;
+  const double pre_angle_offset_big_ = -0.3/180*M_PI;
 
   size_t time_cost_{};
-  bool is_fixed{false};
+  
 
   double angles_sequence_[queue_length]{};
   double times_sequence_[queue_length]{};
@@ -153,7 +155,7 @@ bool PredictorCeres<queue_length>::isnormal() const
     return false;
   }
 
-  double init_params[5]{0.0, 1.942, 0.0, 0.0, 0.0};
+  double init_params[5]{0.0, 1.942, 0.0, 1.06, 0.0};
   if (std::equal(std::begin(params_), std::end(params_), std::begin(init_params)))
   {
     return false;
@@ -170,11 +172,12 @@ double PredictorCeres<queue_length>::predict(const double time,
 {
   if (rune_statue == RuneStatue::BIG)
   {
-    return spd_big_ * pre_time * 1.0e-3 + pre_angle_offset_;
+    return predictFixed(time, pre_time, init_angle) + pre_angle_offset_big_;
+    // return spd_big_ * pre_time * 1.0e-3 + pre_angle_offset_;
   }
   else if (rune_statue == RuneStatue::SMALL)
   {
-    return spd_small_ * pre_time * 1.0e-3;
+    return spd_small_ * pre_time * 1.0e-3 + pre_angle_offset_small_;
   }
   else
   {
@@ -187,6 +190,7 @@ double PredictorCeres<queue_length>::predictFixed(const double now_time,
                                                   const double pre_time,
                                                   const double init_angle)
 {
+  params_[4] = init_angle;
   if (!is_fixed)
   {
     reset();
@@ -201,6 +205,7 @@ double PredictorCeres<queue_length>::predictFixed(const double now_time,
   }
 
   double all_time = now_time + pre_time + time_cost_;
+  all_time = all_time*0.001;
   double pre_angle = params_[0] * ceres::sin(params_[1] * all_time) +
                      params_[2] * ceres::cos(params_[1] * all_time) + params_[3] * all_time +
                      params_[4];
@@ -209,7 +214,7 @@ double PredictorCeres<queue_length>::predictFixed(const double now_time,
     pre_angle = init_angle;
     throw std::runtime_error("Rune-Predictor-Ceres Error: pre_angle is not normal.");
   }
-  return pre_angle;
+  return pre_angle - init_angle;
 }
 
 }  // namespace rune
