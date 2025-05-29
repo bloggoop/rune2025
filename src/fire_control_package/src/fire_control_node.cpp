@@ -634,8 +634,6 @@ void FireControlNode::controlGimbalCallback()
   
   send_packet.yaw = static_cast<float>(target_gimbal_orientation.yaw);
   send_packet.pitch = static_cast<float>(target_gimbal_orientation.pitch);
-  send_packet.yaw_allow_range = 0.5 * M_PI;
-  send_packet.pitch_allow_range = 0.5 * M_PI;
   send_packet.health_check = 1;
   send_packet.target_state = 1;
   send_packet.target_label = id_lock_ + 1U;
