@@ -64,6 +64,22 @@ public:
     const double time_;
   };
 
+  struct InequalityConstraint {
+    InequalityConstraint() {}
+
+    template <typename T>
+    bool operator() (const T* const params, T* residual) const {
+      const T kEpsilon = T(1e-10); // 添加一个小的保护值
+      T square = params[0] * params[0] + params[2] * params[2] + kEpsilon;
+      T expr = params[1] * ceres::sqrt(square) + params[3];
+
+      residual[0] = (T(2.0) - expr > T(0.0)) ? T(2.0) - expr : T(0.0);
+      residual[1] = (expr - T(2.2) > T(0.0)) ? expr - T(2.2) : T(0.0);
+
+      return true;
+    }
+  };
+
   void update(
     const std::array<double, queue_length> & angles,
     const std::array<double, queue_length> & times);
@@ -136,7 +152,19 @@ void PredictorCeres<queue_length>::solve()
         new CostFunctor(angles_sequence_[i], times_sequence_[i])),
       nullptr, params_);
   }
-
+  problem_.AddResidualBlock(
+      new ceres::AutoDiffCostFunction<InequalityConstraint, 2, 5>(
+        new InequalityConstraint()), nullptr, params_);
+  problem.SetParameterUpperBound(params, 0, 0.8);
+  problem.SetParameterLowerBound(params, 0, -0.8);
+  problem.SetParameterUpperBound(params, 1, 2.1);
+  problem.SetParameterLowerBound(params, 1, 1.5);
+  problem.SetParameterUpperBound(params, 2, 0.8);
+  problem.SetParameterLowerBound(params, 2, -0.8);
+  problem.SetParameterUpperBound(params, 3, 1.6);
+  problem.SetParameterLowerBound(params, 3, 0.8);
+  problem.SetParameterUpperBound(params, 4, 6.27);
+  problem.SetParameterLowerBound(params, 4, 0.0);
   options_.linear_solver_type = ceres::DENSE_QR;
   options_.minimizer_progress_to_stdout = false;
 

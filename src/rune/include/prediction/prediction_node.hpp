@@ -36,6 +36,7 @@
 
 #include "../../fire_control_package/include/fire_control_package/bullet_solve.hpp"
 #include "predictor-ceres.hpp"
+#include "plane_solve.hpp"
 #include "rune_sys_interfaces/msg/fanblade.hpp"
 #include "rune_sys_interfaces/msg/target.hpp"
 
@@ -106,9 +107,10 @@ private:
   std::shared_ptr<TimeBuffer> time_buffer_ = std::make_shared<TimeBuffer>();
   std::shared_ptr<BulletSolve> bullet_solve_ = std::make_shared<BulletSolve>();
   std::shared_ptr<PreParams> predict_params_ = std::make_shared<PreParams>(); 
+
   std::unique_ptr<rune::PredictorCeres<QUEUE_LENGTH>> predictor_ceres =
     std::make_unique<rune::PredictorCeres<QUEUE_LENGTH>>();
-  
+  std::unique_ptr<rune::RuneOdomSolver> rune_odom_solver = std::make_unique<rune::RuneOdomSolver>();
   // std::shared_ptr<rm::Predictor<QUEUE_LENGTH, >> predictor =
   //   std::make_shared<rm::Predictor<QUEUE_LENGTH, DW>>();
 
