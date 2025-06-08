@@ -285,6 +285,20 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     match_unit.unit_type = unit_type;
 
     autoaim_sys_interfaces::msg::Armor armor_msg;
+    for (size_t i = 0; i < 4; ++i) 
+    {
+      armor_msg.armor_angle_points[i * 2]     = static_cast<float>(armor.lightbar_angle_points[i].x);
+      armor_msg.armor_angle_points[i * 2 +1]     = static_cast<float>(armor.lightbar_angle_points[i].y);
+    }
+
+    for (size_t i = 0; i < 4; ++i) 
+    {
+      armor_msg.object_points[i].x = static_cast<float>(armor.object_points[i].x);
+      armor_msg.object_points[i].y = static_cast<float>(armor.object_points[i].y);
+      armor_msg.object_points[i].z = static_cast<float>(armor.object_points[i].z);
+    }
+    armor_msg.l_angle          =  armor.l_angle;
+    armor_msg.r_angle          =  armor.r_angle;
     armor_msg.label            = armor.armor_label;
     armor_msg.size             = ArmorSize::SMALL == armor.armor_size ? "Small" : "Big";
     armor_msg.pose.position.x  = t_vec_REP103.at<double>(0) / 1.0e3;

@@ -57,7 +57,8 @@ RecognitionNode::getArmor(
     // 求解装甲板的旋转矩阵和平移矩阵
     const std::array<cv::Point3f, 4> & object_points =
       ArmorSize::SMALL == armor.armor_size ? params_.small_armor_object : params_.big_armor_object;
-
+    
+    armor.object_points = object_points;
     solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vec, armor.t_vec);
     solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vecs, armor.t_vecs, armor.reproj_errors);
 
