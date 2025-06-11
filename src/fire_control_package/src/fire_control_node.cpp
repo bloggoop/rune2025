@@ -1013,6 +1013,7 @@ void FireControlNode::tracked_spinning_unitsCallback(
   
   if (shoot_params_.is_trajectory)
   {
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000, "Trajectory Planning had error, please stop use");
     try
     {
       load_spin_units(tracked_units);
