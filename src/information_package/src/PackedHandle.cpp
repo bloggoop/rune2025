@@ -260,6 +260,7 @@ void InformationNode::modifyMyTeamColor(uint8_t my_team_color)
   else
   {
     RCLCPP_ERROR(this->get_logger(), "Unknown team color: %x", my_team_color);
+    return;
   }
 
   reco_param_client_modify_->set_parameters({param});
