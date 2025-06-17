@@ -1,47 +1,73 @@
-cmake_minimum_required(VERSION 3.8)
+cmake_minimum_required(VERSION 3.10)
 project(ba_solver)
 
-set(CMAKE_BUILD_TYPE "Release")
-set(CMAKE_CXX_STANDARD 20)
+## Use C++14
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+## By adding -Wall and -Werror, the compiler does not ignore warnings anymore,
+## enforcing cleaner code.
+
+# add_definitions(-Wall -Werror)
+add_definitions(-O3)
+add_definitions(-Werror)
+
+## Export compile commands for clangd
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
-  add_compile_options(-Wall -Wextra -Wpedantic)
-endif()
+#######################
+## Find dependencies ##
+#######################
 
-# find dependencies
+set(CMAKE_MODULE_PATH ${CMAKE_MODULE_PATH} ${PROJECT_SOURCE_DIR}/cmake_modules)
+set(EXTERNAL_INCLUDE_DIRS ${G2O_INCLUDE_DIR})
+set(EXTERNAL_LIBS ${G2O_LIBRARIES})
+
 find_package(ament_cmake_auto REQUIRED)
-find_package(Eigen3 REQUIRED)
 find_package(OpenCV REQUIRED)
-find_package(g2o REQUIRED)
+find_package(G2O REQUIRED)
 find_package(Sophus REQUIRED)
-find_package(autoaim_sys_interfaces REQUIRED)
-find_package(sensor_msgs REQUIRED)
 ament_auto_find_build_dependencies()
 
-include_directories(
-  include
-  ${EIGEN3_INCLUDE_DIR}
-  ${OpenCV_INCLUDE_DIRS}
-  ${g2o_INCLUDE_DIRS}
-  ${Sophus_INCLUDE_DIRS}
-)
+###########
+## Build ##
+###########
 
-ament_auto_add_library(ba_solver SHARED
+ament_auto_add_library(${PROJECT_NAME} SHARED
   DIRECTORY src
 )
 
-target_link_libraries(ba_solver
-  ${OpenCV_LIBS}
-  ${g2o_LIBRARIES}
-  ${Sophus_LIBRARIES}
+target_include_directories(${PROJECT_NAME} PUBLIC
+${OpenCV_INCLUDE_DIRS}
+${G2O_INCLUDE_DIRS}
+${Sophus_INCLUDE_DIRS}
+${EIGEN3_INCLUDE_DIRS}
 )
+
+target_link_libraries(${PROJECT_NAME}
+${OpenCV_LIBS}
+${G2O_CSPARSE_EXTENSION_LIB}
+${G2O_CORE_LIB}
+${G2O_STUFF_LIB}
+${G2O_TYPES_SLAM2D_LIB}
+${G2O_TYPES_SLAM3D_LIB}
+${G2O_SOLVER_CHOLMOD_LIB}
+${G2O_SOLVER_PCG_LIB}
+${G2O_SOLVER_CSPARSE_LIB}
+${G2O_SOLVER_DENSE_LIB}
+${G2O_INCREMENTAL_LIB}
+${G2O_SOLVER_DENSE_LIB}
+)
+
 
 rclcpp_components_register_node(ba_solver
   PLUGIN rm::basolver::BaSolver
   EXECUTABLE ba_solver_module
 )
+
+#############
+## Testing ##
+#############
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
@@ -53,6 +79,11 @@ install(DIRECTORY include/
   DESTINATION include
 )
 
+#############
+## Install ##
+#############
+
 ament_auto_package(
   INSTALL_TO_SHARE
+  launch
 )

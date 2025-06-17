@@ -57,7 +57,13 @@
 
 
 namespace rm
-{
+{ 
+  struct SymmetryAxis 
+  {
+  cv::Point2f centroid;
+  cv::Point2f direction;
+  float mean_val; // Mean brightness
+  };
 /**
  * @brief 计算执行时间
  * @param func 待计算函数
@@ -162,6 +168,7 @@ class RecognitionNode : public rclcpp::Node
   {
     std::array<cv::Point2f, 4> armor_angle_points;                  /**< 装甲板四个角点*/
     std::array<cv::Point2f, 4> lightbar_angle_points;               /**< 灯条对四个角点*/
+    std::array<cv::Point2f, 6> lightbar_angle_points_6;               /**< 灯条对6个角点*/
     std::array<cv::Point3f, 4>  object_points;                      /*装甲板的世界坐标系下的3D点*/
     float                      l_angle;
     float                      r_angle;
@@ -356,8 +363,12 @@ private:
   void
   getArmor(
     const LightBarCouples & lightbar_couples,
-    const std::unique_ptr<Armors> & armors);
-
+    const std::unique_ptr<Armors> & armors,
+    const cv::Mat &gray_img);
+  SymmetryAxis
+  findSymmetryAxis(
+  const cv::Mat &gray_img,
+  const LightBar &light);
   /**
      * @brief 判断装甲板尺寸
      * @param armor 装甲板

@@ -2,17 +2,9 @@
 #include <g2o/core/robust_kernel.h>
 #include <g2o/core/robust_kernel_factory.h>
 #include <g2o/core/robust_kernel_impl.h>
-#include <g2o/types/slam3d/types_slam3d.h>
-#include <opencv2/calib3d.hpp>
-#include <Eigen/Core>
-#include <opencv2/core/eigen.hpp>
-#include <sophus/se3.hpp>
-#include "rclcpp/rclcpp.hpp"
-#include <sophus/so3.hpp>
-#include "ba_solver/graph_optimizer.hpp"
 namespace rm
 {  
-  constexpr double FIFTTEN_DEGREE_RAD = 15 * CV_PI / 180;
+  G2O_USE_OPTIMIZATION_LIBRARY(dense)
   PnPSolver::PnPSolver()
   {
     // Optimization information
@@ -25,6 +17,7 @@ namespace rm
     const_cast<g2o::OptimizationAlgorithm *>(optimizer_.algorithm()));
     lm_algorithm_->setUserLambdaInit(0.1);
   }
+
   double PnPSolver::calculateReprojectionError(const std::vector<cv::Point3f> &obj_pts,
                               const std::vector<cv::Point2f> &img_pts,
                               const cv::Mat &rvec,
@@ -43,10 +36,11 @@ namespace rm
     }
     return error;
   }   
+  
   Eigen::Matrix3d  PnPSolver::solveBa(const autoaim_sys_interfaces::msg::Armor &camera_armor, 
-                                      const Eigen::Vector3d &t_camera_odom,
+                                      const Eigen::Vector3d &t_world_camera,
+                                      const Eigen::Matrix3d &R_world_camera,
                                       const Eigen::Matrix3d &R_camera_odom,
-                                      const Eigen::Matrix3d &R_odom_camera,
                                       const std::vector<cv::Point3f> &obj_pts,
                                       const std::vector<cv::Point2f> &img_pts,
                                       const Eigen::Matrix3d K) noexcept 
@@ -54,8 +48,9 @@ namespace rm
     // Reset optimizer
     optimizer_.clear();
 
-    Eigen::Matrix3d R_imu_armor = R_odom_camera * R_camera_odom;
-    Sophus::SO3d R_camera_imu = Sophus::SO3d(R_odom_camera.transpose());
+    Eigen::Matrix3d R_imu_armor = R_camera_odom * R_world_camera;
+    Sophus::SO3d R_odom_camera = Sophus::SO3d(R_camera_odom.transpose());
+    constexpr double FIFTTEN_DEGREE_RAD = 15 * CV_PI / 180;
 
     // Compute the initial yaw from rotation matrix
     double initial_armor_yaw;
@@ -88,7 +83,7 @@ namespace rm
       v_point->setFixed(true);
       optimizer_.addVertex(v_point); 
 
-      EdgeProjection *edge = new EdgeProjection(R_camera_imu, R_pitch, t_camera_odom, K);
+      EdgeProjection *edge = new EdgeProjection(R_odom_camera, R_pitch, t_world_camera, K);
       edge->setId(id_counter++);
       edge->setVertex(0, v_yaw);
       edge->setVertex(1, v_point);
@@ -108,13 +103,9 @@ namespace rm
     if (std::isnan(yaw_optimized)) 
     {
       std::cerr << "[PnPSolver] Yaw angle is nan after optimization" << std::endl;
-      return R_imu_armor;
+      return R_world_camera;
     }
     Sophus::SO3d R_yaw = Sophus::SO3d::exp(Eigen::Vector3d(0, 0, yaw_optimized));
-    return (R_camera_imu * R_yaw * R_pitch).matrix();
-  
-  
-  
-  
+    return (R_odom_camera * R_yaw * R_pitch).matrix();
   }
 }

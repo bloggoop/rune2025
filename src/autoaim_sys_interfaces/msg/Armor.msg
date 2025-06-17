@@ -1,7 +1,7 @@
 string label
 string size
 geometry_msgs/Pose pose
-
+float32 ceshi_yaw
 geometry_msgs/Pose[] ippe_poses
 geometry_msgs/Point[] object_points      
 float32[] armor_angle_points  

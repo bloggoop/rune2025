@@ -1,6 +1,6 @@
 #include "ba_solver/ba_solver_node.hpp"
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
-
+#include <opencv2/opencv.hpp>
 namespace rm::basolver
 {
 BaSolver::BaSolver(const rclcpp::NodeOptions& options)
@@ -51,8 +51,9 @@ BaSolver::BaSolver(const rclcpp::NodeOptions& options)
     rclcpp::SensorDataQoS(),
     std::bind(&BaSolver::cameraInfoCallback, this, std::placeholders::_1));
   tf2_filter_->registerCallback(&BaSolver::unitsCallback, this);
+  // 直接订阅消息
 
-  R_gimbal_camera_ << 1, 0, 0, 0, 1, 0, 0, 0, 1;
+  R_camera_gimbal << 1, 0, 0, 0, 1, 0, 0, 0, 1;
 }
 
 void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSharedPtr& camera_units)
@@ -76,7 +77,7 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
       tf2::Quaternion tf_q;
       tf2::fromMsg(msg_q, tf_q);
       tf2::Matrix3x3 tf2_matrix = tf2::Matrix3x3(tf_q);
-      imu_to_camera_ << tf2_matrix.getRow(0)[0], tf2_matrix.getRow(0)[1],
+      camera_to_imu_ << tf2_matrix.getRow(0)[0], tf2_matrix.getRow(0)[1],
         tf2_matrix.getRow(0)[2], tf2_matrix.getRow(1)[0],
         tf2_matrix.getRow(1)[1], tf2_matrix.getRow(1)[2],
         tf2_matrix.getRow(2)[0], tf2_matrix.getRow(2)[1],
@@ -124,7 +125,13 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
         return;
       }
       autoaim_sys_interfaces::msg::Armor odom_armor;
-      std::vector<cv::Mat> rvecs, tvecs;
+      std::vector<cv::Mat> rvecs, tvecs,r_vec_ros, t_vec_ros;
+
+      const cv::Mat REP103_2_OpenCV = (cv::Mat_<double>(3, 3) << 
+      0, -1,  0,
+      0,  0, -1,
+      1,  0,  0);
+
       for (const auto& camera_pose : camera_armor.ippe_poses)
       {  
         const auto& q = camera_pose.orientation;
@@ -140,21 +147,28 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
         cv::Rodrigues(cv_rot, rvec);
 
         const auto& p = camera_pose.position;
-        cv::Mat tvec = (cv::Mat_<double>(3, 1) << p.x, p.y, p.z);
-        rvecs.push_back(rvec);
-        tvecs.push_back(tvec);
+        cv::Mat tvec = (cv::Mat_<double>(3, 1) << p.x* 1.0e3, p.y* 1.0e3, p.z* 1.0e3);
+        cv::Mat tvec_ros = (cv::Mat_<double>(3, 1) << p.x, p.y, p.z);
+        rvecs.push_back(REP103_2_OpenCV * rvec); //opencv坐标系
+        tvecs.push_back(REP103_2_OpenCV * tvec);
+
+        r_vec_ros.push_back(rvec); //ros坐标系
+        t_vec_ros.push_back(REP103_2_OpenCV * tvec);
 
       } 
       sortPnPResult(camera_armor,rvecs, tvecs); 
-      cv::Mat rmat;
+      cv::Mat rmat,rmat_ros;
       cv::Rodrigues(rvecs[0], rmat);
+      cv::Rodrigues(r_vec_ros[0], rmat_ros);
 
       Eigen::Matrix3d R = utils::cvToEigen(rmat);
+      Eigen::Matrix3d R_ros = utils::cvToEigen(rmat_ros);
       Eigen::Vector3d t = utils::cvToEigen(tvecs[0]); 
+      Eigen::Vector3d t_ros = utils::cvToEigen(t_vec_ros[0]); 
 
       double armor_roll =
-        rotationMatrixToRPY(R_gimbal_camera_ * R)[0] * 180 / M_PI;
-
+        rotationMatrixToRPY(R_camera_gimbal * R)[0] * 180 / M_PI;
+      //存储3D点和2D点  
       std::vector<cv::Point3f> obj_pts;
       for (const auto& pt : camera_armor.object_points) 
       {
@@ -171,25 +185,55 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
           for (int j = 0; j < 3; ++j)
               K(i, j) = camera_info_.camera_matrix.at<double>(i, j);
       
-      Eigen::Matrix3d  R_test = imu_to_camera_ * R;
-      auto rpy = rotationMatrixToRPY(R_test);
-      double yaw_test = rpy[2];
-      odom_armor.r_angle = static_cast<float>(yaw_test);
-      if(armor_roll < 15)
+      Eigen::Matrix3d  R_imu_opencv = camera_to_imu_ * R;
+      Eigen::Matrix3d  R_imu_ros = camera_to_imu_ * R_ros;
+
+      Eigen::Matrix3d R_again = pnp_solver_-> solveBa(camera_armor,t,R_ros,camera_to_imu_,obj_pts,img_pts,K) ;
+      cv::Mat R_again_cv(3, 3, CV_64F);
+      R_again_cv = utils::eigenToCv(R_again);
+      tf2::Matrix3x3 tf2_rot_mat(
+        R_again_cv .at<double>(0, 0), R_again_cv .at<double>(0, 1), R_again_cv .at<double>(0, 2),
+        R_again_cv .at<double>(1, 0), R_again_cv .at<double>(1, 1), R_again_cv .at<double>(1, 2),
+        R_again_cv .at<double>(2, 0), R_again_cv .at<double>(2, 1), R_again_cv .at<double>(2, 2));
+      tf2::Quaternion tf2_quaternion;
+      tf2_rot_mat.getRotation(tf2_quaternion);
+
+      geometry_msgs::msg::PoseStamped camera_frame_pose;
+      camera_frame_pose.header = camera_units->header;
+      camera_frame_pose.pose.orientation = tf2::toMsg(tf2_quaternion);
+      camera_frame_pose.pose.position = camera_armor.pose.position;
+
+      geometry_msgs::msg::PoseStamped odom_frame_pose;
+      odom_frame_pose.header.stamp = camera_units->header.stamp;
+      odom_frame_pose.header.frame_id = target_frame_;
+
+      try
       {
-        R = pnp_solver_-> solveBa(camera_armor,t,R,imu_to_camera_,obj_pts,img_pts,K) ;
-        auto rpy1 = rotationMatrixToRPY(R);
-        double yaw = rpy1[2];
-        odom_armor.l_angle = static_cast<float>(yaw);
+        tf2_buffer_->transform(camera_frame_pose, odom_frame_pose, target_frame_);
       }
+      catch (const tf2::TransformException &ex)
+      {
+        RCLCPP_WARN(this->get_logger(), "TF2 Transform Failure: %s.", ex.what());
+      }
+      catch (...)
+      {
+        RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
+      }
+      odom_armor.pose = odom_frame_pose.pose;
       odom_unit.armors.emplace_back(odom_armor);
       }
-    
     }
+
+    if (odom_units.units.empty())
+    {
+      RCLCPP_WARN(this->get_logger(), "Odom Units is empty.");
+      return;
+    }
+
     pub_odom_units_->publish(odom_units);
-   }
+  }
 }
-//因为相机节点发送的内参矩阵在自瞄系统过程中不会发生变化所以不需要在更新tf树的同时更新相机参数
+
 void BaSolver::cameraInfoCallback(
   const sensor_msgs::msg::CameraInfo::ConstSharedPtr & camera_info_msg)
 {
@@ -203,12 +247,12 @@ void BaSolver::cameraInfoCallback(
   camera_info_.camera_matrix.at<double>(2, 1) = camera_info_msg->k[7];
   camera_info_.camera_matrix.at<double>(2, 2) = camera_info_msg->k[8];
   camera_info_.dist_coeffs  = camera_info_msg->d;
-  // solve_->update(camera_info_.camera_matrix, camera_info_.dist_coeffs);
   camera_info_.image_height = camera_info_msg->height;
   camera_info_.image_width  = camera_info_msg->width;
 }
-
-Eigen::Vector3d BaSolver::rotationMatrixToRPY(const Eigen::Matrix3d &R) {
+//四元数转换欧拉角
+Eigen::Vector3d BaSolver::rotationMatrixToRPY(const Eigen::Matrix3d &R) 
+{
   // Transform to camera frame
   Eigen::Quaterniond q(R);
   // Get armor yaw
@@ -217,11 +261,15 @@ Eigen::Vector3d BaSolver::rotationMatrixToRPY(const Eigen::Matrix3d &R) {
   tf2::Matrix3x3(tf_q).getRPY(rpy[0], rpy[1], rpy[2]);
   return rpy;
 }
-
+//先验用来选择正确的旋转向量
 void BaSolver::sortPnPResult(const autoaim_sys_interfaces::msg::Armor &camera_armor,std::vector<cv::Mat> &rvecs,std::vector<cv::Mat> &tvecs) const 
 {
   constexpr float PROJECT_ERR_THRES = 3.0;
-
+  const cv::Mat OpenCV_2_REP103 = (cv::Mat_<double>(3,3)
+      << 0,0,1,
+        -1,0,0,
+         0,-1,0);
+  Eigen::Matrix3d R_ros = utils::cvToEigen(OpenCV_2_REP103);
   // 获取这两个解
   cv::Mat &rvec1 = rvecs.at(0);
   cv::Mat &tvec1 = tvecs.at(0);
@@ -238,8 +286,8 @@ void BaSolver::sortPnPResult(const autoaim_sys_interfaces::msg::Armor &camera_ar
   Eigen::Matrix3d R2 = utils::cvToEigen(R2_cv);
 
   // 计算云台系下装甲板的RPY角
-  auto rpy1 = rotationMatrixToRPY(R_gimbal_camera_ * R1);
-  auto rpy2 = rotationMatrixToRPY(R_gimbal_camera_ * R2);
+  auto rpy1 = rotationMatrixToRPY(R_camera_gimbal * R_ros * R1);
+  auto rpy2 = rotationMatrixToRPY(R_camera_gimbal * R_ros * R2);
 
   // 提取三维点
   std::vector<cv::Point3f> obj_pts;
@@ -280,8 +328,8 @@ void BaSolver::declareParams()
     using P = rclcpp::ParameterValue;
 
     const ParamsMap params{
-      {"sub_camera_units_topic_name",           P("/autoaim/camera/units")},
-      {"pub_odom_units_topic_name",             P("/autoaim/odom/units")},
+      {"sub_camera_units_topic_name",           P("/recognition_package/autoaim/camera/units")},
+      {"pub_odom_units_topic_name",             P("/ba/odom/units")},
       {"source_frame",                          P("camera_frame")},
       {"target_frame",                          P("odom_frame")},
     };

@@ -36,6 +36,7 @@
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/transform.hpp>
 #include <std_msgs/msg/float64.hpp>
+#include <sensor_msgs/msg/camera_info.hpp>
 
 #include "autoaim_sys_interfaces/msg/units.hpp"
 #include "geometry_msgs/msg/point_stamped.hpp"
@@ -67,12 +68,16 @@ private:
     size_t image_height = 1280;
   };
 
+  struct EulerAngle
+  {
+    double roll;
+    double pitch;
+    double yaw;
+  };
+
   void cameraInfoCallback(const sensor_msgs::msg::CameraInfo::ConstSharedPtr & camera_info_msg);
   void sortPnPResult(const autoaim_sys_interfaces::msg::Armor &camera_armor,std::vector<cv::Mat> &rvecs,std::vector<cv::Mat> &tvecs) const;
   static Eigen::Vector3d rotationMatrixToRPY(const Eigen::Matrix3d &R);
-
-  void declareParams();
-  void loadParams();
 
   rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr               sub_camera_info_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr            pub_odom_units_;
@@ -81,19 +86,30 @@ private:
   message_filters::Subscriber<autoaim_sys_interfaces::msg::Units>             units_sub_{};
   std::shared_ptr<tf2_ros::MessageFilter<autoaim_sys_interfaces::msg::Units>> tf2_filter_{nullptr};
   std::unique_ptr<PnPSolver> pnp_solver_;
-  Eigen::Matrix3d imu_to_camera_;
+  Eigen::Matrix3d camera_to_imu_;
 
   std::string source_frame_;
   std::string target_frame_;
   CameraInfo   camera_info_   {};                           /**< 相机参数 */
   std::string sub_camera_info_topic_name_            = "/camera/front/camera_info";
 
-  Eigen::Matrix3d R_gimbal_camera_;
+  Eigen::Matrix3d R_camera_gimbal;
 public:
   explicit BaSolver(const rclcpp::NodeOptions& options);
   ~BaSolver() = default;
 
+  inline EulerAngle Quaterniond2EulerAngle(const geometry_msgs::msg::Quaternion& q)
+  {
+    // Get armor yaw
+    tf2::Quaternion tf_q;
+    tf2::fromMsg(q, tf_q);
+    double roll, pitch, yaw;
+    tf2::Matrix3x3(tf_q).getRPY(roll, pitch, yaw);
+    return {roll, pitch, yaw};
+  }
   void unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstSharedPtr& camera_units);
+  void declareParams();
+  void loadParams();
 };
 }
 }
