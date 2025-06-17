@@ -219,6 +219,35 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
       {
         RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
       }
+
+      for (const auto& camera_pose : camera_armor.ippe_poses)
+      {
+        geometry_msgs::msg::PoseStamped camera_frame_pose;
+        camera_frame_pose.header = camera_units->header;
+        camera_frame_pose.pose = camera_pose;
+
+        geometry_msgs::msg::PoseStamped odom_frame_pose;
+        odom_frame_pose.header.stamp = camera_units->header.stamp;
+        odom_frame_pose.header.frame_id = target_frame_;
+
+        try
+        {
+          tf2_buffer_->transform(camera_frame_pose, odom_frame_pose, target_frame_);
+        }
+        catch (const tf2::TransformException &ex)
+        {
+          RCLCPP_WARN(this->get_logger(), "TF2 Transform Failure: %s.", ex.what());
+        }
+        catch (...)
+        {
+          RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
+        }
+
+        odom_armor.ippe_poses.emplace_back(odom_frame_pose.pose);
+      }
+
+      odom_armor.label = camera_armor.label;
+      odom_armor.size = camera_armor.size;
       odom_armor.pose = odom_frame_pose.pose;
       odom_unit.armors.emplace_back(odom_armor);
       }
