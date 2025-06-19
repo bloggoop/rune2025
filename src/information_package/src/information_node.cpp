@@ -7,6 +7,8 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
 : Node("information_node", options)
 {
   RCLCPP_INFO(this->get_logger(), "Information Node start...");
+  RCLCPP_WARN(this->get_logger(), "ROBOT ID is %s", getEnumValueNameString<ROBOT_TYPE>().c_str());
+
   RCLCPP_INFO(this->get_logger(), "Update Params...");
   declareParams();
   checkParams();
@@ -35,6 +37,17 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
     std::make_shared<AsyncParametersClientModify>(this, "/rune/prediction_node");
   camera_param_client_modify_ =
     std::make_shared<AsyncParametersClientModify>(this, "camera_frame");
+  
+  if constexpr (ROBOT_TYPE == RobotType::Sentry)
+  {
+    back_reco_param_client_modify_ =
+      std::make_shared<AsyncParametersClientModify>(this, "/back_recognition");
+    left_reco_param_client_modify_ =
+      std::make_shared<AsyncParametersClientModify>(this, "/left_recognition");
+    right_reco_param_client_modify_ =
+      std::make_shared<AsyncParametersClientModify>(this, "/right_recognition");
+  }
+  
   pub_invincible_state_ = 
     this->create_publisher<autoaim_sys_interfaces::msg::InvincibleState>("/information/invincible_state", rclcpp::SensorDataQoS());
   debug_dt_ =

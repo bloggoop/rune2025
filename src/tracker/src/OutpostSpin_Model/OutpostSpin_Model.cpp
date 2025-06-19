@@ -132,7 +132,7 @@ void OutpostSpin_Model::unitsCallback
       const auto& o = min_dist_armor->pose.orientation;
       const double armor_alpha = Quaterniond2EulerAngle(o).yaw;
       EKF::VectorX x0;
-      x0 << p.x, 0, p.y, 0, p.z, armor_alpha, 0.8*M_PI, 0.2765;
+      x0 << p.x, 0, p.y, 0, p.z, armor_alpha, 0.0, 0.2765;
       unit_tracker.last_yaw = armor_alpha;
       
       if (!unit_tracker.ekf)

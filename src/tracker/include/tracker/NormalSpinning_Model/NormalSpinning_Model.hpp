@@ -47,6 +47,7 @@
 #include "autoaim_sys_interfaces/msg/tracked_units.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_spinning_unit.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_spinning_units.hpp"
+#include "autoaim_sys_interfaces/msg/normal_spinning_tracker_debug.hpp"
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 #include "tf2_ros/buffer.h"
@@ -132,6 +133,9 @@ private:
   // Publisher
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr        pub_odom_units_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>::SharedPtr pub_odom_tracked_units_;
+  // Debug Publisher
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::NormalSpinningTrackerDebug>::SharedPtr pub_debug_msg_;
+  autoaim_sys_interfaces::msg::NormalSpinningTrackerDebug debug_msg_;
 
 public:
   explicit NormalSpinning_Model(const rclcpp::NodeOptions& options);

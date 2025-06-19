@@ -428,18 +428,18 @@ void FireControlNode::controlGimbalCallback()
     // 根据使用的Tracker模型进行火控
     if (model_type == TrackerModelType::SPINNING_MODEL)
     { 
-      double aim_armor_yaw;
+      double aim_armor_yaw{};
       if(shoot_params_.is_trajectory)
       {
         const auto spinning_trajectory_target = get_yaw(this->now()); // TODO: 有问题
-        target_gimbal_orientation.pitch =spinning_trajectory_target.aim_pitch;
-        target_gimbal_orientation.yaw =spinning_trajectory_target.aim_yaw;
+        target_gimbal_orientation.pitch = spinning_trajectory_target.aim_pitch;
+        target_gimbal_orientation.yaw = spinning_trajectory_target.aim_yaw;
         aim_armor_yaw = spinning_trajectory_target.aim_yaw;
       }
       else
       {
-        target_gimbal_orientation.pitch=spinning_target.aim_pitch;
-        target_gimbal_orientation.yaw =spinning_target.aim_yaw;
+        target_gimbal_orientation.pitch = spinning_target.aim_pitch;
+        target_gimbal_orientation.yaw = spinning_target.aim_yaw;
         aim_armor_yaw = spinning_target.aim_yaw;
       }
 
@@ -462,6 +462,9 @@ void FireControlNode::controlGimbalCallback()
           target_gimbal_orientation.yaw = target_gimbal_orientation.yaw;
         }
       }
+
+      target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+      target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
 
       const EulerAngle gimbal_orientation_range = getAllowableRange(
         aim_target_horizontal_dist,
@@ -494,7 +497,7 @@ void FireControlNode::controlGimbalCallback()
 
       
       shoot_params_.gimbal_follow_target = (std::abs(spinning_target.hit_state.dtheta) > shoot_params_.spinning_speed_threshold) ? false : true;
-      if(!shoot_params_.is_trajectory)
+      if (!shoot_params_.is_trajectory)
       {
         target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
       }
@@ -646,6 +649,9 @@ void FireControlNode::controlGimbalCallback()
     fire_command = FireCommand::CEASE_FIRE;
 
     send_packet.shoot_frequency = static_cast<uint8_t>(4);
+
+    target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+    target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
   }
   else
   {
@@ -653,8 +659,6 @@ void FireControlNode::controlGimbalCallback()
     return;
   }
 
-  target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-  target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
   
   {  // debug
     debug_msg_.expect_yaw = rad2deg(target_gimbal_orientation.yaw);
@@ -714,8 +718,8 @@ void FireControlNode::controlGimbalCallback()
   
   send_packet.yaw = static_cast<float>(target_gimbal_orientation.yaw);
   send_packet.pitch = static_cast<float>(target_gimbal_orientation.pitch);
-  send_packet.health_check = 1;
-  send_packet.target_state = 1;
+  send_packet.health_check = 1U;
+  send_packet.target_state = (model_type == TrackerModelType::CV_MODEL) ? 1U : 2U;
   send_packet.target_label = id_lock_ + 1U;
 
   // debug show on 操作手客户端
@@ -766,6 +770,7 @@ void FireControlNode::feelGimbalCallback()
     bool is_empty = true;
     for (const auto& unit : units.units) {
       if (unit.armors.empty()) continue;
+      if ("Outpost" == unit.unit_type) continue;
 
       is_empty = false;
       break;
@@ -1008,6 +1013,7 @@ void FireControlNode::tracked_spinning_unitsCallback(
   
   if (shoot_params_.is_trajectory)
   {
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000, "Trajectory Planning had error, please stop use");
     try
     {
       load_spin_units(tracked_units);
