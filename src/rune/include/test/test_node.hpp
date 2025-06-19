@@ -38,7 +38,7 @@ private:
   struct Impl_;
   std::unique_ptr<Impl_> impl_;
 
-  void Publish(void);
+  void PublishFrameAndCam(void);
 };
 }  // namespace rm
 

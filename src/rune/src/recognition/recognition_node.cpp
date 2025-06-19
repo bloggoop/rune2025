@@ -227,6 +227,7 @@ void RecognitionNode::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr 
       r_mat.at<double>(1, 0), r_mat.at<double>(1, 1), r_mat.at<double>(1, 2),
       r_mat.at<double>(2, 0), r_mat.at<double>(2, 1), r_mat.at<double>(2, 2)
       );
+    
     tf2::Quaternion tf2_quaternion;
     tf2_rot_mat.getRotation(tf2_quaternion);
     fanblade_msg.quaternion.orientation = tf2::toMsg(tf2_quaternion);

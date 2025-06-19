@@ -70,7 +70,7 @@ private:
   RuneStatue rune_statue_;
   RuneRotationStatue rune_rotation_statue_;
 
-  const double bullet_speed_ = 28.1;   /**< 弹速*/
+  const double bullet_speed_ = 22.8;   /**< 弹速*/
   const double rune_radius_ = 700.0;   /**< 能量机关半径（mm）*/
   double bullet_fly_time_ = 0.0;       /**< 预测时间（子弹飞行时间）*/
   uint8_t error_prediction_count_ = 0; /**< 预测错误计数*/
@@ -117,6 +117,14 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pre_x_{nullptr};
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pre_y_{nullptr};
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pre_z_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> pre_angle_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> now_angle_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_fanblade_x_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_fanblade_y_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_fanblade_z_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_R_x_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_R_y_pub_{nullptr};
+  std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> odom_R_z_pub_{nullptr};
 
   /**
    * @brief The fan blade pose is inferred from the predicted Angle

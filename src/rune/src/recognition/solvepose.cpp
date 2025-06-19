@@ -61,7 +61,6 @@ void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
   {
     throw std::runtime_error("camera_matrix or dist_coeffs is empty.");
   }
-
   // 解算目标位姿
   if (cv::solvePnP(object_points,
                    image_points,

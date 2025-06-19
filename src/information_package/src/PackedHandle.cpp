@@ -196,28 +196,46 @@ void InformationNode::HandleUploadCMD_6(const rclcpp::Time& receive_stamp, const
   q.setRPY(
     0.0,
     receive_packet.pitch_motor_angle,
-    receive_packet.yaw_motor_angle);
+    -receive_packet.yaw_motor_angle);
   q.normalize();
   t.transform.rotation = tf2::toMsg(q);
 
   t.transform.translation.x = 0.0;
   t.transform.translation.y = 0.0;
-  t.transform.translation.z = -0.2;
+  t.transform.translation.z = -0.1765;
   tf2_broadcaster_->sendTransform(t);
 }
 
 void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
 {
-  const std::string autoaim_mode_str = autoaim_mode_map_.at(autoaim_mode);
+  std::string autoaim_mode_str = autoaim_mode_map_.at(autoaim_mode);
+
+  // Protect
+  if constexpr (ROBOT_TYPE == RobotType::Hero)
+  {
+    if (autoaim_mode_str == "small" || autoaim_mode_str == "big")
+    {
+      autoaim_mode_str = "autoaim";
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 1000,
+        "The ROBOT_TYPE is Hero, but get autoaim_mode is %s, use autoaim", autoaim_mode_str.c_str());
+    }
+  }
+
   const int reco_status = (autoaim_mode_str == "autoaim" || autoaim_mode_str == "normal") ? 1 : 0;
   // RCLCPP_INFO(this->get_logger(), "Autoaim mode: %s", autoaim_mode.c_str());
   fc_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
-  rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
+
+  if constexpr (ROBOT_TYPE != RobotType::Hero)
+  {
+    rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
+    rune_openvino_param_client_modify_->set_parameters({
+      rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1)});
+  }
+
   reco_param_client_modify_->set_parameters({
     rclcpp::Parameter("NodeStatus", reco_status)});
-  rune_reco_param_client_modify_->set_parameters({
-    rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1)});
-
+  
   const double autoaim_expo = this->get_parameter("autoaim_expo").as_double();
   const double autoaim_gain = this->get_parameter("autoaim_gain").as_double();
   const double rune_expo = this->get_parameter("rune_expo").as_double();
@@ -230,23 +248,41 @@ void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
 void InformationNode::modifyMyTeamColor(uint8_t my_team_color)
 {
   // Change Fire Control Params
+  rclcpp::Parameter param{};
   if (my_team_color == RED_TEAM)
   {
-    reco_param_client_modify_->set_parameters({
-      rclcpp::Parameter("lightbar_color", "Blue")});
-    rune_reco_param_client_modify_->set_parameters({
-      rclcpp::Parameter("lightbar_color", "Blue")});
+    param = rclcpp::Parameter("lightbar_color", "Blue");
   }
   else if (my_team_color == BLUE_TEAM)
   {
-    reco_param_client_modify_->set_parameters({
-      rclcpp::Parameter("lightbar_color", "Red")});
-    rune_reco_param_client_modify_->set_parameters({
-      rclcpp::Parameter("lightbar_color", "Red")});
+    param = rclcpp::Parameter("lightbar_color", "Red");
   }
   else
   {
     RCLCPP_ERROR(this->get_logger(), "Unknown team color: %x", my_team_color);
+    return;
+  }
+
+  reco_param_client_modify_->set_parameters({param});
+
+  if constexpr (ROBOT_TYPE != RobotType::Hero)
+  {
+    rune_openvino_param_client_modify_->set_parameters({param});
+  }
+
+
+  if constexpr (ROBOT_TYPE == RobotType::Sentry)
+  {
+    if (back_reco_param_client_modify_ || left_reco_param_client_modify_ || right_reco_param_client_modify_)
+    {
+      back_reco_param_client_modify_->set_parameters({param});
+      left_reco_param_client_modify_->set_parameters({param});
+      right_reco_param_client_modify_->set_parameters({param});
+    }
+    else
+    {
+      RCLCPP_ERROR(get_logger(), "One or more of the Sentry Feel Reco Param Client Modifys is nullptr");
+    }
   }
 }
 void InformationNode::modifyParameters(uint8_t AllowToAttackOutpost,uint8_t AllowToAttackEngineer)

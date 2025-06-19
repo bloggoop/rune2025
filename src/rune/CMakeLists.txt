@@ -15,6 +15,9 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # find dependencies
 find_package(ament_cmake_auto REQUIRED)
 find_package(Ceres REQUIRED)
+find_package(OpenCV REQUIRED)
+find_package(OpenVINO REQUIRED)
+find_package(yaml-cpp REQUIRED)
 ament_auto_find_build_dependencies()
 
 if(BUILD_TESTING)
@@ -30,6 +33,17 @@ if(BUILD_TESTING)
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
 endif()
+
+ament_auto_add_library(OpenVINO_rune SHARED
+DIRECTORY src/OpenVINO)
+target_include_directories(OpenVINO_rune PUBLIC ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(OpenVINO_rune
+${OpenCV_LIBS} openvino::runtime)
+
+rclcpp_components_register_node(OpenVINO_rune
+PLUGIN rune::OpenVINO_node
+EXECUTABLE OpenVINO_rune_module
+)
 
 ament_auto_add_library(recognition_node SHARED
   DIRECTORY src/recognition)
@@ -69,7 +83,9 @@ rclcpp_components_register_node(tracker_node
 
 ament_auto_add_library(test_node SHARED
   DIRECTORY src/test)
-target_include_directories(test_node PUBLIC ${OpenCV_INCLUDE_DIRS})
+target_include_directories(test_node PUBLIC ${OpenCV_INCLUDE_DIRS} )
+target_link_libraries(test_node
+  yaml-cpp)
 rclcpp_components_register_node(test_node
     PLUGIN rune::TestNode
     EXECUTABLE test_module
@@ -79,6 +95,7 @@ rclcpp_components_register_node(test_node
 
 ament_auto_package(
   INSTALL_TO_SHARE
+  models
   config
   launch
 )

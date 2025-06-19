@@ -21,6 +21,7 @@ FireControlNode::updateParams()
   shoot_params_.shoot_delay_time           = this->get_parameter("shoot_delay_time").as_double();
   shoot_params_.serial_delay_time          = this->get_parameter("serial_delay_time").as_double();
   shoot_params_.gimbal_follow_target       = this->get_parameter("gimbal_follow_target").as_bool();
+  shoot_params_.is_trajectory              = this->get_parameter("is_trajectory").as_bool();
   shoot_params_.spinning_speed_threshold   = this->get_parameter("spinning_speed_threshold").as_double();
   shoot_params_.keep_look_time             = this->get_parameter("keep_look_time").as_double();
   shoot_params_.yaw_allow_ratio            = this->get_parameter("yaw_allow_ratio").as_double();
@@ -48,6 +49,7 @@ FireControlNode::declareParams()
 
     const ParamsMap params{
       {"autoaim_mode",               P("normal")},
+      {"is_trajectory",              P{true}},
       {"enemy_sentry_invincible",    P(true)},
       {"allow_attack_outpost",       P(true)},
       {"allow_attack_engineer",      P(true)},
@@ -79,6 +81,7 @@ FireControlNode::declareParams()
     };
 
     declare_parameters("", params);
+
   }
   catch (const std::runtime_error& e)
   {

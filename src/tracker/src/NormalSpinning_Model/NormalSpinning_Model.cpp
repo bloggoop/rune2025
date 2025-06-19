@@ -42,7 +42,10 @@ NormalSpinning_Model::NormalSpinning_Model(const rclcpp::NodeOptions& options)
     this->create_publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>(
       pub_odom_tracked_units_topic,
       10);
-
+  pub_debug_msg_ =
+    this->create_publisher<autoaim_sys_interfaces::msg::NormalSpinningTrackerDebug>(
+      "/debug/tracker/normal_spinning_model",
+      10);
   // Init Tracker
   const double chi_square_threshold = this->get_parameter("normal_spinning_model_chi_square_threshold").as_double();
   for (auto& unit_tracker : unit_trackers_)
@@ -227,6 +230,23 @@ void NormalSpinning_Model::unitsCallback
         const int pair_id = (unit_tracker.switch_count % 2 == 0) ? 0 : 1;
         unit_tracker.ekf->update(EKF::Measure(pair_id), Z);
         // RCLCPP_INFO(this->get_logger(), "count: %d", unit_tracker.lkf->ChiSquare_err_count());
+
+        // Debug
+        {
+          debug_msg_.header = odom_units->header;
+          debug_msg_.observe_theta = alpha;
+          auto model = unit_tracker.ekf->Xe();
+          auto r = (pair_id == 0) ? model[EKF::Predict::R1] : model[EKF::Predict::R2];
+          auto z = (pair_id == 0) ? model[EKF::Predict::Z] : model[EKF::Predict::Z] + model[EKF::Predict::pZ];
+          auto theta = EKF::matchAlpha(
+            model[EKF::Predict::ALPHA],
+            std_rad(Quaterniond2EulerAngle(oo).yaw));
+          debug_msg_.observe_x = model[EKF::Predict::X] - r * std::cos(theta);
+          debug_msg_.observe_y = model[EKF::Predict::Y] - r * std::sin(theta);
+          debug_msg_.observe_z = z;
+
+          pub_debug_msg_->publish(debug_msg_);
+        }
       }
     }
     
