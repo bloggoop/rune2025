@@ -1,10 +1,17 @@
 #include "fire_control_package/fire_control_node.hpp"
+#include "fire_control_package/bullet_solve.hpp"
 
 namespace rm
 {
 void
 FireControlNode::updateParams()
 {
+  bullet_params.bullet_v                   = this->get_parameter("bullet_v").as_double();
+  bullet_params.bullet_m                   = this->get_parameter("bullet_m").as_double();
+  bullet_params.bullet_r                   = this->get_parameter("bullet_r").as_double();
+  bullet_params.g                          = this->get_parameter("g").as_double();
+  bullet_params.rho                        = this->get_parameter("rho").as_double();
+  bullet_params.mu                         = this->get_parameter("mu").as_double();
   autoaim_mode_                            = this->get_parameter("autoaim_mode").as_string();
   enemy_sentry_invincible_                 = this->get_parameter("enemy_sentry_invincible").as_bool();
   allow_attack_outpost_                    = this->get_parameter("allow_attack_outpost").as_bool();
@@ -37,6 +44,7 @@ FireControlNode::updateParams()
   shoot_params_.change_threshold_down      = this->get_parameter("change_threshold_down").as_int();
   shoot_params_.speed_threshold_up         = this->get_parameter("speed_threshold_up").as_double();
   shoot_params_.speed_threshold_down       = this->get_parameter("speed_threshold_down").as_double();
+  bullet_solve_ = std::make_shared<rm::BulletSolve<double, true, false>>(bullet_params);
 }
 
 void
@@ -48,6 +56,12 @@ FireControlNode::declareParams()
     using P = rclcpp::ParameterValue;
 
     const ParamsMap params{
+      {"bullet_v",                   P{16.0}},
+      {"bullet_m",                   P{0.04}},
+      {"bullet_r",                   P{0.02}},
+      {"g",                          P{9.81}},
+      {"rho",                        P{1.225}},
+      {"mu",                         P{0.47}},
       {"autoaim_mode",               P("normal")},
       {"is_trajectory",              P{true}},
       {"enemy_sentry_invincible",    P(true)},
