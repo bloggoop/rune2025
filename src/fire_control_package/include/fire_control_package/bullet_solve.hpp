@@ -58,13 +58,11 @@ public:
   {
     sectional_area_ = PI * params_.bullet_r * params_.bullet_r;
     update_drag_force_k();
-    // std::cout<< sectional_area_ <<std::endl;
   }
 
   void update_drag_force_k() noexcept
   {
-    drag_force_k_ = HALF * params_.rho * sectional_area_ * params_.mu;
-    // std::cout<< drag_force_k_<<std::endl;    
+    drag_force_k_ = HALF * params_.rho * sectional_area_ * params_.mu;  
   }
 
   void set_bullet_r(const auto& bullet_r) noexcept
@@ -116,11 +114,8 @@ public:
       const auto drag_force = drag_force_k_ * (v * v);
       const auto ax = -drag_force * vp.x() / (params_.bullet_m * v);
       const auto ay = -params_.g - (drag_force * vp.y() / (params_.bullet_m * v));
-      
-
+    
       return State{vp.x(), vp.y(), ax, ay};
-
-
       
     };
     constexpr T a21 = 1.0/4.0;
@@ -189,9 +184,7 @@ public:
       else {
 
         if (start_iter_state[1] < target_p.y() - deviation) {
-          
           return {start_iter_state, bullet_flight_time}; 
-          
         }
       }
         dt = Second{best_dt};
@@ -234,7 +227,6 @@ public:
     if constexpr (IS_DEBUG) {
       target_p_ = target_p;
       auto& [atx, aty] = iter_data_;
-      // plt::plot(atx, aty);
     }
 
     const auto y_err = current_state[1] - target_p.y();
@@ -301,9 +293,6 @@ public:
     }
 
     if (theta > PI_2 || std::isnan(theta)) {
-
-    // std::cerr << "theta search out of range: " << theta << "\n";
-
     return std::nullopt;  // 无解
 }
 
@@ -330,20 +319,6 @@ public:
   {
     if constexpr (IS_DEBUG) {
       const auto& [atx, aty] = iter_data();
-    //   plt::plot(atx, aty, "b.");
-    //   plt::plot(std::vector{target_p_.x()}, std::vector{target_p_.y()}, "r.");
-    //   plt::plot(std::vector{0}, std::vector{0}, "r.");
-    //   // plt::show();
-    //   plt::save("./res.png");
-    //   plt::close();
-    // plt::figure();
-    // plt::plot(dt_log_, "g-");
-    // plt::title("Adaptive Time Step per Iteration");
-    // plt::ylabel("dt (s)");
-    // plt::xlabel("Step Index");
-    // plt::grid(true);
-    // plt::save("./dt_plot.png");
-    // plt::close();
     }
   }
 
@@ -368,17 +343,3 @@ private:
 };
 }
 #endif //BULLET_SOLVE_BULLET_SOLVE_HPP
-
-//当弹丸的质量过小，会出现阻力相对过大，导致触发drop，calcIter提前停止搜索。（实际情况一般不会出现）
-//解决向下发射的弹道问题（已解决，增加对于target_p.y的正负判断，并且都要取适当偏移值）
-//遇到target.x的距离过大或者bullet_m过小，会提前坠落，不需要根据y的正负修改prior_theta，就可以实现theta不收敛，从而退出theta的计算
-// //震荡问题：在输出日志中可以看到，theta值在迭代过程中在两个非常接近的值之间来回震荡。这表明计算中存在稳定性问题。
-// 收敛条件：代码使用的收敛条件是std::abs(y_err) < 0.001，但是由于theta调整的方式，当误差接近阈值时，会导致来回震荡。
-// theta调整策略：当前的theta调整使用公式theta_add = -(y_err) * deg2rad(60) / std::abs(target_p.x())，这个公式在某些情况下可能会导致过度调整。
-//可能的解决方案：1.动态theda调整策略，检测是否出现震荡。()、
-                // 2.放宽收敛条件（采用这个）
-//theda的搜索算法改为正常建模的牛顿
-//迭代法
-//加最大limited_add
-//we need the adjustment factor to make sure every time we search for the theta in a safe range, not reduce or increase too much and cause the oscilation.
-//还是用了动态theta调整这个策略，不用的话有些参数一改就跑起来出问题，屈服了。

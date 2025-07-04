@@ -206,8 +206,8 @@ def generate_launch_description():
         executable='static_transform_publisher',
         name='gimbal_to_camera',
         arguments=['--frame-id', 'gimbal_frame', '--child-frame-id', 'camera_frame',
-                   '--x', '-0.01657', '--y', '0.0', '--z', '-0.0433',
-                   '--roll', '0.0', '--pitch', '0.09554', '--yaw', '-0.00733']
+                   '--x', '0.0', '--y', '0.0', '--z', '0.0',
+                   '--qx', '0.0', '--qy', '0.0', '--qz', '0.0', '--qw', '1.0']
     )
     gimbal2VT = Node(
         package='tf2_ros',
@@ -240,13 +240,12 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
 
-
-            # ComposableNode(
-            #     package='bag_recorder',
-            #     plugin='rm::BagRecorder',
-            #     name='bag_recorder',
-            #     extra_arguments=[{'use_intra_process_comms': False}]
-            #     ),
+            ComposableNode(
+                package='bag_recorder',
+                plugin='rm::BagRecorder',
+                name='bag_recorder',
+                extra_arguments=[{'use_intra_process_comms': False}]
+                ),
 
             ComposableNode(
                 package='transform',
@@ -387,51 +386,51 @@ def generate_launch_description():
         package='rclcpp_components',
         executable='component_container',
         composable_node_descriptions=[
-            # ComposableNode(
-            #     package='recognition_package',
-            #     plugin='rm::RecognitionNode',
-            #     name='left_recognition',
-            #     parameters=[HIK_feel_rec_config, HIK_Left_Recognition_config, recognition_config, reco_sub_pub_topic_name],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
+            ComposableNode(
+                package='recognition_package',
+                plugin='rm::RecognitionNode',
+                name='left_recognition',
+                parameters=[HIK_feel_rec_config, HIK_Left_Recognition_config, recognition_config, reco_sub_pub_topic_name],
+                extra_arguments=[{'use_intra_process_comms': True}]
+                ),
             
-            # ComposableNode(
-            #     package='recognition_package',
-            #     plugin='rm::RecognitionNode',
-            #     name='right_recognition',
-            #     parameters=[HIK_feel_rec_config, HIK_Right_Recognition_config, recognition_config, reco_sub_pub_topic_name],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
+            ComposableNode(
+                package='recognition_package',
+                plugin='rm::RecognitionNode',
+                name='right_recognition',
+                parameters=[HIK_feel_rec_config, HIK_Right_Recognition_config, recognition_config, reco_sub_pub_topic_name],
+                extra_arguments=[{'use_intra_process_comms': True}]
+                ),
             
-            # ComposableNode(
-            #     package='recognition_package',
-            #     plugin='rm::RecognitionNode',
-            #     name='back_recognition',
-            #     parameters=[HIK_feel_rec_config, HIK_Back_Recognition_config, recognition_config, reco_sub_pub_topic_name],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
+            ComposableNode(
+                package='recognition_package',
+                plugin='rm::RecognitionNode',
+                name='back_recognition',
+                parameters=[HIK_feel_rec_config, HIK_Back_Recognition_config, recognition_config, reco_sub_pub_topic_name],
+                extra_arguments=[{'use_intra_process_comms': True}]
+                ),
             
-            # ComposableNode(
-            #     package='camera_bridge',
-            #     plugin='CameraBridge::HIK',
-            #     name='HIK_Right',
-            #     parameters=[HIL_feel_config, HIK_Right_config],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
-            # ComposableNode(
-            #     package='camera_bridge',
-            #     plugin='CameraBridge::HIK',
-            #     name='HIK_Left',
-            #     parameters=[HIL_feel_config, HIK_Left_config],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
-            # ComposableNode(
-            #     package='camera_bridge',
-            #     plugin='CameraBridge::HIK',
-            #     name='HIK_Back',
-            #     parameters=[HIL_feel_config, HIK_Back_config],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
+            ComposableNode(
+                package='camera_bridge',
+                plugin='CameraBridge::HIK',
+                name='HIK_Right',
+                parameters=[HIL_feel_config, HIK_Right_config],
+                extra_arguments=[{'use_intra_process_comms': True}]
+                ),
+            ComposableNode(
+                package='camera_bridge',
+                plugin='CameraBridge::HIK',
+                name='HIK_Left',
+                parameters=[HIL_feel_config, HIK_Left_config],
+                extra_arguments=[{'use_intra_process_comms': True}]
+                ),
+            ComposableNode(
+                package='camera_bridge',
+                plugin='CameraBridge::HIK',
+                name='HIK_Back',
+                parameters=[HIL_feel_config, HIK_Back_config],
+                extra_arguments=[{'use_intra_process_comms': True}]
+                ),
         ],
         output='both',
         on_exit=launch.actions.Shutdown(),
