@@ -35,6 +35,8 @@ FireControlNode::updateParams()
   shoot_params_.hight_shoot_dist           = this->get_parameter("hight_shoot_dist").as_double();
   shoot_params_.change_threshold_up        = this->get_parameter("change_threshold_up").as_int();
   shoot_params_.change_threshold_down      = this->get_parameter("change_threshold_down").as_int();
+  shoot_params_.speed_four_or_two_up       = this->get_parameter("speed_four_or_two_up").as_double();
+  shoot_params_.speed_four_or_two_down     = this->get_parameter("speed_four_or_two_down").as_double();
   shoot_params_.speed_threshold_up         = this->get_parameter("speed_threshold_up").as_double();
   shoot_params_.speed_threshold_down       = this->get_parameter("speed_threshold_down").as_double();
 }
@@ -76,6 +78,8 @@ FireControlNode::declareParams()
       {"hight_shoot_dist",           P(5.0)},
       {"change_threshold_up",        P{4}},
       {"change_threshold_down",      P{1}},
+      {"speed_four_or_two_up",       P(3.1*M_PI)},
+      {"speed_four_or_two_down",     P(3.0*M_PI)},
       {"speed_threshold_up",         P(2.094)},
       {"speed_threshold_down",       P(1.047)}
     };

@@ -159,8 +159,18 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
     rclcpp::Duration::from_seconds(
       result.bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time);
   result.aim_yaw = std::atan2(result.hit_state.y, result.hit_state.x);
-  double solving_speed = result.hit_state.x *( - result.hit_state.y /  result.hit_state.x * result.hit_state.dx + result.hit_state.dy) / (result.hit_state.x *result.hit_state.x + result.hit_state.y* result.hit_state.y);
-  result.speed = solving_speed ;
+
+  if (result.hit_state.x != 0 && (result.hit_state.x * result.hit_state.x + result.hit_state.y * result.hit_state.y) != 0) {
+    double solving_speed = result.hit_state.x * 
+      (-result.hit_state.y / result.hit_state.x * result.hit_state.dx + result.hit_state.dy) / 
+      (result.hit_state.x * result.hit_state.x + result.hit_state.y * result.hit_state.y);
+    result.speed = solving_speed;
+  } 
+  else 
+  {
+    RCLCPP_WARN(this->get_logger(), "Division by zero detected in solving_speed computation. Setting speed to 0.");
+    result.speed = 0;
+  }
   result.is_ok = true;
 
   return result;
@@ -221,7 +231,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       trackType == "ODWInfantry")
     {
 
-      if((std::abs(result.hit_state.dtheta) >= (shoot_params_.ranged_gimbal_follow_target ? 3.0 *M_PI: 3.1 *M_PI)) &&(std::abs(result.hit_state.dtheta) <= (shoot_params_.ranged_gimbal_follow_target ? 4.0 *M_PI: 3.9 *M_PI)))
+      if((std::abs(result.hit_state.dtheta) >= (shoot_params_.ranged_gimbal_follow_target ? shoot_params_.speed_four_or_two_down: shoot_params_.speed_four_or_two_up)) &&(std::abs(result.hit_state.dtheta) <= shoot_params_.spinning_speed_threshold))
       {
       armor_cnt = 2;
       armor[0] = getArmor(result.hit_state.theta,            result.hit_state.z1, result.hit_state.r1, result.now_state.theta);
@@ -339,9 +349,9 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     debug_msg_.aim_yaw = result.aim_armor_hit_state.theta;
   }
 
-  if((std::abs(result.aim_armor_hit_state.dtheta) >= (shoot_params_.ranged_gimbal_follow_target ? 1.7 *M_PI: 1.8 *M_PI)) &&(std::abs(result.aim_armor_hit_state.dtheta) <= 3.8*M_PI))
+  if((std::abs(result.aim_armor_hit_state.dtheta) <= shoot_params_.spinning_speed_threshold))
   { 
-    getGimbalyaw(aim_position, result);
+    getGimbalYaw(aim_position, result);
   }
   else 
   {
@@ -349,8 +359,23 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
   }
   const auto& s = result.aim_armor_hit_state;
-  double solving_speed =  aim_position.x() * (( - aim_position.y() / aim_position.x() * (result.aim_armor_hit_state.center_dx + s.r1 * sin(s.theta) *  result.aim_armor_hit_state.dtheta ) ) + (result.aim_armor_hit_state.center_dy- s.r1* cos(s.theta) *  result.aim_armor_hit_state.dtheta )  ) /((aim_position.x() * aim_position.x()) + (aim_position.y() * aim_position.y()));
-  result.speed = solving_speed ;
+  double x = aim_position.x();
+  double y = aim_position.y();
+  double denominator = x * x + y * y;
+
+  if (std::abs(x) > 1e-6 && std::abs(denominator) > 1e-6) 
+  {
+    double solving_speed = x * (
+      ( - y / x * (result.aim_armor_hit_state.center_dx + s.r1 * std::sin(s.theta) * result.aim_armor_hit_state.dtheta) )
+      + (result.aim_armor_hit_state.center_dy - s.r1 * std::cos(s.theta) * result.aim_armor_hit_state.dtheta)
+    ) / denominator;
+    result.speed = solving_speed;
+  } 
+  else 
+  {
+    RCLCPP_WARN(this->get_logger(), "Division by zero detected in solving_speed computation. Setting speed to 0.");
+    result.speed = 0;
+  }
 
   // 计算该装甲板朝向与射击路线的角度
   Eigen::Vector2d tarVec(result.aim_armor_hit_state.center_x, result.aim_armor_hit_state.center_y);
@@ -366,7 +391,6 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       result.bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time);
 
   result.relativeAngle = rltA;
-  result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
   return result;
 }
 FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
@@ -1916,7 +1940,7 @@ void FireControlNode::updateTargetFromSpinningModel(const FireControlNode::SpinR
   send_packet.yaw_speed = static_cast<float>(spinning_target.speed);
 }
 
-void FireControlNode::getGimbalyaw(const Eigen::Vector3d &aim_position,SpinResultUnit &result)
+void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position,SpinResultUnit &result)
 { 
   shoot_params_.ranged_gimbal_follow_target = true;
   Eigen::Vector2d center(result.hit_state.center_x, result.hit_state.center_y);

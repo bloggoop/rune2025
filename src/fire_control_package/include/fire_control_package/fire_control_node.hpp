@@ -235,6 +235,8 @@ class FireControlNode : public rclcpp::Node
     double hight_shoot_dist = 5.0;
     int change_threshold_up = 4;
     int change_threshold_down = 1;
+    double speed_four_or_two_up = 3.1*M_PI;
+    double speed_four_or_two_down = 3.0*M_PI;
     double speed_threshold_up = 2.094;
     double speed_threshold_down = 1.047;
   };
@@ -341,7 +343,7 @@ private:
   void back_camera_callback(const rm_msg::Units& units);
   void updateLockId();
   
-  void getGimbalyaw(const Eigen::Vector3d &aim_position,SpinResultUnit &result);
+  void getGimbalYaw(const Eigen::Vector3d &aim_position,SpinResultUnit &result);
   TrackerModelType chooseTrackerModel(const FireControlNode::LinearResultUnit& linear_target, const FireControlNode::SpinResultUnit& spinning_target);
   void getTargetState4SpinningModel(EulerAngle& target_gimbal, const FireControlNode::SpinResultUnit& spinning_target);
   void updateTargetFromCVModel(const FireControlNode::LinearResultUnit& linear_target, const EulerAngle& now_gimbal, EulerAngle& target_gimbal, DownloadCMD_1& send_packet,  FireControlNode::FireCommand& fire_command);
