@@ -231,8 +231,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       trackType == "ODWInfantry")
     {
 
-      if((std::abs(result.hit_state.dtheta) >= (shoot_params_.gimbal_follow_target ? shoot_params_.speed_four_or_two_down: shoot_params_.speed_four_or_two_up) && (std::abs(result.hit_state.dtheta) <  (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))) 
-    )
+      if((std::abs(result.hit_state.dtheta) >= (shoot_params_.gimbal_follow_target ? shoot_params_.speed_four_or_two_down: shoot_params_.speed_four_or_two_up) && (std::abs(result.hit_state.dtheta) <  (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))))
       {
       shoot_params_.ranged_gimbal_follow_target = false;
       armor_cnt = 2;
@@ -358,7 +357,6 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
   }
   else 
   {
-    shoot_params_.ranged_gimbal_follow_target = false;
     result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
   }
   const auto& s = result.aim_armor_hit_state;
@@ -1949,13 +1947,13 @@ void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position,SpinResul
   double theta;
   if( spinning_target_status_.tracked_units.at(id_lock_).unit_type == "Outpost")
   {
-    theta = deg2rad(result.hit_state.dtheta > 0 ? -45.0 : 45.0);
+    theta = deg2rad(result.hit_state.dtheta > 0 ? -50.0 : 50.0);
   }
   else
   {
     theta = deg2rad(result.hit_state.dtheta > 0 ? -30.0 : 30.0);
   }
-  if( std::abs(rltA) <= deg2rad(theta) )
+  if( std::abs(rltA) <= std::abs(theta) )
   {
     result.aim_yaw = std::atan2(aim_position.y(), aim_position.x()); //直接更新
     shoot_params_.is_waiting_for_target = false; 
