@@ -124,52 +124,7 @@ RecognitionNode::getArmor(
     solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vec, armor.t_vec);
     solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vecs, armor.t_vecs, armor.reproj_errors);
     std::vector<cv::Point2f> reprojected_points;
-    // std::cout << "Camera Matrix:" << std::endl;
-    // std::cout << camera_info_.camera_matrix << std::endl;
-    
-    // // 打印畸变系数
-    // std::cout << "\nDistortion Coefficients: ";
-    // for (const auto& coeff : camera_info_.dist_coeffs) {
-    //     std::cout << coeff << " ";
-    // }
-    // // std::cout << std::endl;
-    //     std::cout << "===== aaaaaaaaaaaaaaaaaaaaa =====" << std::endl;
 
-    //  // 1. 打印 3D 点 (obj_pts)
-    // std::cout << "3D Points (World Coordinates):" << std::endl;
-    // for (const auto& pt : object_points) {
-    //     std::cout << "  [" << pt.x << ", " << pt.y << ", " << pt.z << "]" << std::endl;
-    // }
-
-    // // 2. 打印旋转向量 (rvec)
-    // std::cout << "\nRotation Vector (rvec):" << std::endl;
-    // std::cout <<armor.r_vec.t() << std::endl; // 转置为行向量显示
-
-    // // 3. 打印平移向量 (tvec)
-    // std::cout << "\nTranslation Vector (tvec):" << std::endl;
-    // std::cout << armor.t_vec.t() << std::endl;
-
-    // // 4. 打印相机内参矩阵
-    // std::cout << "\nCamera Matrix:" << std::endl;
-    // std::cout << camera_info_.camera_matrix << std::endl;
-
-    // // 5. 打印畸变系数
-    // std::cout << "\nDistortion Coefficients:" << std::endl;
-    // std::cout << camera_info_.dist_coeffs << std::endl;
-
-    // 6. 打印重投影的 2D 点
-    // std::cout << "\nReprojected 2D Points (Pixel Coordinates):" << std::endl;
-    // for (const auto& pt : reprojected_points) {
-    //     std::cout << "  [" << pt.x << ", " << pt.y << "]" << std::endl;
-    // }
-    cv::projectPoints(
-    object_points, // 3D 点数组
-    armor.r_vec,        // 旋转向量
-    armor.t_vec,        // 平移向量
-    camera_info_.camera_matrix, // 相机内参矩阵
-    camera_info_.dist_coeffs,   // 畸变系数
-    reprojected_points); // 输出的 2D 点
-    // 计算装甲板角点在图像上的位置
     armor.armor_angle_points = {
       cv::Point2f(
         static_cast<float>(l.center.x - cos(CV_PI * (l.angle + 90.0) / 180.0) * l.size.height),
@@ -249,31 +204,27 @@ RecognitionNode::getArmor(
     if (UNLIKELY(debug_params_.rec && debug_))
     {
       debug_expense_.debug += compute_expense([&](){
-        // cv::line(
-        //   *debug_img_,
-        //   armor.lightbar_angle_points[0], armor.lightbar_angle_points[1],
-        //   cv::Scalar(0, 255, 0), 3);
-        // cv::line(
-        //   *debug_img_,
-        //   armor.lightbar_angle_points[1], armor.lightbar_angle_points[2],
-        //   cv::Scalar(0, 255, 0), 3);
-        // cv::line(
-        //   *debug_img_,
-        //   armor.lightbar_angle_points[2], armor.lightbar_angle_points[3],
-        //   cv::Scalar(0, 255, 0), 3);
-        // cv::line(
-        //   *debug_img_,
-        //   armor.lightbar_angle_points[3], armor.lightbar_angle_points[0],
-        //   cv::Scalar(0, 255, 0), 3);
+        cv::line(
+          *debug_img_,
+          armor.lightbar_angle_points[0], armor.lightbar_angle_points[1],
+          cv::Scalar(0, 255, 0), 3);
+        cv::line(
+          *debug_img_,
+          armor.lightbar_angle_points[1], armor.lightbar_angle_points[2],
+          cv::Scalar(0, 255, 0), 3);
+        cv::line(
+          *debug_img_,
+          armor.lightbar_angle_points[2], armor.lightbar_angle_points[3],
+          cv::Scalar(0, 255, 0), 3);
+        cv::line(
+          *debug_img_,
+          armor.lightbar_angle_points[3], armor.lightbar_angle_points[0],
+          cv::Scalar(0, 255, 0), 3);
         const cv::Scalar color =
           LightColor::RED == enemy_color_ ? cv::Scalar(255, 0, 0) : cv::Scalar(0, 0, 255);
-        // cv::circle(*debug_img_, armor.lightbar_angle_points[0], 2,  cv::Scalar(255, 0, 0), 2);
         cv::circle(*debug_img_, reprojected_points[0], 2,  cv::Scalar(255, 0, 0), 2);
-        // cv::circle(*debug_img_, armor.lightbar_angle_points[1], 2, color, 2);
         cv::circle(*debug_img_, reprojected_points[1], 2,  cv::Scalar(0, 255, 0), 2);
-        // cv::circle(*debug_img_, armor.lightbar_angle_points[2], 2, color, 2);
         cv::circle(*debug_img_, reprojected_points[2], 2,  cv::Scalar(0, 0, 255), 2);
-        // cv::circle(*debug_img_, armor.lightbar_angle_points[3], 2, color, 2);
         cv::circle(*debug_img_, reprojected_points[3], 2,  cv::Scalar(255, 255, 255), 2);
         cv::drawFrameAxes(
           *debug_img_,

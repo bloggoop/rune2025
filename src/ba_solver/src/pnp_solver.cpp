@@ -50,7 +50,7 @@ namespace rm
 
     Eigen::Matrix3d R_imu_armor = R_camera_odom * R_world_camera;
     Sophus::SO3d R_odom_camera = Sophus::SO3d(R_camera_odom.transpose());
-    constexpr double FIFTTEN_DEGREE_RAD = 15 * CV_PI / 180;
+
 
     // Compute the initial yaw from rotation matrix
     double initial_armor_yaw;
@@ -64,7 +64,7 @@ namespace rm
     {
       initial_armor_yaw = R_imu_armor(1, 1) > 0 ? 0 : CV_PI;
     } 
-    double armor_pitch = camera_armor.label == "Outpost" ? -FIFTTEN_DEGREE_RAD : FIFTTEN_DEGREE_RAD;
+    double armor_pitch = camera_armor.label == "Outpost" ? -FIFTEEN_DEGREE_RAD : FIFTEEN_DEGREE_RAD;
     Sophus::SO3d R_pitch = Sophus::SO3d::exp(Eigen::Vector3d(0, armor_pitch, 0));
     
     size_t id_counter = 0;
@@ -95,7 +95,7 @@ namespace rm
   
     // Start optimizing
     optimizer_.initializeOptimization();
-    optimizer_.optimize(20);
+    optimizer_.optimize(1000);
 
     // Get yaw angle after optimization
     double yaw_optimized = v_yaw->estimate();

@@ -326,20 +326,15 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
       ippe_pose.orientation = tf2::toMsg(tf2_quaternion);
       double roll, pitch, yaw;
        tf2_rot_mat.getRPY(roll, pitch, yaw);
-        // armor_msg.ippe_angle[i] = static_cast<float>(yaw * 180.0 / M_PI);
       armor_msg.ippe_poses.emplace_back(ippe_pose);
     }
-    
-
+  
     cv::Mat r_mat;
     cv::Rodrigues(r_vec_REP103, r_mat);
-      // std::cout << "saefdWg (rvec): " << armor.t_vec.t() << std::endl;
     tf2::Matrix3x3 tf2_rot_mat(
       r_mat.at<double>(0, 0), r_mat.at<double>(0, 1), r_mat.at<double>(0, 2),
       r_mat.at<double>(1, 0), r_mat.at<double>(1, 1), r_mat.at<double>(1, 2),
       r_mat.at<double>(2, 0), r_mat.at<double>(2, 1), r_mat.at<double>(2, 2));
-
-     
     
     tf2::Quaternion tf2_quaternion;
     tf2_rot_mat.getRotation(tf2_quaternion);

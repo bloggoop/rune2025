@@ -124,7 +124,13 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
         RCLCPP_WARN(this->get_logger(), "%s 's %s is not normal.", camera_unit.unit_type.c_str(), camera_armor.label.c_str());
         return;
       }
+      const auto& q_msg = camera_armor.pose.orientation;
+      tf2::Quaternion tf_qa(q_msg.x, q_msg.y, q_msg.z, q_msg.w);
+      double roll3, pitch3, yaw3;
+      tf2::Matrix3x3(tf_qa).getRPY(roll3, pitch3, yaw3);
+  
       autoaim_sys_interfaces::msg::Armor odom_armor;
+      odom_armor.r_angle = static_cast<float>(yaw3* 180 /M_PI);
       std::vector<cv::Mat> rvecs, tvecs,r_vec_ros, t_vec_ros;
 
       const cv::Mat REP103_2_OpenCV = (cv::Mat_<double>(3, 3) << 
@@ -156,7 +162,7 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
         t_vec_ros.push_back(REP103_2_OpenCV * tvec);
 
       } 
-      sortPnPResult(camera_armor,rvecs, tvecs); 
+      // sortPnPResult(camera_armor,rvecs, tvecs); 
       cv::Mat rmat,rmat_ros;
       cv::Rodrigues(rvecs[0], rmat);
       cv::Rodrigues(r_vec_ros[0], rmat_ros);
@@ -189,6 +195,11 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
       Eigen::Matrix3d  R_imu_ros = camera_to_imu_ * R_ros;
 
       Eigen::Matrix3d R_again = pnp_solver_-> solveBa(camera_armor,t,R_ros,camera_to_imu_,obj_pts,img_pts,K) ;
+      Eigen::Quaterniond q(R_again);
+      tf2::Quaternion tf_q(q.x(), q.y(), q.z(), q.w());
+      double roll, pitch, yaw;
+      tf2::Matrix3x3(tf_q).getRPY(roll, pitch, yaw);
+      odom_armor.l_angle = static_cast<float>(yaw* 180 /M_PI);
       cv::Mat R_again_cv(3, 3, CV_64F);
       R_again_cv = utils::eigenToCv(R_again);
       tf2::Matrix3x3 tf2_rot_mat(
@@ -249,7 +260,7 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
       odom_armor.label = camera_armor.label;
       odom_armor.size = camera_armor.size;
       odom_armor.pose = odom_frame_pose.pose;
-      odom_unit.armors.emplace_back(odom_armor);
+      odom_unit.armors.emplace_back(odom_armor);                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
       }
     }
 

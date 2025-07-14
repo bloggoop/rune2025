@@ -25,6 +25,7 @@
 
 namespace rm
 {
+constexpr double FIFTEEN_DEGREE_RAD = 15 * CV_PI / 180;
 class PnPSolver 
 {
 public:
