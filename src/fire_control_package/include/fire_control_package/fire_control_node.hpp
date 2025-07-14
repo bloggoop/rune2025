@@ -212,7 +212,9 @@ class FireControlNode : public rclcpp::Node
     //云台是否需要等待
     bool is_waiting_for_target = false;
     // 击打中间和跟随的转速阈值
-    double spinning_speed_threshold = 3.8*M_PI;
+    double spinning_speed_threshold_up = 4.0*M_PI;
+    // 击打中间和跟随的转速阈值
+    double spinning_speed_threshold_down = 3.8*M_PI;
     // 当滤波器丢失锁定的目标后, 持续跟踪多久目标
     double keep_look_time = 0.5;
     // 火控, 可接受的yaw偏差百分比
