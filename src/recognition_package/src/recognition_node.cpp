@@ -324,8 +324,6 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
       tf2::Quaternion tf2_quaternion;
       tf2_rot_mat.getRotation(tf2_quaternion);
       ippe_pose.orientation = tf2::toMsg(tf2_quaternion);
-      double roll, pitch, yaw;
-       tf2_rot_mat.getRPY(roll, pitch, yaw);
       armor_msg.ippe_poses.emplace_back(ippe_pose);
     }
   

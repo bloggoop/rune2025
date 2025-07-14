@@ -123,7 +123,6 @@ RecognitionNode::getArmor(
     armor.object_points = object_points;
     solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vec, armor.t_vec);
     solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vecs, armor.t_vecs, armor.reproj_errors);
-    std::vector<cv::Point2f> reprojected_points;
 
     armor.armor_angle_points = {
       cv::Point2f(
@@ -222,10 +221,10 @@ RecognitionNode::getArmor(
           cv::Scalar(0, 255, 0), 3);
         const cv::Scalar color =
           LightColor::RED == enemy_color_ ? cv::Scalar(255, 0, 0) : cv::Scalar(0, 0, 255);
-        cv::circle(*debug_img_, reprojected_points[0], 2,  cv::Scalar(255, 0, 0), 2);
-        cv::circle(*debug_img_, reprojected_points[1], 2,  cv::Scalar(0, 255, 0), 2);
-        cv::circle(*debug_img_, reprojected_points[2], 2,  cv::Scalar(0, 0, 255), 2);
-        cv::circle(*debug_img_, reprojected_points[3], 2,  cv::Scalar(255, 255, 255), 2);
+        cv::circle(*debug_img_, armor.lightbar_angle_points[0], 2, color, 2);
+        cv::circle(*debug_img_, armor.lightbar_angle_points[1], 2, color, 2);
+        cv::circle(*debug_img_, armor.lightbar_angle_points[2], 2, color, 2);
+        cv::circle(*debug_img_, armor.lightbar_angle_points[3], 2, color, 2);
         cv::drawFrameAxes(
           *debug_img_,
           camera_info_.camera_matrix, camera_info_.dist_coeffs,
