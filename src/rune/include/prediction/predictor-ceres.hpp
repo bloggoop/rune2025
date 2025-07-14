@@ -9,6 +9,8 @@
 #include <cmath>
 #include <cstddef>
 
+#include <rclcpp/rclcpp.hpp>
+
 namespace rune
 {
 /**
@@ -43,7 +45,8 @@ template <int queue_length = 200>
 class PredictorCeres
 {
 public:
-  bool is_fixed = false;
+  bool big_rune_pre_ready_  = false;
+  bool update_    = false;
   // func  --> angle = B * sin(omega * t) + C * cos(omega * t) + b * t + c
   // params --> [B, omega, C, b, c]
   struct CostFunctor
@@ -81,15 +84,17 @@ public:
   };
 
   void update(
-    const std::array<double, queue_length> & angles,
-    const std::array<double, queue_length> & times);
+    const std::vector<double> & angles,
+    const std::vector<double> & times);
 
   double predict(const double time,
                  const double pre_time,
                  const RuneStatue & rune_statue,
                  const double init_angle);
 
-  double predictFixed(const double now_time, const double pre_time, const double init_angle);
+  double bigPredict(const double now_time, const double pre_time, const double init_angle);
+
+  double smallPredict(double pre_time);
 
   size_t getTimeCost() const { return time_cost_; }
 
@@ -100,20 +105,27 @@ public:
     std::copy(std::begin(params_), std::end(params_), std::begin(params));
   }
 
+  void reset()
+  {
+    RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "reset params");
+    problem_.reset();
+    options_.reset();
+    summary_.reset();
+    problem_ = std::make_unique<ceres::Problem>();
+    options_ = std::make_unique<ceres::Solver::Options>();
+    summary_ = std::make_unique<ceres::Solver::Summary>();
+    big_rune_pre_ready_ = false;
+    params_[0] = 0.0;
+    params_[1] = 1.942;
+    params_[2] = 0.0;
+    params_[3] = 1.06;
+    params_[4] = 0.0;
+  }
+
 private:
   void solve();
 
   bool isnormal() const;
-
-  void reset()
-  {
-    params_[0] = 0.0;
-    params_[1] = 1.942;
-    params_[2] = 0.0;
-    params_[3] = 1.02;
-    params_[4] = 0.0;
-    
-  }
 
   double spd_small_ = static_cast<double>((M_PI) / 3.0); /**< 小符角速度*/
   double spd_big_ = static_cast<double>((M_PI / 3.0 * 1.2));
@@ -121,20 +133,19 @@ private:
   const double pre_angle_offset_big_ = -0.3/180*M_PI;
 
   size_t time_cost_{};
-  
 
   double angles_sequence_[queue_length]{};
   double times_sequence_[queue_length]{};
-  double params_[5]{0.0, 1.942, 0.0, 0.0, 0.0};
+  double params_[5]{0.0, 1.942, 0.0, 1.06, 0.0};
 
-  ceres::Problem problem_;
-  ceres::Solver::Options options_;
-  ceres::Solver::Summary summary_;
+  std::unique_ptr<ceres::Problem> problem_           = std::make_unique<ceres::Problem>();
+  std::unique_ptr<ceres::Solver::Options> options_   = std::make_unique<ceres::Solver::Options>();
+  std::unique_ptr<ceres::Solver::Summary> summary_   = std::make_unique<ceres::Solver::Summary>();
 };
 
 template <int queue_length>
 void PredictorCeres<queue_length>::update(
-  const std::array<double, queue_length> & angles, const std::array<double, queue_length> & times)
+  const std::vector<double> & angles, const std::vector<double> & times)
 {
   std::copy(angles.begin(), angles.end(), std::begin(angles_sequence_));
   std::copy(times.begin(), times.end(), std::begin(times_sequence_));
@@ -143,34 +154,37 @@ void PredictorCeres<queue_length>::update(
 template <int queue_length>
 void PredictorCeres<queue_length>::solve()
 {
+  RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "start solving");
   Timer timer{};
 
   for (int i = 0; i < queue_length; ++i)
   {
-    problem_.AddResidualBlock(
+    problem_->AddResidualBlock(
       new ceres::AutoDiffCostFunction<CostFunctor, 1, 5>(
         new CostFunctor(angles_sequence_[i], times_sequence_[i])),
-      nullptr, params_);
+      new ceres::CauchyLoss(0.5), params_);
   }
-  problem_.AddResidualBlock(
+  problem_ ->AddResidualBlock(
       new ceres::AutoDiffCostFunction<InequalityConstraint, 2, 5>(
-        new InequalityConstraint()), nullptr, params_);
-  problem.SetParameterUpperBound(params, 0, 0.8);
-  problem.SetParameterLowerBound(params, 0, -0.8);
-  problem.SetParameterUpperBound(params, 1, 2.1);
-  problem.SetParameterLowerBound(params, 1, 1.5);
-  problem.SetParameterUpperBound(params, 2, 0.8);
-  problem.SetParameterLowerBound(params, 2, -0.8);
-  problem.SetParameterUpperBound(params, 3, 1.6);
-  problem.SetParameterLowerBound(params, 3, 0.8);
-  problem.SetParameterUpperBound(params, 4, 6.27);
-  problem.SetParameterLowerBound(params, 4, 0.0);
-  options_.linear_solver_type = ceres::DENSE_QR;
-  options_.minimizer_progress_to_stdout = false;
+        new InequalityConstraint()), 
+      new ceres::CauchyLoss(0.5), params_);
 
-  ceres::Solve(options_, &problem_, &summary_);
+  problem_->SetParameterUpperBound(params_, 0, 0.8);
+  problem_->SetParameterLowerBound(params_, 0, -0.8);
+  problem_->SetParameterUpperBound(params_, 1, 2.1);
+  problem_->SetParameterLowerBound(params_, 1, 1.5);
+  problem_->SetParameterUpperBound(params_, 2, 0.8);
+  problem_->SetParameterLowerBound(params_, 2, -0.8);
+  problem_->SetParameterUpperBound(params_, 3, 1.6);
+  problem_->SetParameterLowerBound(params_, 3, 0.8);
+  options_->linear_solver_type = ceres::DENSE_QR;
+  options_->minimizer_progress_to_stdout = false;
+
+  ceres::Solve(*options_, problem_.get(), summary_.get());
 
   time_cost_ = timer.end();
+
+  RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "Ceres solver brief report: %s", summary_->BriefReport().c_str());
 }
 
 template <int queue_length>
@@ -186,9 +200,9 @@ bool PredictorCeres<queue_length>::isnormal() const
   double init_params[5]{0.0, 1.942, 0.0, 1.06, 0.0};
   if (std::equal(std::begin(params_), std::end(params_), std::begin(init_params)))
   {
+    RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: params_ is equal");
     return false;
   }
-
   return true;
 }
 
@@ -200,8 +214,7 @@ double PredictorCeres<queue_length>::predict(const double time,
 {
   if (rune_statue == RuneStatue::BIG)
   {
-    return predictFixed(time, pre_time, init_angle) + pre_angle_offset_big_;
-    // return spd_big_ * pre_time * 1.0e-3 + pre_angle_offset_;
+    return bigPredict(time, pre_time, init_angle) + pre_angle_offset_big_;
   }
   else if (rune_statue == RuneStatue::SMALL)
   {
@@ -211,38 +224,78 @@ double PredictorCeres<queue_length>::predict(const double time,
   {
     throw std::runtime_error("Rune-Predictor-Ceres Error: RuneStatue does not match.");
   }
+}  
+
+template <int queue_length>
+double PredictorCeres<queue_length>::smallPredict(double pre_time) {
+  return spd_small_ * pre_time;
 }
 
 template <int queue_length>
-double PredictorCeres<queue_length>::predictFixed(const double now_time,
+double PredictorCeres<queue_length>::bigPredict(const double now_time,
                                                   const double pre_time,
                                                   const double init_angle)
 {
-  params_[4] = init_angle;
-  if (!is_fixed)
+  RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: predicting angle for big rune");
+  // params_[4] = init_angle;
+  if (!big_rune_pre_ready_)
   {
-    reset();
     solve();
+    RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: solve done");
+    double loss = summary_->final_cost;
 
-    is_fixed = true;
-    if (!isnormal())
+    // 通过查看是否收敛和loss大小判断是否拟合成功
+    if (loss < 2 && summary_->BriefReport().find("NO_CONVERGENCE") == std::string::npos)
     {
-      is_fixed = false;
+      RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: solve success, loss = %f", loss);
+      big_rune_pre_ready_ = true;
+    }
+    else
+    {
+      RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: solve failed, loss = %f", loss);
+      reset();
       return init_angle;
     }
+    
+    if (!isnormal())
+    {
+      RCLCPP_INFO (rclcpp::get_logger("PredictorCeres"), "PredictorCeres: params_ is not normal, params: %f, %f, %f, %f, %f", params_[0], params_[1], params_[2], params_[3], params_[4]);
+      big_rune_pre_ready_ = false;
+      return init_angle;
+    }
+
+    RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: params_ = [%f, %f, %f, %f, %f]", params_[0], params_[1], params_[2], params_[3], params_[4]);
   }
 
-  double all_time = now_time + pre_time + time_cost_;
-  all_time = all_time*0.001;
+  double all_time = now_time + pre_time;
+  double init_time = now_time;
+  // all_time = all_time;
   double pre_angle = params_[0] * ceres::sin(params_[1] * all_time) +
                      params_[2] * ceres::cos(params_[1] * all_time) + params_[3] * all_time +
                      params_[4];
+            
+  double now_angle = params_[0] * ceres::sin(params_[1] * init_time) +
+                     params_[2] * ceres::cos(params_[1] * init_time) + params_[3] * init_time +
+                     params_[4];
+  RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: all_time = %f, init_time = %f, pre_angle: %f, now_angle = %f", all_time, init_time, all_time, init_time,  (pre_angle*180/M_PI), (now_angle/M_PI*180));
   if (!std::isnormal(pre_angle))
   {
     pre_angle = init_angle;
     throw std::runtime_error("Rune-Predictor-Ceres Error: pre_angle is not normal.");
   }
-  return pre_angle - init_angle;
+  // if(pre_angle > 2*M_PI){
+  //   pre_angle = std::fmod(pre_angle, 2*M_PI);
+  // }
+  double dif_angle = abs(pre_angle - now_angle);
+  if(dif_angle > M_PI) 
+  {
+    dif_angle = 2*M_PI - dif_angle;
+  }
+  RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: dif_angle = %f", dif_angle/M_PI*180);
+
+  return dif_angle;
+
+  // return pre_time * params_[3];
 }
 
 }  // namespace rune

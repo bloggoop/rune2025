@@ -20,7 +20,7 @@ namespace rune {
         Eigen::Vector2f target_vector_;
         cv::Rect2f Rect_;
         cv::Point2f center_;
-       
+
         WaterfallLightAndR (float dist_2_target, Eigen::Vector2f target_vector, cv::Rect2f Rect, cv::Point2f center) :
                           dist_2_target_(dist_2_target), target_vector_(target_vector), Rect_(Rect), center_(center)
         {

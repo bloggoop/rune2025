@@ -19,6 +19,9 @@ namespace rune{
         Eigen::Vector3f normal_vector_;
         Eigen::Vector3f plane_basic_vector_; //*作为平面上解算角度的基准向量
         float plane_params[4];
+
+        Plane() = default;
+        ~Plane() = default;
       };
 
       Eigen::Vector3f R_center_;
@@ -26,12 +29,11 @@ namespace rune{
       Eigen::Vector3f odom_z_vector_ = {0, 0, 1};
       bool is_plane_solved_ = false;
       
-      std::unique_ptr<Plane> plane_ = std::make_unique<Plane>(num_datas_);
+      std::unique_ptr<Plane> plane_ = std::make_unique<Plane>();
 
     public:
       std::queue<Eigen::Vector3f> target_points_buffer_;
       RuneOdomSolver(int num_datas);
-      ~RuneOdomSolver() = default;
       ~RuneOdomSolver() = default;
 
       /**

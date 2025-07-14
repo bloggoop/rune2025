@@ -2,7 +2,9 @@
 
 
 namespace rune {
-  RuneOdomSolver::RuneOdomSolver(int num_datas) : num_datas_(num_datas) {};
+  RuneOdomSolver::RuneOdomSolver(int num_datas) : num_datas_(num_datas) {
+    plane_ = std::make_unique<Plane>();
+  }
 
   void RuneOdomSolver::updatePlane(Eigen::Vector3f basic_vector, Eigen::Vector3f normal_vector, Eigen::Vector3f plane_point) { 
 
@@ -17,7 +19,7 @@ namespace rune {
 
   Eigen::Vector3f RuneOdomSolver::point2plane(Eigen::Vector3f point) {
     if(!is_plane_solved_){
-      return;
+      exit;
     }
     float a = point[0];
     float b = point[1];
@@ -39,12 +41,12 @@ namespace rune {
   float RuneOdomSolver::solveAngle(Eigen::Vector3f vec_) {
     Eigen::Vector3f vec_plane = point2plane(vec_);
     Eigen::Vector3f vec_normal = vec_plane.normalized();
-    Eigen::Vector3f vec_cross = vec_normal.cross(plane_ ->plane_basic_vector_);
+    Eigen::Vector3f vec_cross = vec_normal.cross(plane_ ->plane_basic_vector_).normalized();
 
     float vec_dot = vec_normal.dot(plane_ ->plane_basic_vector_);
     float angle = 0;
 
-    if((vec_cross+Eigen::Vector3f(0,0,1)).norm() > 1 ){
+    if((vec_cross + plane_ -> normal_vector_).norm() > 1 ){
       angle = std::acos(vec_dot)+M_PI;
     }
     else{
