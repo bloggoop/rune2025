@@ -7,6 +7,8 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
 : Node("information_node", options)
 {
   RCLCPP_INFO(this->get_logger(), "Information Node start...");
+  RCLCPP_WARN(this->get_logger(), "ROBOT ID is %s", getEnumValueNameString<ROBOT_TYPE>().c_str());
+
   RCLCPP_INFO(this->get_logger(), "Update Params...");
   declareParams();
   checkParams();
@@ -24,44 +26,6 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
   // TF2
   tf2_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
   tf2_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
-  tf2_static_broadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
-
-  // Gimbal Frame To Camera Frame
-  {
-    geometry_msgs::msg::TransformStamped gimbal2camera;
-    gimbal2camera.header.stamp    = rclcpp::Time(0);
-    gimbal2camera.header.frame_id = "gimbal_frame";
-    gimbal2camera.child_frame_id  = "camera_frame";
-
-    auto& tf = gimbal2camera.transform;
-    tf.translation.x = this->get_parameter("gimbal2camera/translation/x").as_double();
-    tf.translation.y = this->get_parameter("gimbal2camera/translation/y").as_double();
-    tf.translation.z = this->get_parameter("gimbal2camera/translation/z").as_double();
-    tf.rotation.x    = this->get_parameter("gimbal2camera/rotation/x").as_double();
-    tf.rotation.y    = this->get_parameter("gimbal2camera/rotation/y").as_double();
-    tf.rotation.z    = this->get_parameter("gimbal2camera/rotation/z").as_double();
-    tf.rotation.w    = this->get_parameter("gimbal2camera/rotation/w").as_double();
-
-    tf2_static_broadcaster_->sendTransform(gimbal2camera);
-  }
-
-  // Gimbal Frame To Video Transmitter Frame
-  {
-    geometry_msgs::msg::TransformStamped gimbal2VT;
-    gimbal2VT.header.stamp    = rclcpp::Time(0);
-    gimbal2VT.header.frame_id = "gimbal_frame";
-    gimbal2VT.child_frame_id  = "VT_frame";
-
-    auto& tf = gimbal2VT.transform;
-    tf.translation.x = this->get_parameter("gimbal2VT/translation/x").as_double();
-    tf.translation.y = this->get_parameter("gimbal2VT/translation/y").as_double();
-    tf.translation.z = this->get_parameter("gimbal2VT/translation/z").as_double();
-    tf.rotation.x    = this->get_parameter("gimbal2VT/rotation/x").as_double();
-    tf.rotation.y    = this->get_parameter("gimbal2VT/rotation/y").as_double();
-    tf.rotation.z    = this->get_parameter("gimbal2VT/rotation/z").as_double();
-    tf.rotation.w    = this->get_parameter("gimbal2VT/rotation/w").as_double();
-    tf2_static_broadcaster_->sendTransform(gimbal2VT);
-  }
 
   reco_param_client_modify_ =
     std::make_shared<AsyncParametersClientModify>(this, "recognition_package");
@@ -72,7 +36,18 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
   rune_pre_param_client_modify_ =
     std::make_shared<AsyncParametersClientModify>(this, "/rune/prediction_node");
   camera_param_client_modify_ =
-    std::make_shared<AsyncParametersClientModify>(this, "camera_node");
+    std::make_shared<AsyncParametersClientModify>(this, "camera_frame");
+  
+  if constexpr (ROBOT_TYPE == RobotType::Sentry)
+  {
+    back_reco_param_client_modify_ =
+      std::make_shared<AsyncParametersClientModify>(this, "/back_recognition");
+    left_reco_param_client_modify_ =
+      std::make_shared<AsyncParametersClientModify>(this, "/left_recognition");
+    right_reco_param_client_modify_ =
+      std::make_shared<AsyncParametersClientModify>(this, "/right_recognition");
+  }
+  
   pub_invincible_state_ = 
     this->create_publisher<autoaim_sys_interfaces::msg::InvincibleState>("/information/invincible_state", rclcpp::SensorDataQoS());
   debug_dt_ =
