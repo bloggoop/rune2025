@@ -28,6 +28,8 @@ def generate_launch_description():
         get_package_share_directory('tracker'), 'config', 'sub_pub_topic_name.yaml')
     fire_control_config = os.path.join(
         get_package_share_directory('fire_control_package'), 'config', 'fire_params.yaml')
+    bullet_solve_config = os.path.join(
+        get_package_share_directory('fire_control_package'), 'config', 'bullet_params.yaml')
     
     transform_topic_name = {
         "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
@@ -207,7 +209,6 @@ def generate_launch_description():
                    '--x', '0.0', '--y', '0.0', '--z', '0.0',
                    '--qx', '0.0', '--qy', '0.0', '--qz', '0.0', '--qw', '1.0']
     )
-
     gimbal2VT = Node(
         package='tf2_ros',
         executable='static_transform_publisher',
@@ -235,7 +236,7 @@ def generate_launch_description():
                 package='fire_control_package',
                 plugin='rm::FireControlNode',
                 name='fire_control_package',
-                parameters=[fire_control_config],
+                parameters=[fire_control_config, bullet_solve_config],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
 

@@ -288,6 +288,8 @@ private:
   ShootEvaluationParams shoot_params_;
   ShootFrequency shoot_freq_;
 
+  BulletSolve<double>::BulletSolveParams bullet_params;
+  
   rclcpp::CallbackGroup::SharedPtr send_serial_group_ =
     create_callback_group(rclcpp::CallbackGroupType::Reentrant);
 
@@ -317,7 +319,8 @@ private:
   rm_msg::Units                           left_camera_units_;
   rm_msg::Units                           right_camera_units_;
   rm_msg::Units                           back_camera_units_;
-  std::shared_ptr<BulletSolve>            bullet_solve_;
+  using BulletSolvePointer = std::shared_ptr<rm::BulletSolve<double, true, false>>;
+  BulletSolvePointer bullet_solve_;
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
   void get_yaw_queue(int unit_id);

@@ -14,8 +14,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   updateParams();
   checkParams();
   
-  bullet_solve_ = std::make_shared<BulletSolve>();
-
+  bullet_solve_ = std::make_shared<rm::BulletSolve<double, true, false>>(bullet_params);
   sub_tracker_units_ =
     this->create_subscription<rm_msg::TrackedUnits>(
       "/tracker/cv_model/odom_tracked_units",
@@ -140,18 +139,17 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
   constexpr int steps_num = 3; // 弹道解算迭代次数
   for (int step = 0; step < steps_num; ++step)
   {
+    
     result.hit_state = updateLinearStatus(
       result.now_state,
       shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time + result.bullet_flight_time);
 
     const auto& s = result.hit_state;
-    const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
-    result.aim_pitch = bullet_solve_->bulletCompensation(
-      horizontal_dist,
-      s.z,
-      0,
-      shoot_params_.bullet_speed,
-      result.bullet_flight_time);
+    const double horizotal_dist = std::sqrt(s.x*s.x + s.y*s.y);
+    const auto target_p = rm::BulletSolve<double, true, false>::Point2D{ horizotal_dist, s.z };
+    auto calcresult = bullet_solve_->calcTheta(target_p);
+    result.bullet_flight_time = calcresult -> bullet_flight_time.count();
+    result.aim_pitch = calcresult -> theta;
   }
   
   result.hit_stamp =
@@ -187,12 +185,9 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     const double horizontal_center_dist = std::sqrt(
       fire_state.center_x * fire_state.center_x +
       fire_state.center_y * fire_state.center_y);
-    bullet_solve_->bulletCompensation(
-      horizontal_center_dist,
-      fire_state.z1,
-      0,
-      shoot_params_.bullet_speed,
-      result.bullet_flight_time);
+      const auto target_p_ = rm::BulletSolve<double, true, false>::Point2D{ horizontal_center_dist, fire_state.z1 };
+      auto calcresult_spin = bullet_solve_->calcTheta(target_p_);
+      result.bullet_flight_time = calcresult_spin -> bullet_flight_time.count();
   }
   {  // 选择装甲板
     Eigen::Vector<double, 5> armor[4];
@@ -315,8 +310,10 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     aim_position.z() = s.z1;
 
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
-    result.aim_pitch = bullet_solve_->bulletCompensation(
-      horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
+    const auto target_p_1 = rm::BulletSolve<double, true, false>::Point2D{ horizontal_dist, aim_position.z() };
+    auto calcresult_spin_1 = bullet_solve_ -> calcTheta(target_p_1);
+    result.aim_pitch = calcresult_spin_1 -> theta;
+    
   }
   // debug
   {
@@ -343,31 +340,31 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
   result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
   return result;
 }
-FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
-{
-  // Protect
-  if (!rune_target_status_.is_tracked) return RuneResultUnit();
+// FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
+// {
+//   // Protect
+//   if (!rune_target_status_.is_tracked) return RuneResultUnit();
   
-  RuneResultUnit result;
+//   RuneResultUnit result;
 
-  result.hit_state = rune_target_status_.target_state;
-  result.observe_stamp = rune_target_status_.header.stamp;
-  result.rune_type = autoaim_mode_;
+//   result.hit_state = rune_target_status_.target_state;
+//   result.observe_stamp = rune_target_status_.header.stamp;
+//   result.rune_type = autoaim_mode_;
 
-  result.aim_yaw = std::atan2(result.hit_state.y, result.hit_state.x);
+//   result.aim_yaw = std::atan2(result.hit_state.y, result.hit_state.x);
 
-  const auto& s = result.hit_state;
-  const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
-  result.aim_pitch = bullet_solve_->bulletCompensation(
-    horizontal_dist,
-    s.z,
-    0,
-    shoot_params_.bullet_speed,
-    result.bullet_flight_time);
-  result.is_ok = true;
+//   const auto& s = result.hit_state;
+//   const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
+//   result.aim_pitch = bullet_solve_->bulletCompensation(
+//     horizontal_dist,
+//     s.z,
+//     0,
+//     shoot_params_.bullet_speed,
+//     result.bullet_flight_time);
+//   result.is_ok = true;
 
-  return result;
-}
+//   return result;
+// }
 
 void FireControlNode::controlGimbalCallback()
 {
@@ -1084,12 +1081,9 @@ void FireControlNode::get_yaw_queue(int unit_id)
     const double horizontal_center_dist = std::sqrt(
     fire_state.center_x * fire_state.center_x +
     fire_state.center_y * fire_state.center_y);
-    bullet_solve_->bulletCompensation(
-      horizontal_center_dist,
-      fire_state.z1,
-      0,
-      shoot_params_.bullet_speed,
-      result.bullet_flight_time);
+    const auto target_p_yaw_1 = rm::BulletSolve<double, true, false>::Point2D{horizontal_center_dist, fire_state.z1};
+    const auto calcresult_yaw_1 = bullet_solve_->calcTheta(target_p_yaw_1);
+    result.bullet_flight_time = calcresult_yaw_1->bullet_flight_time.count();
   }
  { 
   Eigen::Vector<double, 5> armor[4];
@@ -1152,8 +1146,9 @@ void FireControlNode::get_yaw_queue(int unit_id)
     aim_position.z() = armor[armor_id][2];
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
     double pitch;
-      pitch = bullet_solve_->bulletCompensation(
-        horizontal_dist, aim_position.z(), 0, shoot_params_.bullet_speed, result.bullet_flight_time);
+    const auto target_p_yaw_2 = rm::BulletSolve<double, true, false>::Point2D{horizontal_dist, aim_position.z()};
+    const auto calcresult_yaw_2 = bullet_solve_->calcTheta(target_p_yaw_2);
+    pitch = calcresult_yaw_2->theta;
     Eigen::Vector2d tarVec(result.aim_hit_predict_state.center_x, result.aim_hit_predict_state.center_y);
     Eigen::Vector2d armorVec(aim_position.x(), aim_position.y());
     armorVec = tarVec - armorVec;
