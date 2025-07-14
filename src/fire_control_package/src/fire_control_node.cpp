@@ -231,7 +231,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       trackType == "ODWInfantry")
     {
 
-      if((std::abs(result.hit_state.dtheta) >= (shoot_params_.ranged_gimbal_follow_target ? shoot_params_.speed_four_or_two_down: shoot_params_.speed_four_or_two_up) && (std::abs(result.hit_state.dtheta) >  (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))) 
+      if((std::abs(result.hit_state.dtheta) >= (shoot_params_.gimbal_follow_target ? shoot_params_.speed_four_or_two_down: shoot_params_.speed_four_or_two_up) && (std::abs(result.hit_state.dtheta) <  (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))) 
     )
       {
       shoot_params_.ranged_gimbal_follow_target = false;
@@ -1871,7 +1871,7 @@ void FireControlNode::updateTargetFromCVModel(const FireControlNode::LinearResul
 
 void FireControlNode::updateTargetFromSpinningModel(const FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command)
 {
-  if(std::abs(spinning_target.hit_state.dtheta) >  (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))
+  if(std::abs(spinning_target.hit_state.dtheta) > (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))
   {
     shoot_params_.gimbal_follow_target = false;
   }
@@ -1946,14 +1946,22 @@ void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position,SpinResul
   Eigen::Vector2d armor_vec(aim_position.x()-result.hit_state.center_x,aim_position.y() -result.hit_state.center_y);
   center_vec.normalize(),armor_vec.normalize();
   double rltA = acos(center_vec.dot(armor_vec));
-  if( std::abs(rltA) <= deg2rad(30.0) )
+  double theta;
+  if( spinning_target_status_.tracked_units.at(id_lock_).unit_type == "Outpost")
+  {
+    theta = deg2rad(result.hit_state.dtheta > 0 ? -45.0 : 45.0);
+  }
+  else
+  {
+    theta = deg2rad(result.hit_state.dtheta > 0 ? -30.0 : 30.0);
+  }
+  if( std::abs(rltA) <= deg2rad(theta) )
   {
     result.aim_yaw = std::atan2(aim_position.y(), aim_position.x()); //直接更新
     shoot_params_.is_waiting_for_target = false; 
   }
   else
   {    
-    double theta = deg2rad(result.hit_state.dtheta > 0 ? -30.0 : 30.0);
     Eigen::Rotation2D<double> R_plus(theta);
     Eigen::Vector2d vec_plus = R_plus * center_vec * result.hit_state.r1;
     Eigen::Vector2d endpoint_plus = center + vec_plus;
