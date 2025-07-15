@@ -53,8 +53,8 @@ RecognitionNode::getArmor(
        armor.lightbar_angle_points[3]) / 4;
     // 判断装甲板尺寸种类
     armor.armor_size = judgeArmorSize(armor.lightbar_angle_points);
-    armor.l_angle = l.angle + 90.0;
-    armor.r_angle = r.angle + 90.0;
+    armor.l_angle = l.angle;
+    armor.r_angle = r.angle;
     // 求解装甲板的旋转矩阵和平移矩阵
     const std::array<cv::Point3f, 4> & object_points =
       ArmorSize::SMALL == armor.armor_size ? params_.small_armor_object : params_.big_armor_object;
