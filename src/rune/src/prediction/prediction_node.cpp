@@ -228,7 +228,7 @@ void PredictionNode::fanbladeCallback(
   // RCLCPP_INFO(this->get_logger(), "enter predict, bullet_params: %lf, %lf, %lf, %lf, %lf", bullet_params_->bullet_m, bullet_params_->bullet_r, bullet_params_->bullet_v, bullet_params_-> g, bullet_params_-> mu);
   const auto horizontal_dist = std::sqrt(fanblade_msg->fanblade_center.x * fanblade_msg->fanblade_center.x +
                                               fanblade_msg->fanblade_center.y * fanblade_msg->fanblade_center.y);
-  const auto target_Rune_p = rm::NewBulletSolve<double, true, false>::Point2D{horizontal_dist, fanblade_msg->fanblade_center.z};
+  const auto target_Rune_p = rm::BulletSolve<double, true, false>::Point2D{horizontal_dist, fanblade_msg->fanblade_center.z};
   const auto calcresult_Rune = bullet_solve_->calcTheta(target_Rune_p);
       bullet_fly_time_ = calcresult_Rune->bullet_flight_time.count();
   bullet_fly_time_ = bullet_fly_time_ + predict_params_ -> time_offset_; /**< s*/
