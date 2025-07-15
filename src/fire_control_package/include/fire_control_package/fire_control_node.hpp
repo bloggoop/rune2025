@@ -207,7 +207,7 @@ class FireControlNode : public rclcpp::Node
     bool gimbal_follow_target = true;
     //是否开启轨迹规划
     bool is_trajectory = true;
-    //是否进入第二级决策
+    //在伪状态机中选择打四块还是打两块
     bool ranged_gimbal_follow_target = false;
     //云台是否需要等待
     bool is_waiting_for_target = false;

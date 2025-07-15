@@ -231,7 +231,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       trackType == "ODWInfantry")
     {
 
-      if((std::abs(result.hit_state.dtheta) >= (shoot_params_.gimbal_follow_target ? shoot_params_.speed_four_or_two_down: shoot_params_.speed_four_or_two_up) && (std::abs(result.hit_state.dtheta) <  (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))))
+      if((std::abs(result.hit_state.dtheta) >= (shoot_params_.ranged_gimbal_follow_target ? shoot_params_.speed_four_or_two_down: shoot_params_.speed_four_or_two_up) && (std::abs(result.hit_state.dtheta) <  (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))))
       {
       shoot_params_.ranged_gimbal_follow_target = false;
       armor_cnt = 2;
@@ -1936,35 +1936,59 @@ void FireControlNode::updateTargetFromSpinningModel(const FireControlNode::SpinR
   send_packet.yaw_speed = static_cast<float>(spinning_target.speed);
 }
 
-void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position,SpinResultUnit &result)
-{ 
-
-  Eigen::Vector2d center(result.hit_state.center_x, result.hit_state.center_y);
-  Eigen::Vector2d center_vec(-result.hit_state.center_x, -result.hit_state.center_y);
-  Eigen::Vector2d armor_vec(aim_position.x()-result.hit_state.center_x,aim_position.y() -result.hit_state.center_y);
-  center_vec.normalize(),armor_vec.normalize();
-  double rltA = acos(center_vec.dot(armor_vec));
-  double theta;
-  if( spinning_target_status_.tracked_units.at(id_lock_).unit_type == "Outpost")
+void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResultUnit &result)
+{
+  // 获取目标旋转中心坐标
+  Eigen::Vector2d target_center(result.hit_state.center_x, result.hit_state.center_y);
+  
+  // 计算从旋转中心指向我方的向量（射击方向）
+  Eigen::Vector2d center_to_self_vec(-result.hit_state.center_x, -result.hit_state.center_y);
+  
+  // 计算从旋转中心指向装甲板的向量
+  Eigen::Vector2d center_to_armor_vec(aim_position.x() - result.hit_state.center_x, 
+                                      aim_position.y() - result.hit_state.center_y);
+  
+  // 将向量标准化为单位向量
+  center_to_self_vec.normalize();
+  center_to_armor_vec.normalize();
+  
+  // 计算装甲板朝向与射击路线的夹角
+  double armor_relative_angle = acos(center_to_self_vec.dot(center_to_armor_vec));
+  
+  // 根据目标类型设置角度阈值
+  double angle_threshold;
+  if (spinning_target_status_.tracked_units.at(id_lock_).unit_type == "Outpost")
   {
-    theta = deg2rad(result.hit_state.dtheta > 0 ? -50.0 : 50.0);
+    // 前哨站使用50度阈值，根据旋转方向选择正负
+    angle_threshold = deg2rad(result.hit_state.dtheta > 0 ? -50.0 : 50.0);
   }
   else
   {
-    theta = deg2rad(result.hit_state.dtheta > 0 ? -30.0 : 30.0);
+    // 其他目标使用30度阈值，根据旋转方向选择正负
+    angle_threshold = deg2rad(result.hit_state.dtheta > 0 ? -30.0 : 30.0);
   }
-  if( std::abs(rltA) <= std::abs(theta) )
+  
+  // 判断装甲板角度是否在可接受范围内
+  if (std::abs(armor_relative_angle) <= std::abs(angle_threshold))
   {
-    result.aim_yaw = std::atan2(aim_position.y(), aim_position.x()); //直接更新
-    shoot_params_.is_waiting_for_target = false; 
+    // 装甲板朝向合适，直接瞄准当前装甲板位置
+    result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
+    shoot_params_.is_waiting_for_target = false;  // 允许开火
   }
   else
-  {    
-    Eigen::Rotation2D<double> R_plus(theta);
-    Eigen::Vector2d vec_plus = R_plus * center_vec * result.hit_state.r1;
-    Eigen::Vector2d endpoint_plus = center + vec_plus;
-    result.aim_yaw = std::atan2(endpoint_plus.y(), endpoint_plus.x()); 
-    shoot_params_.is_waiting_for_target = true; //等待装甲板转过来不开火
+  {
+    // 装甲板角度过大，预测瞄准装甲板将要转到的位置
+    Eigen::Rotation2D<double> rotation_matrix(angle_threshold);
+    
+    // 计算预测的装甲板位置向量
+    Eigen::Vector2d predicted_armor_vec = rotation_matrix * center_to_self_vec * result.hit_state.r1;
+    
+    // 计算预测的装甲板绝对位置
+    Eigen::Vector2d predicted_armor_position = target_center + predicted_armor_vec;
+    
+    // 瞄准预测位置
+    result.aim_yaw = std::atan2(predicted_armor_position.y(), predicted_armor_position.x());
+    shoot_params_.is_waiting_for_target = true;  // 等待装甲板转过来，暂不开火
   }
 }
 
