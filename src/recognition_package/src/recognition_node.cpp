@@ -9,6 +9,8 @@
  * Copyright (c) 2023 by Zheng Junzhe, All Rights Reserved.
  */
 #include "recognition_package/recognition_node.hpp"
+#include <tf2/LinearMath/Matrix3x3.h>
+#include <tf2/LinearMath/Quaternion.h>
 
 namespace rm
 {
@@ -51,7 +53,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
 
         if (this->image_buffer_.max_capacity()-1 <= this->image_buffer_.size_approx())
         {
-          RCLCPP_WARN(this->get_logger(), "Image buffer is full.");
+          RCLCPP_WARN_THROTTLE(this->get_logger(), *get_clock(), 5000, "Image buffer is full.");
         }
         
         imageCallback(image_msg);
@@ -251,7 +253,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   // Publish units
   autoaim_sys_interfaces::msg::Units units;
   units.header.stamp    = image_msg->header.stamp;
-  units.header.frame_id = "camera_frame";
+  units.header.frame_id = image_msg->header.frame_id;
 
   // Build message
   for (const auto & armor : *armors_)
@@ -285,6 +287,22 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     match_unit.unit_type = unit_type;
 
     autoaim_sys_interfaces::msg::Armor armor_msg;
+    armor_msg.armor_angle_points.resize(8);
+    for (size_t i = 0; i < 4; ++i) 
+    {
+      armor_msg.armor_angle_points[i * 2]     = static_cast<float>(armor.lightbar_angle_points[i].x);
+      armor_msg.armor_angle_points[i * 2 + 1] = static_cast<float>(armor.lightbar_angle_points[i].y);
+    }
+    
+    armor_msg.object_points.resize(4);
+    for (size_t i = 0; i < 4; ++i) 
+    {
+      armor_msg.object_points[i].x = static_cast<float>(armor.object_points[i].x);
+      armor_msg.object_points[i].y = static_cast<float>(armor.object_points[i].y);
+      armor_msg.object_points[i].z = static_cast<float>(armor.object_points[i].z);
+    }
+    armor_msg.l_angle          = armor.l_angle;
+    armor_msg.r_angle          = armor.r_angle;
     armor_msg.label            = armor.armor_label;
     armor_msg.size             = ArmorSize::SMALL == armor.armor_size ? "Small" : "Big";
     armor_msg.pose.position.x  = t_vec_REP103.at<double>(0) / 1.0e3;
@@ -306,11 +324,9 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
       tf2::Quaternion tf2_quaternion;
       tf2_rot_mat.getRotation(tf2_quaternion);
       ippe_pose.orientation = tf2::toMsg(tf2_quaternion);
-
       armor_msg.ippe_poses.emplace_back(ippe_pose);
     }
-    
-
+  
     cv::Mat r_mat;
     cv::Rodrigues(r_vec_REP103, r_mat);
     tf2::Matrix3x3 tf2_rot_mat(

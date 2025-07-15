@@ -232,6 +232,8 @@ void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
     rune_openvino_param_client_modify_->set_parameters(
       {rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1),
       rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
+    rune_openvino_param_client_modify_->set_parameters({
+      rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1)});
   }
 
   reco_param_client_modify_->set_parameters({

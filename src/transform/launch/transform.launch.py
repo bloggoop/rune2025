@@ -10,9 +10,6 @@ from launch_ros.descriptions import ComposableNode
 from launch_ros.actions import Node
 
 def generate_launch_description():
-    filter_config = os.path.join(
-        get_package_share_directory('tracker'), 'config', 'filter_params.yaml')
-    
     transform_topic_name = {
         "sub_camera_units_topic_name": "/autoaim/camera/units",
         "pub_odom_units_topic_name": "/autoaim/odom/units",
@@ -30,24 +27,10 @@ def generate_launch_description():
         executable='component_container',
         composable_node_descriptions=[
             ComposableNode(
-                package='tracker',
-                plugin='rm::tracker::CV_Model',
-                name='CV_Model',
-                parameters=[filter_config, transform_topic_name],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
-            ComposableNode(
-                package='tracker',
-                plugin='rm::tracker::NormalSpinning_Model',
-                name='NormalSpinning_Model',
-                parameters=[filter_config, transform_topic_name],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
-            ComposableNode(
-                package='tracker',
-                plugin='rm::tracker::OutpostSpinning_Model',
-                name='OutpostSpinning_Model',
-                parameters=[filter_config, transform_topic_name],
+                package='transform',
+                plugin='rm::transform::Coordinate',
+                name='coordinate',
+                parameters=[transform_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
         ],

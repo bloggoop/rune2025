@@ -179,11 +179,11 @@ namespace rune {
 
   void OpenVINO_rune::transform_points_letbox_2_realimg(std::vector<cv::Point2f>& points_info) {
     const int size = points_info.size();
-    float x[size];
-    float y[size];
+    std::vector <int> x(size);
+    std::vector <int> y(size);
     for (int i = 0; i < size; i++) {
-      x[i] = points_info[i].x;
-      y[i] = points_info[i].y;
+      x.push_back(points_info[i].x);
+      y.push_back(points_info[i].y);
     }
 
     Eigen::Matrix <float, 3, Eigen::Dynamic> letterbox_points_matrix (3, size);

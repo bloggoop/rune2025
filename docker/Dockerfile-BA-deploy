@@ -1,0 +1,52 @@
+FROM violet0405/develop-docker-image
+WORKDIR /tmp
+
+
+# 推荐：如果基础镜像没有cmake 3.24+，可用你自己的安装包
+COPY ./cmake-3.24.0-linux-x86_64.sh /tmp/cmake-3.24.0-linux-x86_64.sh
+RUN sh /tmp/cmake-3.24.0-linux-x86_64.sh --prefix=/usr/local --skip-license
+
+ENV PATH=/usr/local/bin:/usr/local/cmake-3.24.0-linux-x86_64/bin:/usr/local/g2o/bin:$PATH
+ENV LD_LIBRARY_PATH=/usr/local/g2o/lib:/usr/local/lib
+
+COPY ./ceres-solver-2.2.0 /tmp/ceres-solver-2.2.0
+COPY ./Sophus /tmp/Sophus
+COPY ./g2o /tmp/g2o
+
+# Build and install ceres-solver
+RUN cd /tmp/ceres-solver-2.2.0 && \
+    rm -rf build && \
+    mkdir build && cd build && \
+    cmake .. -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release && \
+    make && \
+    make install && \
+    cd /tmp && rm -rf ceres-solver-2.2.0
+
+# Build and install Sophus
+RUN cd /tmp/Sophus && \
+    rm -rf build && \
+    mkdir build && cd build && \
+    cmake .. -DBUILD_TESTING=OFF -DCMAKE_BUILD_TYPE=Release && \
+    make  && \
+    make install && \
+    cd /tmp && rm -rf Sophus
+
+# Build and install g2o
+RUN cd /tmp/g2o && \
+    rm -rf build && \
+    mkdir build && cd build && \
+    cmake .. -DCMAKE_INSTALL_PREFIX=/usr/local/g2o -DG2O_BUILD_APPS=ON -DG2O_BUILD_TESTS=OFF -DG2O_USE_OPENGL=OFF -DCMAKE_BUILD_TYPE=Release && \
+    make  && \
+    make install && \
+    cd /tmp && rm -rf g2o
+
+# 如果你的 /workspace 里有 ROS2 源码，需要自动构建
+WORKDIR /workspace
+RUN . /opt/ros/humble/setup.sh && colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=Release
+
+# 启动时自动 source 工作空间环境
+RUN sed --in-place --expression \
+      '$isource "/workspace/AutoAim/install/setup.bash"' \
+      /ros_entrypoint.sh
+
+ENTRYPOINT ["/ros_entrypoint.sh"]

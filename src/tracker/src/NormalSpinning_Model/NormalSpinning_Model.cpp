@@ -42,7 +42,10 @@ NormalSpinning_Model::NormalSpinning_Model(const rclcpp::NodeOptions& options)
     this->create_publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>(
       pub_odom_tracked_units_topic,
       10);
-
+  pub_debug_msg_ =
+    this->create_publisher<autoaim_sys_interfaces::msg::NormalSpinningTrackerDebug>(
+      "/debug/tracker/normal_spinning_model",
+      10);
   // Init Tracker
   const double chi_square_threshold = this->get_parameter("normal_spinning_model_chi_square_threshold").as_double();
   for (auto& unit_tracker : unit_trackers_)
@@ -135,7 +138,7 @@ void NormalSpinning_Model::unitsCallback
       const auto& o = min_dist_armor->pose.orientation;
       const double armor_alpha = Quaterniond2EulerAngle(o).yaw;
       EKF::VectorX x0;
-      x0 << p.x, 0, p.y, 0, p.z, p.z, armor_alpha, 0, 0.25, 0.25;
+      x0 << p.x, 0, p.y, 0, p.z, 0, 0.1, armor_alpha, 0, 0.25, 0.25;
       unit_tracker.last_yaw = armor_alpha;
       
       if (!unit_tracker.ekf)
@@ -165,9 +168,10 @@ void NormalSpinning_Model::unitsCallback
         const double p_sigma_x = this->get_parameter("normal_spinning_model_process_sigma_x").as_double();
         const double p_sigma_y = this->get_parameter("normal_spinning_model_process_sigma_y").as_double();
         const double p_sigma_z = this->get_parameter("normal_spinning_model_process_sigma_z").as_double();
+        const double p_sigma_pz = this->get_parameter("normal_spinning_model_process_sigma_pz").as_double();
         const double p_sigma_alpha = this->get_parameter("normal_spinning_model_process_sigma_alpha").as_double();
         const double p_sigma_r = this->get_parameter("normal_spinning_model_process_sigma_r").as_double();
-        unit_tracker.ekf->updateQ(dt, {p_sigma_x, p_sigma_y, p_sigma_z, p_sigma_alpha, p_sigma_r});
+        unit_tracker.ekf->updateQ(dt, {p_sigma_x, p_sigma_y, p_sigma_z, p_sigma_pz, p_sigma_alpha, p_sigma_r});
         unit_tracker.ekf->predict(EKF::Predict(dt));
       }
       // Get Tracked Armor
@@ -226,6 +230,23 @@ void NormalSpinning_Model::unitsCallback
         const int pair_id = (unit_tracker.switch_count % 2 == 0) ? 0 : 1;
         unit_tracker.ekf->update(EKF::Measure(pair_id), Z);
         // RCLCPP_INFO(this->get_logger(), "count: %d", unit_tracker.lkf->ChiSquare_err_count());
+
+        // Debug
+        {
+          debug_msg_.header = odom_units->header;
+          debug_msg_.observe_theta = alpha;
+          auto model = unit_tracker.ekf->Xe();
+          auto r = (pair_id == 0) ? model[EKF::Predict::R1] : model[EKF::Predict::R2];
+          auto z = (pair_id == 0) ? model[EKF::Predict::Z] : model[EKF::Predict::Z] + model[EKF::Predict::pZ];
+          auto theta = EKF::matchAlpha(
+            model[EKF::Predict::ALPHA],
+            std_rad(Quaterniond2EulerAngle(oo).yaw));
+          debug_msg_.observe_x = model[EKF::Predict::X] - r * std::cos(theta);
+          debug_msg_.observe_y = model[EKF::Predict::Y] - r * std::sin(theta);
+          debug_msg_.observe_z = z;
+
+          pub_debug_msg_->publish(debug_msg_);
+        }
       }
     }
     
@@ -272,9 +293,11 @@ void NormalSpinning_Model::unitsCallback
     tracked_spinning_state_msg.center_dx = Xe[EKF::Predict::dX];
     tracked_spinning_state_msg.center_y  = Xe[EKF::Predict::Y];
     tracked_spinning_state_msg.center_dy = Xe[EKF::Predict::dY];
-    tracked_spinning_state_msg.center_z  = odom_unit.armors.at(0).pose.position.z;
-    tracked_spinning_state_msg.z1        = Xe[EKF::Predict::Z1];
-    tracked_spinning_state_msg.z2        = Xe[EKF::Predict::Z2];
+    tracked_spinning_state_msg.center_z  = Xe[EKF::Predict::Z];
+    tracked_spinning_state_msg.center_dz = Xe[EKF::Predict::dZ];
+    tracked_spinning_state_msg.z1        = Xe[EKF::Predict::Z];
+    tracked_spinning_state_msg.z2        = Xe[EKF::Predict::Z] + Xe[EKF::Predict::pZ];
+    tracked_spinning_state_msg.pz        = Xe[EKF::Predict::pZ];
     tracked_spinning_state_msg.theta = std_rad(Xe[EKF::Predict::ALPHA]);
     tracked_spinning_state_msg.dtheta = Xe[EKF::Predict::dALPHA];
     tracked_spinning_state_msg.r1 = Xe[EKF::Predict::R1];

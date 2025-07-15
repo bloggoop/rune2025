@@ -1,0 +1,8 @@
+/fire_control_package:
+  ros__parameters:
+    bullet_v: 23.0                  #弹丸发射初速度velocity
+    bullet_m: 0.0032                  #弹丸质量mass
+    bullet_r: 0.0085                  #弹丸半径radius
+    g: 9.8                          #重力加速度
+    rho: 1.225                      #空气密度
+    mu: 0.47                        #Cp阻力系数

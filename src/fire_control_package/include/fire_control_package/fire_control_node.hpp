@@ -25,6 +25,7 @@
 #include <algorithm>
 #include <ranges>
 #include <cmath>
+#include <chrono>
 // clang-format on
 
 // Eigen
@@ -49,6 +50,7 @@
 #include "autoaim_sys_interfaces/msg/tracked_rune.hpp"
 #include "drivers_interfaces/msg/serial_data.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
+#include "autoaim_sys_interfaces/msg/units.hpp"
 
 // Debug Message
 #include "autoaim_sys_interfaces/msg/fire_control_debug.hpp"
@@ -68,6 +70,9 @@
 // Bullet Solve
 #include "fire_control_package/bullet_solve.hpp"
 
+//trajectory
+#include "fire_control_package/TrajectoryPlanning.hpp"
+
 namespace rm
 {
 namespace rm_msg
@@ -78,12 +83,27 @@ using namespace drivers_interfaces::msg;
 
 class FireControlNode : public rclcpp::Node
 {
-  /*
-    Sentry: 0
-    Hero: 1
-    Infantry: 2
-  */
-  static constexpr int ROBOT_TYPE = 2;
+  enum class RobotType
+  {
+    UnKnown = -1,
+    Sentry = 0,
+    Hero = 1,
+    Infantry = 2,
+    AirRobot = 3
+  };
+  static constexpr RobotType ROBOT_TYPE = RobotType::Infantry;
+  
+  struct GimbalInformation
+  {
+    rclcpp::Time yaw_stamp;
+    double yaw_rate;
+    double yaw;
+    double yaw_accel;
+    int next_armor_id;
+    GimbalInformation(rclcpp::Time yaw_stamp, double yaw_rate, double yaw, double yaw_accel, int next_armor_id)
+    : yaw_stamp(yaw_stamp), yaw_rate(yaw_rate), yaw(yaw), yaw_accel(yaw_accel), next_armor_id(next_armor_id) {}
+  };
+  
   struct EulerAngle
   {
     double roll;
@@ -122,23 +142,28 @@ class FireControlNode : public rclcpp::Node
     autoaim_sys_interfaces::msg::TargetState hit_state;
     double aim_yaw;
     double aim_pitch;
+    double speed;
     double bullet_flight_time;
   };
   struct SpinResultUnit
   {
     bool is_ok = false;
     std::string unit_type;
+
     autoaim_sys_interfaces::msg::SpinningState observe_state;
     autoaim_sys_interfaces::msg::SpinningState now_state;
     autoaim_sys_interfaces::msg::SpinningState hit_state;
-    autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state; // 瞄准的装甲板当前时刻的状态
-    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state; // 瞄准的装甲板击中时刻的状态
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_now_state;   // 瞄准的装甲板当前时刻的状态
+    autoaim_sys_interfaces::msg::SpinningState aim_armor_hit_state;   // 瞄准的装甲板击中时刻的状态
+    autoaim_sys_interfaces::msg::SpinningState aim_hit_predict_state; //对面车体通过yaw队列更新后的状态
     rclcpp::Time observe_stamp;
     rclcpp::Time now_stamp;
     rclcpp::Time hit_stamp;
+    
     double relativeAngle;
     double aim_yaw;
     double aim_pitch;
+    double speed;
     double bullet_flight_time;
   };
 
@@ -155,10 +180,9 @@ class FireControlNode : public rclcpp::Node
 
     double aim_yaw;
     double aim_pitch;
+    double speed;
     double bullet_flight_time;
   };
-  
-
   struct ShootFrequency
   {
     uint8_t low  = 16;
@@ -181,8 +205,16 @@ class FireControlNode : public rclcpp::Node
     double serial_delay_time = 0.001;
     // 云台跟随目标, 还是瞄中间, 只用于反陀螺
     bool gimbal_follow_target = true;
+    //是否开启轨迹规划
+    bool is_trajectory = true;
+    //在伪状态机中选择打四块还是打两块
+    bool ranged_gimbal_follow_target = false;
+    //云台是否需要等待
+    bool is_waiting_for_target = false;
     // 击打中间和跟随的转速阈值
-    double spinning_speed_threshold = 1.5*M_PI;
+    double spinning_speed_threshold_up = 4.0*M_PI;
+    // 击打中间和跟随的转速阈值
+    double spinning_speed_threshold_down = 3.8*M_PI;
     // 当滤波器丢失锁定的目标后, 持续跟踪多久目标
     double keep_look_time = 0.5;
     // 火控, 可接受的yaw偏差百分比
@@ -194,14 +226,19 @@ class FireControlNode : public rclcpp::Node
     double yaw_offset = -0.3;
     // 调整弹道
     double pitch_offset = -0.3;
-
     // 丢识别后允许一段时间内提供开火选择
     double target_valid_for_fire_time = 2;
+    //开火准备时间
+    double fire_time = 0.06;
+    //关火准备时间
+    double stop_fire_time = 0.06;
 
     double max_tracker_dist = 7.0;
     double hight_shoot_dist = 5.0;
     int change_threshold_up = 4;
     int change_threshold_down = 1;
+    double speed_four_or_two_up = 3.1*M_PI;
+    double speed_four_or_two_down = 3.0*M_PI;
     double speed_threshold_up = 2.094;
     double speed_threshold_down = 1.047;
   };
@@ -217,13 +254,31 @@ class FireControlNode : public rclcpp::Node
   enum class TrackerModelType
   {
     CV_MODEL,
-    SPINNING_MODEL
+    SPINNING_MODEL,
+    ERROR
   };
 
 public:
   explicit FireControlNode(const rclcpp::NodeOptions & options);
 
 private:
+  Eigen::Vector<double, 6> state{0,0,0,0,0,0};
+  //云台pitch数据
+  std::vector<std::vector<GimbalInformation>> select_pitch{};
+  //轨迹规划中拼接完成后的完整曲线
+  std::vector<std::vector<GimbalInformation>> all_yaw{};
+  //轨迹规划中用来储存上次yaw曲线用的曲线
+  std::vector<std::vector<GimbalInformation>> ready_tr_yaw{};
+  //获取角度开始时间             
+  rclcpp::Time getyawstart_time; 
+  //下一块装甲板id
+  int next_armor_id = 0;
+  //用来对比的id
+  int compare_id = 0;
+  //轨迹规划用来进行开火判断
+  int select_id = -1;
+  //存储轨迹规划结束的时间
+  double compare_trtime;
   // ID Lock
   int id_lock_ = -1;
   rclcpp::Time id_lock_stamp_ = this->now();
@@ -245,17 +300,23 @@ private:
   ShootEvaluationParams shoot_params_;
   ShootFrequency shoot_freq_;
 
+  BulletSolve<double>::BulletSolveParams bullet_params;
+  
   rclcpp::CallbackGroup::SharedPtr send_serial_group_ =
     create_callback_group(rclcpp::CallbackGroupType::Reentrant);
 
-  rclcpp::Subscription<rm_msg::TrackedUnits>::SharedPtr sub_tracker_units_;
-  rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_spinning_units_;
-  rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr sub_tracker_outpost_spinning_units_;
-  rclcpp::Subscription<rm_msg::TrackedRune>::SharedPtr          sub_tracker_rune_units_;
-  rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr send_serial_data_;
-  rclcpp::Subscription<rm_msg::InvincibleState>::SharedPtr sub_invincible_state_;
+  rclcpp::Subscription<rm_msg::TrackedUnits>::SharedPtr               sub_tracker_units_;
+  rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr       sub_tracker_spinning_units_;
+  rclcpp::Subscription<rm_msg::TrackedSpinningUnits>::SharedPtr       sub_tracker_outpost_spinning_units_;
+  rclcpp::Subscription<rm_msg::TrackedRune>::SharedPtr                sub_tracker_rune_units_;
+  rclcpp::Publisher<drivers_interfaces::msg::SerialData>::SharedPtr   send_serial_data_;
+  rclcpp::Subscription<rm_msg::InvincibleState>::SharedPtr            sub_invincible_state_;
+  rclcpp::Subscription<autoaim_sys_interfaces::msg::Units>::SharedPtr sub_left_camera_units_;
+  rclcpp::Subscription<autoaim_sys_interfaces::msg::Units>::SharedPtr sub_right_camera_units_;
+  rclcpp::Subscription<autoaim_sys_interfaces::msg::Units>::SharedPtr sub_back_camera_units_;
   rclcpp::TimerBase::SharedPtr control_gimbal_timer_;
   rclcpp::TimerBase::SharedPtr update_param_timer_;
+  rclcpp::TimerBase::SharedPtr sentry_feel_timer_;
 
   // TF2
   std::shared_ptr<tf2_ros::Buffer> tf2_buffer_;
@@ -267,14 +328,43 @@ private:
   std::array<std::deque<rclcpp::Time>, 8> linear_chi_change_time_;
   rm_msg::TrackedSpinningUnits            spinning_target_status_;
   rm_msg::TrackedRune                     rune_target_status_;
-  std::shared_ptr<BulletSolve>            bullet_solve_;
+  rm_msg::Units                           left_camera_units_;
+  rm_msg::Units                           right_camera_units_;
+  rm_msg::Units                           back_camera_units_;
+  using BulletSolvePointer = std::shared_ptr<rm::BulletSolve<double, true, false>>;
+  BulletSolvePointer bullet_solve_;
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
+  void get_yaw_queue(int unit_id);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
+
+  inline void load_spin_units(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& tracked_units);
+
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
   void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
   void invincible_stateCallback(const rm_msg::InvincibleState::ConstSharedPtr& invincible_states);
+  void left_camera_callback(const rm_msg::Units& units);
+  void right_camera_callback(const rm_msg::Units& units);
+  void back_camera_callback(const rm_msg::Units& units);
   void updateLockId();
+  
+  void getGimbalYaw(const Eigen::Vector3d &aim_position,SpinResultUnit &result);
+  TrackerModelType chooseTrackerModel(const FireControlNode::LinearResultUnit& linear_target, const FireControlNode::SpinResultUnit& spinning_target);
+  void getTargetState4SpinningModel(EulerAngle& target_gimbal, const FireControlNode::SpinResultUnit& spinning_target);
+  void updateTargetFromCVModel(const FireControlNode::LinearResultUnit& linear_target, const EulerAngle& now_gimbal, EulerAngle& target_gimbal, DownloadCMD_1& send_packet,  FireControlNode::FireCommand& fire_command);
+  void updateTargetFromSpinningModel(const FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command);
+
+  SpinResultUnit get_yaw(rclcpp::Time time);
+
+  using getLockIdFunction = std::function<int(int, const rclcpp::Time&, const rm_msg::TrackedUnits&, const rm_msg::TrackedSpinningUnits&)>;
+  const std::unordered_map<RobotType, getLockIdFunction> getLockIdFunctionMap_ = {
+    {RobotType::UnKnown,  [this](auto... args) { return getLockIdForInfantry(args...); }},
+    {RobotType::Sentry,   [this](auto... args) { return getLockIdForSentry(args...); }},
+    {RobotType::Hero,     [this](auto... args) { return getLockIdForHero(args...); }},
+    {RobotType::Infantry, [this](auto... args) { return getLockIdForInfantry(args...); }},
+    {RobotType::AirRobot, [this](auto... args) { return getLockIdForInfantry(args...); }}
+  };
+  
   int getLockIdForSentry
   (int last_lock_id,
    const rclcpp::Time& now_stamp,
@@ -291,11 +381,11 @@ private:
    const rm_msg::TrackedUnits& ls,
    const rm_msg::TrackedSpinningUnits& ss);
 
-  std::pair<double, double> getBigBulletOffset(double dtheta, double distance);
   LinearResultUnit computeLinearAim();
   SpinResultUnit computeSpinningAim();
   RuneResultUnit computeRuneAim();
   void controlGimbalCallback();
+  void feelGimbalCallback();
   void sendHealthCheck();
   /**
    * @brief 从ROS2参数服务器定义参数
@@ -312,6 +402,7 @@ private:
 
 
   // 根据云台角度, 计算和目标的偏差, 得出是否可以开火
+  EulerAngle getAllowableRange(double aim_target_distance, ArmorSize armor_size);
   bool isGimbalOrientationInAllowableRange(
     double aim_target_distance,
     EulerAngle expect_orientation,
@@ -320,8 +411,7 @@ private:
   bool isGimbalOrientationInAllowableRange(
     EulerAngle expect_orientation,
     EulerAngle gimbal_orientation,
-    double yaw_range,
-    double pitch_range);
+    EulerAngle angle_range);
 
   EulerAngle getGimbalEulerAngle();
   EulerAngle Quaterniond2EulerAngle(const Eigen::Quaterniond & q);
@@ -335,18 +425,25 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::FireControlDebug>::SharedPtr pub_debug_msg_;
   autoaim_sys_interfaces::msg::FireControlDebug debug_msg_;
   
-  constexpr inline double rad2deg(double rad) { return rad / M_PI * 180.0; }
-  constexpr inline double deg2rad(double deg) { return deg / 180.0 * M_PI; }
-  static inline double std_rad(double angle)
+  static constexpr double rad2deg(double rad) noexcept
+  {
+    constexpr double RAD_TO_DEG = 180.0 / M_PI;
+    return rad * RAD_TO_DEG;
+  }
+  static constexpr double deg2rad(double deg) noexcept
+  {
+    constexpr double DEG_TO_RAD = M_PI / 180.0;
+    return deg * DEG_TO_RAD;
+  }
+  static constexpr double std_rad(double angle) noexcept
   {
     const double result = std::fmod(angle + M_PI, 2.0 * M_PI);
     if (result <= 0.0) return result + M_PI;
     return result - M_PI;
   }
-  // constexpr inline double c(const double a, const double b) { return std::sqrt(a * a + b * b); }
-  // constexpr inline double csq(const double a, const double b) { return a * a + b * b; }
+
   static inline rm_msg::TargetState updateLinearStatus(
-    const rm_msg::TargetState & status, const double dt)
+    const rm_msg::TargetState& status, const double dt) noexcept
   {
     auto s = status;
     s.x += s.dx * dt;
@@ -355,15 +452,101 @@ private:
     return s;
   }
   static inline rm_msg::SpinningState updateSpinStatus(
-    const rm_msg::SpinningState & status, const double dt)
+    const rm_msg::SpinningState& status, const double dt) noexcept
   {
     auto s = status;
     s.center_x += s.center_dx * dt;
     s.center_y += s.center_dy * dt;
     s.center_z += s.center_dz * dt;
-    s.theta += s.dtheta * dt;
-    s.theta = std_rad(s.theta);
+    s.z1       += s.center_dz * dt;
+    s.z2       += s.center_dz * dt;
+    s.theta    += s.dtheta * dt;
+    s.theta    = std_rad(s.theta);
     return s;
+  }
+
+  constexpr std::string_view trim(std::string_view sv)
+  {
+    const auto first = sv.find_first_not_of(" \t\n\r");
+    if (first == std::string_view::npos) return {};
+    const auto last = sv.find_last_not_of(" \t\n\r");
+    return sv.substr(first, last - first + 1);
+  }
+
+  template <auto V>
+  constexpr std::string getEnumValueNameString()
+  {
+    return std::string(getEnumValueNameStringView<V>());
+  }
+
+  template <auto V>
+  constexpr std::string_view getEnumValueNameStringView()
+  {
+    static_assert(std::is_enum_v<decltype(V)>, "Template parameter must be an enum value");
+    return extract_enum_name<V>();
+  }
+
+  template <auto V>
+  constexpr std::string_view extract_enum_name()
+  {
+    std::string_view pretty_function = __PRETTY_FUNCTION__;
+#if defined(__clang__) || defined(__GNUC__)
+    constexpr std::string_view prefix = "[with ";
+    const size_t prefix_pos = pretty_function.find(prefix);
+    if (prefix_pos == std::string_view::npos) return {};
+    
+    const size_t end_bracket = pretty_function.find(']', prefix_pos);
+    if (end_bracket == std::string_view::npos) return {};
+    
+    std::string_view args_str = pretty_function.substr(
+        prefix_pos + prefix.size(),
+        end_bracket - (prefix_pos + prefix.size())
+    );
+        
+    size_t start = 0;
+    // split args_str by ';'
+    while (start < args_str.size())
+    {
+      size_t semicolon_pos = args_str.find(';', start);
+      std::string_view param = trim(args_str.substr(
+        start,
+        (semicolon_pos == std::string_view::npos) ? args_str.size() - start : semicolon_pos - start
+      ));
+      
+      // 更新start位置
+      start = (semicolon_pos == std::string_view::npos) ? args_str.size() : semicolon_pos + 1;
+      
+      // 分割参数名和值
+      size_t equal_pos = param.find('=');
+      if (equal_pos == std::string_view::npos) continue;
+      
+      std::string_view name = trim(param.substr(0, equal_pos));
+      std::string_view value = trim(param.substr(equal_pos + 1));
+      
+      // split name and value
+      if (name == "auto V")
+      {
+        size_t last_colon = value.rfind("::");
+        return (last_colon == std::string_view::npos) ? value : value.substr(last_colon + 2);
+      }
+    }
+#elif defined(_MSC_VER)
+    constexpr std::string_view prefix = "extract_enum_name<";
+    const size_t prefix_pos = pretty_function.find(prefix);
+    if (prefix_pos == std::string_view::npos) return {};
+    
+    const size_t start_pos = prefix_pos + prefix.size();
+    const size_t end_pos = pretty_function.find('>', start_pos);
+    if (end_pos == std::string_view::npos) return {};
+    
+    std::string_view value = trim(pretty_function.substr(start_pos, end_pos - start_pos));
+    
+    size_t last_colon = value.rfind("::");
+    return (last_colon == std::string_view::npos) ? value : value.substr(last_colon + 2);
+#else
+#endif
+        
+    return {};
   }
 };
 }  // namespace rm
