@@ -205,7 +205,6 @@ public:
     return CalcResult{theta, bullet_flight_time};
   }
   const auto prior_theta = calcPriorTheta(target_p); 
-  std::clog << "prior_theta: " << rad2deg(prior_theta) << std::endl;
   auto theta = prior_theta;
   constexpr size_t iter_cnt_max = 30;
   
