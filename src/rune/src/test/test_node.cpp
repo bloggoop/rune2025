@@ -15,14 +15,14 @@
  {
  struct TestNode::Impl_
  {
-   const std::string kTestVideo       = "blue_left.avi";
-   const std::string kTestCamInfo     = "DA0213804.yaml";
+   const std::string kTestVideo       = "7_9_rune.mp4";
+   const std::string kTestCamInfo     = "DA0710001.yaml";
    const std::string kPubImgTopicName = "/camera/front/capture";
    const std::string kPubCamTopicName = "/camera/front/camera_info";
    const int kTransSpeed              = 1000 / 30; // 即30帧/秒
- 
+
  #if USE_ABS_PATH
-   const std::string kTestVideoPath = "/home/cym/rune_video/" + kTestVideo;
+   const std::string kTestVideoPath = "/home/cym/rune_video_and_data/" + kTestVideo;
    const std::string kTestCamPath = "/home/cym/AutoAim/src/ros_camera/camera_matrix/hik/" + kTestCamInfo;
  #else
    const std::string kPkgName         = "rune";

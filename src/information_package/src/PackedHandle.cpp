@@ -229,13 +229,16 @@ void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
   if constexpr (ROBOT_TYPE != RobotType::Hero)
   {
     rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
+    rune_openvino_param_client_modify_->set_parameters(
+      {rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1),
+      rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
     rune_openvino_param_client_modify_->set_parameters({
       rclcpp::Parameter("NodeStatus", reco_status == 1 ? 0 : 1)});
   }
 
   reco_param_client_modify_->set_parameters({
     rclcpp::Parameter("NodeStatus", reco_status)});
-  
+
   const double autoaim_expo = this->get_parameter("autoaim_expo").as_double();
   const double autoaim_gain = this->get_parameter("autoaim_gain").as_double();
   const double rune_expo = this->get_parameter("rune_expo").as_double();

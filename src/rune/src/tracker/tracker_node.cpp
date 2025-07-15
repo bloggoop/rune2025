@@ -9,6 +9,7 @@ TrackerNode::TrackerNode(const rclcpp::NodeOptions & options) : Node("TrackerNod
 
   declareParams();
 
+  // subscribe
   camera_target_sub_.subscribe(this, sub_camera_target_topic_);
   camera2odom_sub_.subscribe(this, sub_camera2odom_topic_);
   sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(
@@ -16,7 +17,7 @@ TrackerNode::TrackerNode(const rclcpp::NodeOptions & options) : Node("TrackerNod
   sync_->registerCallback(&TrackerNode::TargetCallback, this);
 
   pub_tracked_target_ =
-    this->create_publisher<autoaim_sys_interfaces::msg::TrackedRune>(pub_odom_tracker_target_, 10);
+    this->create_publisher<autoaim_sys_interfaces::msg::TrackedRune>(pub_odom_tracker_target_, rclcpp::SensorDataQoS());
   pub_debug_x = 
     this->create_publisher<std_msgs::msg::Float64> (pub_debug_x_topic, 10);
   pub_debug_y = 
@@ -39,6 +40,7 @@ TrackerNode::TrackerNode(const rclcpp::NodeOptions & options) : Node("TrackerNod
   using std::chrono_literals::operator""ms;
   update_params_timer_ =
     this->create_wall_timer(500ms, std::bind(&TrackerNode::updateParams, this));
+  
   RCLCPP_INFO(this->get_logger(), "Rune TrackerNode over init...");
 
   // debug
@@ -56,6 +58,17 @@ void TrackerNode::TargetCallback(
   geometry_msgs::msg::Pose camera_point;
   camera_point = target_msg->pose;
   tf2::doTransform(camera_point, odom_point, *camera2odom_transform);
+
+  std_msgs::msg::Float64 x_before, y_before, z_before;
+  x_before.data = odom_point.position.x;
+  pub_debug_before_x -> publish(x_before);
+
+  y_before.data = odom_point.position.y;
+  pub_debug_before_y -> publish(y_before);
+
+  z_before.data = odom_point.position.z;
+  pub_debug_before_z -> publish(z_before);
+
   double rune_angle = target_msg->angle;
   if (tracker_->target_status == TargetStatus::TRACK)
   {
@@ -98,16 +111,6 @@ void TrackerNode::TargetCallback(
       }
     }
   }
-
-  std_msgs::msg::Float64 x_before, y_before, z_before;
-  x_before.data = odom_point.position.x;
-  pub_debug_before_x -> publish(x_before);
-
-  y_before.data = odom_point.position.y;
-  pub_debug_before_y -> publish(y_before);
-
-  z_before.data = odom_point.position.z;
-  pub_debug_before_z -> publish(z_before);
 
   //init filter
   if (tracker_->target_status == TargetStatus::LOST)
@@ -174,7 +177,7 @@ void TrackerNode::TargetCallback(
     autoaim_sys_interfaces::msg::TrackedRune tracked_rune_msg;
     tracked_rune_msg.header.stamp = target_msg->header.stamp;
     tracked_rune_msg.header.frame_id = "odom_frame";
-    tracked_rune_msg.is_tracked = tracker_->target_status == TargetStatus::LOST ? false : true;
+    tracked_rune_msg.is_tracked = (tracker_->target_status == TargetStatus::LOST) ? false : true;
     tracked_rune_msg.target_state.x = target_state[cv_model::EKF::X];
     tracked_rune_msg.target_state.y = target_state[cv_model::EKF::Y];
     tracked_rune_msg.target_state.z = target_state[cv_model::EKF::Z];

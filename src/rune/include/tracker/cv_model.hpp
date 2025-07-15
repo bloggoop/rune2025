@@ -41,7 +41,7 @@ public:
   using MatrixNoise = Eigen::Matrix<double, N_Noise, 1>;
 
   explicit EKF(const State & S0 = State::Zero())
-  : S_e(S0), Q(MatrixSS::Identity()), P(MatrixSS::Identity() * 2345675433), R(MatrixMM::Identity())
+  : S_e(S0), Q(MatrixSS::Identity()), P(MatrixSS::Identity() * 0.1), R(MatrixMM::Identity())
   {
     ChiSquare_err_count_ = 0;
     ChiSquare_god_count_ = 0;
@@ -49,7 +49,7 @@ public:
 
   void predict(const std::chrono::microseconds & sampling_time)
   {
-    const double t = sampling_time.count() / 1e6;  // seconds
+    const double t = sampling_time.count() / 1e3;  // seconds
     const double t2 = t * t;
     const double t3 = t * t * t;
     const double t4 = t * t * t * t;
@@ -61,9 +61,9 @@ public:
          0, 0, 0, 0, 1, t,
          0, 0, 0, 0, 0, 1;
 
-    const double sx_2 = sigma_s_x;
-    const double sy_2 = sigma_s_y;
-    const double sz_2 = sigma_s_z;
+    const double sx_2 = sigma_s_x*sigma_s_x;
+    const double sy_2 = sigma_s_y*sigma_s_y;
+    const double sz_2 = sigma_s_z*sigma_s_z;
 
     Q << t4 * sx_2 / 4, t3 * sx_2 / 2, 0,             0,             0,             0,
          t3 * sx_2 / 2, t2 * sx_2,     0,             0,             0,             0,
@@ -102,9 +102,9 @@ public:
     const double cos_beta = c_x / std::sqrt(c_z * c_z + c_x * c_x);
     const double cos_alpha_4 = cos_alpha * cos_alpha * cos_alpha * cos_alpha;
     const double cos_beta_4 = cos_beta * cos_beta * cos_beta * cos_beta;
-    const double sigma_m_x_2 = sigma_m_x;
-    const double sigma_m_alpha_2 = sigma_m_alpha;
-    const double sigma_m_beta_2 = sigma_m_beta;
+    const double sigma_m_x_2 = sigma_m_x * sigma_m_x;
+    const double sigma_m_alpha_2 = sigma_m_alpha *sigma_m_alpha;
+    const double sigma_m_beta_2 = sigma_m_beta * sigma_m_beta;
     const double sigma_1 = sigma_m_x_2 * tan_beta * tan_alpha;
     const double sigma_2 = sigma_m_x_2 * tan_alpha;
     const double sigma_3 = sigma_m_x_2 * tan_beta;

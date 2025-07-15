@@ -14,6 +14,7 @@
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/timer.hpp>
 #include <std_msgs/msg/float64.hpp>
+#include <std_msgs/msg/bool.hpp>
 #include <string>
 
 #include "autoaim_sys_interfaces/msg/tracked_rune.hpp"
@@ -60,10 +61,14 @@ class TrackerNode : public rclcpp::Node
 public:
   explicit TrackerNode(const rclcpp::NodeOptions & options);
   ~TrackerNode();
- 
+
+  bool pre_ready_ = false;
+  rclcpp::TimerBase::SharedPtr status_timer_{nullptr};
+
 private:
   bool debug_ = false;
   const std::string sub_camera_target_topic_ = "/rune/target";
+  const std::string sub_predict_ready_topic_ = "/rune/pre_ready";
   const std::string sub_camera2odom_topic_ = "/rune/transform/camera2odom";
   const std::string pub_odom_tracker_target_ = "/rune/tracker/target";
   const std::string pub_odom_tracker_x = "/rune/tracker/debug/before/x";
@@ -71,7 +76,7 @@ private:
   const std::string pub_odom_tracker_z = "/rune/tracker/debug/before/z";
   const std::string pub_debug_x_topic = "/rune/tracker/debug/x";
   const std::string pub_debug_y_topic = "/rune/tracker/debug/y";
-  const std::string pub_debug_z_topic = "/rune/tracker/debug/z";
+  const std::string pub_debug_z_topic = "/rune/tracker/debug/z"; 
 
   std::unique_ptr<Params> params_ = std::make_unique<Params>();
   std::shared_ptr<Tracker> tracker_ = std::make_shared<Tracker>();
@@ -80,6 +85,8 @@ private:
   using TargetMsg = rune_sys_interfaces::msg::Target;
   using TrackedTargetMsg = autoaim_sys_interfaces::msg::TrackedRune;
   using TransformStamped = geometry_msgs::msg::TransformStamped;
+
+  rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr predict_ready_sub_{};
   message_filters::Subscriber<TargetMsg> camera_target_sub_{};
   message_filters::Subscriber<TransformStamped> camera2odom_sub_{};
   using SyncPolicy = message_filters::sync_policies::ApproximateTime<TargetMsg, TransformStamped>;
@@ -91,7 +98,7 @@ private:
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_before_x;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_before_y;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_before_z;
-  
+
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_x;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_y;
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_z;
@@ -109,6 +116,8 @@ private:
   void declareParams();
 
   void updateParams();
+
+  void getNodeStatus();
 
   double deg2rad(const double & deg) { return deg / 180 * M_PI; }
 };
