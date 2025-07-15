@@ -196,7 +196,7 @@ void RecognitionNode::detect(
   if (lightbar_couples_->empty()) return;
 
   debug_expense_.getArmor = compute_expense([&](){
-    getArmor(*lightbar_couples_, armors,*gray_img_);
+    getArmor(*lightbar_couples_, armors);
   });
 }
 

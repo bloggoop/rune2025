@@ -58,12 +58,6 @@
 
 namespace rm
 { 
-  struct SymmetryAxis 
-  {
-  cv::Point2f centroid;
-  cv::Point2f direction;
-  float mean_val; // Mean brightness
-  };
 /**
  * @brief 计算执行时间
  * @param func 待计算函数
@@ -363,12 +357,7 @@ private:
   void
   getArmor(
     const LightBarCouples & lightbar_couples,
-    const std::unique_ptr<Armors> & armors,
-    const cv::Mat &gray_img);
-  SymmetryAxis
-  findSymmetryAxis(
-  const cv::Mat &gray_img,
-  const LightBar &light);
+    const std::unique_ptr<Armors> & armors);
   /**
      * @brief 判断装甲板尺寸
      * @param armor 装甲板

@@ -14,68 +14,10 @@
 
 namespace rm
 {
-SymmetryAxis RecognitionNode::findSymmetryAxis(const cv::Mat &gray_img,const LightBar &light)
-{
-  constexpr float MAX_BRIGHTNESS = 25;
-  constexpr float SCALE = 0.07;
-
-  // Scale the bounding box
-  cv::Rect light_box = light.boundingRect();
-  light_box.x -= light_box.width * SCALE;
-  light_box.y -= light_box.height * SCALE;
-  light_box.width += light_box.width * SCALE * 2;
-  light_box.height += light_box.height * SCALE * 2;
-
-  // Check boundary
-  light_box.x = std::max(light_box.x, 0);
-  light_box.x = std::min(light_box.x, gray_img.cols - 1);
-  light_box.y = std::max(light_box.y, 0);
-  light_box.y = std::min(light_box.y, gray_img.rows - 1);
-  light_box.width = std::min(light_box.width, gray_img.cols - light_box.x);
-  light_box.height = std::min(light_box.height, gray_img.rows - light_box.y);
-
-  cv::Mat roi = gray_img(light_box);
-  float mean_val = cv::mean(roi)[0];
-  roi.convertTo(roi, CV_32F);
-  cv::normalize(roi, roi, 0, MAX_BRIGHTNESS, cv::NORM_MINMAX);
-  
-  cv::Moments moments = cv::moments(roi, false);
-  cv::Point2f centroid = cv::Point2f(moments.m10 / moments.m00, moments.m01 / moments.m00) +
-                         cv::Point2f(light_box.x, light_box.y);
-
-  // Initialize the PointCloud
-  std::vector<cv::Point2f> points;
-  for (int i = 0; i < roi.rows; i++) {
-    for (int j = 0; j < roi.cols; j++) {
-      for (int k = 0; k < std::round(roi.at<float>(i, j)); k++) {
-        points.emplace_back(cv::Point2f(j, i));
-      }
-    }
-  }
-
-cv::Mat points_mat = cv::Mat(points).reshape(1);
-
-// PCA (Principal Component Analysis)
-auto pca = cv::PCA(points_mat, cv::Mat(), cv::PCA::DATA_AS_ROW);
-
-// Get the symmetry axis
-cv::Point2f axis =
-  cv::Point2f(pca.eigenvectors.at<float>(0, 0), pca.eigenvectors.at<float>(0, 1));
-
-// Normalize the axis
-axis = axis / cv::norm(axis);
-
-if (axis.y > 0) {
-  axis = -axis;
-}
-
-return SymmetryAxis{.centroid = centroid, .direction = axis, .mean_val = mean_val};
-}
 void
 RecognitionNode::getArmor(
   const LightBarCouples                  & lightbar_couples,
-  const std::unique_ptr<Armors>          & armors,
-  const cv::Mat                          & gray_img)
+  const std::unique_ptr<Armors>          & armors)
 {
   // 检查输入
   if (UNLIKELY(true == lightbar_couples.empty()))
@@ -104,9 +46,6 @@ RecognitionNode::getArmor(
       cv::Point2f(
         static_cast<float>(l.center.x + cos(CV_PI * (l.angle + 90.0) / 180.0) * l.size.height / 2.0),
         static_cast<float>(l.center.y + sin(CV_PI * (l.angle + 90.0) / 180.0) * l.size.height / 2.0))};
-    SymmetryAxis left_axis = findSymmetryAxis(gray_img, lightbar_couple.left_lightbar);
-    SymmetryAxis right_axis = findSymmetryAxis(gray_img, lightbar_couple.right_lightbar);
-    armor.lightbar_angle_points_6 ={armor.lightbar_angle_points[0],armor.lightbar_angle_points[1],right_axis.centroid,armor.lightbar_angle_points[2],armor.lightbar_angle_points[3],left_axis.centroid};
     armor.center_2d =
       (armor.lightbar_angle_points[0] +
        armor.lightbar_angle_points[2] +
