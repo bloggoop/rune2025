@@ -391,31 +391,35 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
   result.relativeAngle = rltA;
   return result;
 }
-// FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
-// {
-//   // Protect
-//   if (!rune_target_status_.is_tracked) return RuneResultUnit();
+
+FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
+{
+  // Protect
+  if (!rune_target_status_.is_tracked) return RuneResultUnit();
   
-//   RuneResultUnit result;
+  RuneResultUnit result;
 
-//   result.hit_state = rune_target_status_.target_state;
-//   result.observe_stamp = rune_target_status_.header.stamp;
-//   result.rune_type = autoaim_mode_;
+  result.hit_state = rune_target_status_.target_state;
+  result.observe_stamp = rune_target_status_.header.stamp;
+  result.rune_type = autoaim_mode_;
 
-//   result.aim_yaw = std::atan2(result.hit_state.y, result.hit_state.x);
+  result.aim_yaw = std::atan2(result.hit_state.y, result.hit_state.x);
 
-//   const auto& s = result.hit_state;
-//   const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
-//   result.aim_pitch = bullet_solve_->bulletCompensation(
-//     horizontal_dist,
-//     s.z,
-//     0,
-//     shoot_params_.bullet_speed,
-//     result.bullet_flight_time);
-//   result.is_ok = true;
+  const auto& s = result.hit_state;
+  const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
 
-//   return result;
-// }
+  {
+    debug_msg_.rune_distance = horizontal_dist;
+  }
+  
+  const auto target_p_rune = rm::BulletSolve<double, true, false>::Point2D{horizontal_dist, s.z};
+  const auto calcresult_rune = bullet_solve_->calcTheta(target_p_rune);
+  result.aim_pitch = calcresult_rune->theta;
+
+  result.is_ok = true;
+
+  return result;
+}
 
 void FireControlNode::controlGimbalCallback()
 {
@@ -444,6 +448,8 @@ void FireControlNode::controlGimbalCallback()
  
   if (autoaim_mode_ == "normal" || autoaim_mode_ == "autoaim")
   {
+    rune_target_status_.is_tracked = false;
+
     const auto linear_target = computeLinearAim();
     const auto spinning_target = computeSpinningAim();
     // 判断使用的Tracker模型
@@ -476,24 +482,25 @@ void FireControlNode::controlGimbalCallback()
       return;
     }
 
+    const double rune_yaw_offset = 0.0;
+    const double rune_pitch_offset = 0.0;
+
     if (autoaim_mode_ == "big")
     {
-      const double rune_yaw_offset = 0.0;
-      const double rune_pitch_offset = 0.0;
+      
       target_gimbal_orientation.yaw = rune_target.aim_yaw + deg2rad(rune_yaw_offset);
       target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset);
 
     }
     else 
     {
-      const double rune_pitch_offset = 0.0;
-
-      target_gimbal_orientation.yaw = rune_target.aim_yaw;
+      target_gimbal_orientation.yaw = rune_target.aim_yaw + deg2rad(rune_yaw_offset);
       target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset); 
     }
 
     // 打符手动开火
     fire_command = FireCommand::CEASE_FIRE;
+    send_packet.yaw_speed = 0.0;
 
     send_packet.shoot_frequency = static_cast<uint8_t>(4);
 
