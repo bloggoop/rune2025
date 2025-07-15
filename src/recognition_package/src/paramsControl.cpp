@@ -173,8 +173,7 @@ RecognitionNode::loadParams()
     cv::Point3f(
       static_cast<float>(-params_.small_armor_width  / 2.0),
       static_cast<float>( params_.lightbar_length    / 2.0),
-      0.0)
-      };
+      0.0)};
   // 大装甲板3D点
   params_.big_armor_object = {
     cv::Point3f(
@@ -192,8 +191,7 @@ RecognitionNode::loadParams()
     cv::Point3f(
       static_cast<float>(-params_.big_armor_width / 2.0),
       static_cast<float>(params_.lightbar_length  / 2.0),
-      0.0)
-    };
+      0.0)};
 
     // 订阅-发布话题名
     sub_image_topic_name_                   = get_parameter("sub_image_topic_name").as_string();

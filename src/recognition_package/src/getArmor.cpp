@@ -63,6 +63,7 @@ RecognitionNode::getArmor(
     solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vec, armor.t_vec);
     solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vecs, armor.t_vecs, armor.reproj_errors);
 
+    // 计算装甲板角点在图像上的位置
     armor.armor_angle_points = {
       cv::Point2f(
         static_cast<float>(l.center.x - cos(CV_PI * (l.angle + 90.0) / 180.0) * l.size.height),

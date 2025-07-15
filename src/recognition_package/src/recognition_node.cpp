@@ -291,7 +291,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     for (size_t i = 0; i < 4; ++i) 
     {
       armor_msg.armor_angle_points[i * 2]     = static_cast<float>(armor.lightbar_angle_points[i].x);
-      armor_msg.armor_angle_points[i * 2 +1]     = static_cast<float>(armor.lightbar_angle_points[i].y);
+      armor_msg.armor_angle_points[i * 2 + 1] = static_cast<float>(armor.lightbar_angle_points[i].y);
     }
     
     armor_msg.object_points.resize(4);
@@ -301,8 +301,8 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
       armor_msg.object_points[i].y = static_cast<float>(armor.object_points[i].y);
       armor_msg.object_points[i].z = static_cast<float>(armor.object_points[i].z);
     }
-    armor_msg.l_angle          =  armor.l_angle;
-    armor_msg.r_angle          =  armor.r_angle;
+    armor_msg.l_angle          = armor.l_angle;
+    armor_msg.r_angle          = armor.r_angle;
     armor_msg.label            = armor.armor_label;
     armor_msg.size             = ArmorSize::SMALL == armor.armor_size ? "Small" : "Big";
     armor_msg.pose.position.x  = t_vec_REP103.at<double>(0) / 1.0e3;
@@ -333,7 +333,7 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
       r_mat.at<double>(0, 0), r_mat.at<double>(0, 1), r_mat.at<double>(0, 2),
       r_mat.at<double>(1, 0), r_mat.at<double>(1, 1), r_mat.at<double>(1, 2),
       r_mat.at<double>(2, 0), r_mat.at<double>(2, 1), r_mat.at<double>(2, 2));
-    
+
     tf2::Quaternion tf2_quaternion;
     tf2_rot_mat.getRotation(tf2_quaternion);
     armor_msg.pose.orientation = tf2::toMsg(tf2_quaternion);
