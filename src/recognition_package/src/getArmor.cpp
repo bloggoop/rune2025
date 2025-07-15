@@ -10,6 +10,7 @@
  */
 
 #include "recognition_package/recognition_node.hpp"
+#include <numeric>
 
 namespace rm
 {
@@ -45,7 +46,6 @@ RecognitionNode::getArmor(
       cv::Point2f(
         static_cast<float>(l.center.x + cos(CV_PI * (l.angle + 90.0) / 180.0) * l.size.height / 2.0),
         static_cast<float>(l.center.y + sin(CV_PI * (l.angle + 90.0) / 180.0) * l.size.height / 2.0))};
-
     armor.center_2d =
       (armor.lightbar_angle_points[0] +
        armor.lightbar_angle_points[2] +
@@ -53,11 +53,13 @@ RecognitionNode::getArmor(
        armor.lightbar_angle_points[3]) / 4;
     // 判断装甲板尺寸种类
     armor.armor_size = judgeArmorSize(armor.lightbar_angle_points);
-
+    armor.l_angle = l.angle;
+    armor.r_angle = r.angle;
     // 求解装甲板的旋转矩阵和平移矩阵
     const std::array<cv::Point3f, 4> & object_points =
       ArmorSize::SMALL == armor.armor_size ? params_.small_armor_object : params_.big_armor_object;
-
+    
+    armor.object_points = object_points;
     solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vec, armor.t_vec);
     solve_->solvePnP(object_points, armor.lightbar_angle_points, armor.r_vecs, armor.t_vecs, armor.reproj_errors);
 
