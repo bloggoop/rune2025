@@ -69,6 +69,7 @@
 
 // Bullet Solve
 #include "fire_control_package/bullet_solve.hpp"
+#include "fire_control_package/bullet_old_solve.hpp"
 
 //trajectory
 #include "fire_control_package/TrajectoryPlanning.hpp"
@@ -300,8 +301,6 @@ private:
   ShootEvaluationParams shoot_params_;
   ShootFrequency shoot_freq_;
 
-  BulletSolve<double>::BulletSolveParams bullet_params;
-  
   rclcpp::CallbackGroup::SharedPtr send_serial_group_ =
     create_callback_group(rclcpp::CallbackGroupType::Reentrant);
 
@@ -331,8 +330,12 @@ private:
   rm_msg::Units                           left_camera_units_;
   rm_msg::Units                           right_camera_units_;
   rm_msg::Units                           back_camera_units_;
-  using BulletSolvePointer = std::shared_ptr<rm::BulletSolve<double, true, false>>;
-  BulletSolvePointer bullet_solve_;
+  std::shared_ptr<BulletSolve>            bullet_solve_;
+
+  using NewBulletSolve = rm::NewBulletSolve<double, true, false>;
+  using NewBulletSolvePointer = std::shared_ptr<NewBulletSolve>;
+  NewBulletSolvePointer new_bullet_solve_;
+  NewBulletSolve::BulletSolveParams bullet_params;
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
   void get_yaw_queue(int unit_id);
