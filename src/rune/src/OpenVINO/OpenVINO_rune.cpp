@@ -182,8 +182,8 @@ namespace rune {
     std::vector <int> x(size);
     std::vector <int> y(size);
     for (int i = 0; i < size; i++) {
-      x.push_back(points_info[i].x);
-      y.push_back(points_info[i].y);
+      x[i] = points_info[i].x;
+      y[i] = points_info[i].y;
     }
 
     Eigen::Matrix <float, 3, Eigen::Dynamic> letterbox_points_matrix (3, size);
