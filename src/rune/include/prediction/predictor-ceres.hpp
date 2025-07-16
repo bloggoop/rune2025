@@ -164,6 +164,13 @@ void PredictorCeres<queue_length>::solve()
         new CostFunctor(angles_sequence_[i], times_sequence_[i])),
       new ceres::CauchyLoss(0.5), params_);
   }
+
+  // problem_ -> SetParameterUpperBound(params_, 0, 0.8);
+  // problem_ -> SetParameterLowerBound(params_, 0, 0.2);
+  // problem_ -> SetParameterUpperBound(params_, 1, 1.6);
+  // problem_ -> SetParameterLowerBound(params_, 1, 2.1);
+  // problem_ -> SetParameterUpperBound(params_, 2, 1.45);
+  // problem_ -> SetParameterLowerBound(params_, 2, 0.9);
   problem_ ->AddResidualBlock(
       new ceres::AutoDiffCostFunction<InequalityConstraint, 2, 5>(
         new InequalityConstraint()), 
@@ -192,7 +199,9 @@ bool PredictorCeres<queue_length>::isnormal() const
 {
   if (
     !std::isnormal(params_[0]) || !std::isnormal(params_[1]) || !std::isnormal(params_[2]) ||
-    !std::isnormal(params_[3]) || !std::isnormal(params_[4]))
+    !std::isnormal(params_[3]) 
+    || !std::isnormal(params_[4])
+  )
   {
     return false;
   }
@@ -245,7 +254,7 @@ double PredictorCeres<queue_length>::bigPredict(const double now_time,
     double loss = summary_->final_cost;
 
     // 通过查看是否收敛和loss大小判断是否拟合成功
-    if (loss < 2 && summary_->BriefReport().find("NO_CONVERGENCE") == std::string::npos)
+    if (loss < 3 && summary_->BriefReport().find("NO_CONVERGENCE") == std::string::npos)
     {
       RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: solve success, loss = %f", loss);
       big_rune_pre_ready_ = true;
@@ -277,6 +286,10 @@ double PredictorCeres<queue_length>::bigPredict(const double now_time,
   double now_angle = params_[0] * ceres::sin(params_[1] * init_time) +
                      params_[2] * ceres::cos(params_[1] * init_time) + params_[3] * init_time +
                      params_[4];
+  // double pre_angle = params_[0] * ceres::cos(params_[1]*init_time) + 
+  //                   params_[2]*init_time + params_[3];
+  // double now_angle = params_[0] * ceres::cos(params_[1]*init_time) + 
+  //                   params_[2]*init_time + params_[3];
   RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: all_time = %f, init_time = %f, pre_angle: %f, now_angle = %f", all_time, init_time, all_time, init_time,  (pre_angle*180/M_PI), (now_angle/M_PI*180));
   if (!std::isnormal(pre_angle))
   {
