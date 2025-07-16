@@ -81,12 +81,6 @@ rclcpp::Node("OpenVINO_node", options)
   {
     const int node_status = this->get_parameter("NodeStatus").as_int();
     rune_status_str_ = this->get_parameter("autoaim_mode").as_string();
-    if(rune_status_str_ != "big" && rune_status_str_ == "small") {
-      ros_sub_channels_->img_sub_->clear_on_new_intra_process_message_callback();
-      ros_sub_channels_->img_sub_.reset();
-      ros_sub_channels_->camera_info_sub_->clear_on_new_intra_process_message_callback();
-      ros_sub_channels_->camera_info_sub_.reset();
-    }
     const NodeStatus next_node_status =
       (node_status == 1) ? NodeStatus::ON_ACTIVATE : NodeStatus::ON_DEACTIVATE;
     if (node_status_ != next_node_status)
@@ -286,7 +280,7 @@ rclcpp::Node("OpenVINO_node", options)
       );
       double roll, pitch, yaw;
       tf2_rot_mat_0.getRPY(roll, pitch, yaw);
-      fanblade_msg.fanblade_angle_0 = roll;
+      fanblade_msg.fanblade_angle_0 = roll + M_PI;
     }
 
     if(debug_) {

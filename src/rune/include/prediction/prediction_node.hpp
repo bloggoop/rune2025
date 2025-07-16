@@ -44,7 +44,7 @@
 namespace rune
 {
   constexpr int QUEUE_LENGTH = 15;
-  constexpr int BUFFER_LENGTH = 90;
+  constexpr int BUFFER_LENGTH = 195;
   constexpr int DW = 10;
 
   /**
@@ -127,8 +127,8 @@ namespace rune
     /* 修正后的时间缓冲，单位为 ms */
     std::shared_ptr<TimeBuffer> time_buffer_ = std::make_shared<TimeBuffer>(BUFFER_LENGTH, 0.0);
 
-    std::shared_ptr<rm::BulletSolve<double>::BulletSolveParams> bullet_params_ = std::make_shared<rm::BulletSolve<double>::BulletSolveParams>();
-    std::shared_ptr<rm::BulletSolve<double>> bullet_solve_ = std::make_shared<rm::BulletSolve<double>>(*bullet_params_);
+    rm::NewBulletSolve<double>::BulletSolveParams rune_bullet_params_ = rm::NewBulletSolve<double>::BulletSolveParams();
+    std::shared_ptr<rm::NewBulletSolve<double>> rune_bullet_solve_;
 
     std::shared_ptr<PreParams> predict_params_ = std::make_shared<PreParams>(); 
     std::unique_ptr<rune::PredictorCeres<BUFFER_LENGTH>> predictor_ceres_ =
