@@ -202,12 +202,12 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
           for (int j = 0; j < 3; ++j)
               K(i, j) = camera_info_.camera_matrix.at<double>(i, j);
       
-      Eigen::Matrix3d  R_imu_opencv = camera_to_imu_ * R;
-      Eigen::Matrix3d  R_imu_ros = camera_to_imu_ * R_ros;
-
-      Eigen::Matrix3d R_again = pnp_solver_-> solveBa(camera_armor,t,R_ros,camera_to_imu_,obj_pts,img_pts,K) ;
+      if(armor_roll < 15)
+      {
+      R_ros = pnp_solver_-> solveBa(camera_armor,t,R_ros,camera_to_imu_,obj_pts,img_pts,K) ;
+      }
       cv::Mat R_again_cv(3, 3, CV_64F);
-      R_again_cv = utils::eigenToCv(R_again);
+      R_again_cv = utils::eigenToCv(R_ros);
       tf2::Matrix3x3 tf2_rot_mat(
         R_again_cv .at<double>(0, 0), R_again_cv .at<double>(0, 1), R_again_cv .at<double>(0, 2),
         R_again_cv .at<double>(1, 0), R_again_cv .at<double>(1, 1), R_again_cv .at<double>(1, 2),

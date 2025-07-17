@@ -212,6 +212,7 @@ class FireControlNode : public rclcpp::Node
     bool ranged_gimbal_follow_target = false;
     //云台是否需要等待
     bool is_waiting_for_target = false;
+    bool is_new_or_old = true; // 是否使用新弹道计算方法
     // 击打中间和跟随的转速阈值
     double spinning_speed_threshold_up = 4.0*M_PI;
     // 击打中间和跟随的转速阈值

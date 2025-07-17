@@ -28,6 +28,7 @@ FireControlNode::updateParams()
   shoot_params_.serial_delay_time          = this->get_parameter("serial_delay_time").as_double();
   shoot_params_.gimbal_follow_target       = this->get_parameter("gimbal_follow_target").as_bool();
   shoot_params_.is_trajectory              = this->get_parameter("is_trajectory").as_bool();
+  shoot_params_.is_new_or_old              = this->get_parameter("is_new_or_old").as_bool();
   shoot_params_.spinning_speed_threshold_up   = this->get_parameter("spinning_speed_threshold_up").as_double();
   shoot_params_.spinning_speed_threshold_down  = this->get_parameter("spinning_speed_threshold_down").as_double();
   shoot_params_.keep_look_time             = this->get_parameter("keep_look_time").as_double();
@@ -66,6 +67,7 @@ FireControlNode::declareParams()
       {"mu",                         P(0.47)},
       {"autoaim_mode",               P("normal")},
       {"is_trajectory",              P{true}},
+      {"is_new_or_old",              P{true}},
       {"enemy_sentry_invincible",    P(true)},
       {"allow_attack_outpost",       P(true)},
       {"allow_attack_engineer",      P(true)},

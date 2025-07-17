@@ -146,13 +146,24 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
       shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time + result.bullet_flight_time);
 
     const auto& s = result.hit_state;
+
     const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
+    if(shoot_params_.is_new_or_old)
+    {
+      const auto target_p = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_dist, s.z };
+      auto calcresult = new_bullet_solve_->calcTheta(target_p);
+      result.bullet_flight_time = calcresult -> bullet_flight_time.count();
+      result.aim_pitch = calcresult -> theta;
+    }
+    else
+    {
     result.aim_pitch = bullet_solve_->bulletCompensation(
       horizontal_dist,
       s.z,
       0,
       shoot_params_.bullet_speed,
       result.bullet_flight_time);
+    }
   }
   
   result.hit_stamp =
@@ -200,12 +211,21 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     const double horizontal_center_dist = std::sqrt(
       fire_state.center_x * fire_state.center_x +
       fire_state.center_y * fire_state.center_y);
+    if(shoot_params_.is_new_or_old)
+    {
+      const auto target_p_ = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_center_dist, fire_state.z1 };
+      auto calcresult_spin = new_bullet_solve_->calcTheta(target_p_);
+      result.bullet_flight_time = calcresult_spin -> bullet_flight_time.count();
+    }
+    else
+    {
     bullet_solve_->bulletCompensation(
       horizontal_center_dist,
       fire_state.z1,
       0,
       shoot_params_.bullet_speed,
       result.bullet_flight_time);
+    }
   }
   {  // 选择装甲板
     Eigen::Vector<double, 5> armor[4];
@@ -341,8 +361,18 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     aim_position.z() = s.z1;
 
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
+    if(shoot_params_.is_new_or_old)
+    {
+      const auto target_p_1 = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_dist, aim_position.z() };
+      auto calcresult_spin_1 = new_bullet_solve_ -> calcTheta(target_p_1);
+      result.aim_pitch = calcresult_spin_1 -> theta;
+
+    }
+    else
+    {
     result.aim_pitch = bullet_solve_->bulletCompensation(
       horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
+    }
   }
   // debug
   {
