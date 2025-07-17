@@ -146,8 +146,8 @@ def generate_launch_description():
     }
 
     
-    tracker_model_sub_camera_units_topic_name = "/recognition_package/autoaim/camera/units"
-    tracker_model_sub_odom_units_topic_name = "/autoaim/odom/units"
+    tracker_model_sub_camera_units_topic_name = "/ba/camera/units"
+    tracker_model_sub_odom_units_topic_name = "/ba/odom/units"
     tracker_model_sub_camera2odom_topic_name = "/autoaim/transform/camera2odom"
     
     cv_model_tracker_topic_name = {

@@ -14,12 +14,17 @@ BaSolver::BaSolver(const rclcpp::NodeOptions& options)
   // Build ROS2 Components
   const std::string sub_camera_units_topic = get_parameter("sub_camera_units_topic_name").as_string();
   const std::string pub_odom_units_topic   = get_parameter("pub_odom_units_topic_name").as_string();
+  const std::string pub_camera_units_optimized_topic = get_parameter("pub_camera_units_optimized_topic_name").as_string();
   source_frame_                            = get_parameter("source_frame").as_string();
   target_frame_                            = get_parameter("target_frame").as_string();
   
   pub_odom_units_ =
   this->create_publisher<autoaim_sys_interfaces::msg::Units>(
     pub_odom_units_topic,
+    10);
+  pub_camera_units_optimized_ =
+  this->create_publisher<autoaim_sys_interfaces::msg::Units>(
+    pub_camera_units_optimized_topic,
     10);
   pnp_solver_ = std::make_unique<PnPSolver>();
   // TF2
@@ -96,17 +101,23 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
     // Camera Units to Odom Units
   {
     autoaim_sys_interfaces::msg::Units odom_units;
+    autoaim_sys_interfaces::msg::Units camera_units_optimized;
+    
     odom_units.header.frame_id = target_frame_;
     odom_units.header.stamp = camera_units->header.stamp;
-
+    camera_units_optimized.header.frame_id = target_frame_;
+    camera_units_optimized.header.stamp = camera_units->header.stamp;
+   
     for (int i = 0; i < 8; ++i)
     {
       const auto& camera_unit = camera_units->units.at(i);
-
       if (camera_unit.armors.empty()) continue;
 
       auto& odom_unit = odom_units.units.at(i);
       odom_unit.unit_type = camera_unit.unit_type;
+            
+      auto& camera_unit_optimized = camera_units_optimized.units.at(i);
+      camera_unit_optimized.unit_type = camera_unit.unit_type;
 
       // convert camera frame to odom frame
       for (const auto& camera_armor : camera_unit.armors)
@@ -125,8 +136,14 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
         return;
       }  
       autoaim_sys_interfaces::msg::Armor odom_armor;
+      autoaim_sys_interfaces::msg::Armor camera_armor_optimized;
+      {
+        camera_armor_optimized.label = camera_armor.label;
+        camera_armor_optimized.size = camera_armor.size;
+        camera_armor_optimized.pose.position = camera_armor.pose.position;
+      }
       std::vector<cv::Mat> rvecs, tvecs,r_vec_ros, t_vec_ros;
-
+      
       const cv::Mat REP103_2_OpenCV = (cv::Mat_<double>(3, 3) << 
       0, -1,  0,
       0,  0, -1,
@@ -197,6 +214,7 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
         R_again_cv .at<double>(2, 0), R_again_cv .at<double>(2, 1), R_again_cv .at<double>(2, 2));
       tf2::Quaternion tf2_quaternion;
       tf2_rot_mat.getRotation(tf2_quaternion);
+      camera_armor_optimized.pose.orientation = tf2::toMsg(tf2_quaternion);
 
       geometry_msgs::msg::PoseStamped camera_frame_pose;
       camera_frame_pose.header = camera_units->header;
@@ -214,6 +232,7 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
       catch (const tf2::TransformException &ex)
       {
         RCLCPP_WARN(this->get_logger(), "TF2 Transform Failure: %s.", ex.what());
+
       }
       catch (...)
       {
@@ -244,12 +263,14 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
         }
 
         odom_armor.ippe_poses.emplace_back(odom_frame_pose.pose);
+        camera_armor_optimized.ippe_poses.emplace_back(camera_frame_pose.pose);
       }
 
       odom_armor.label = camera_armor.label;
       odom_armor.size = camera_armor.size;
       odom_armor.pose = odom_frame_pose.pose;
-      odom_unit.armors.emplace_back(odom_armor);                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       
+      odom_unit.armors.emplace_back(odom_armor);
+      camera_unit_optimized.armors.emplace_back(camera_armor_optimized);
       }
     }
 
@@ -260,6 +281,8 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
     }
 
     pub_odom_units_->publish(odom_units);
+    pub_camera_units_optimized_->publish(camera_units_optimized);
+
   }
 }
 
@@ -359,6 +382,7 @@ void BaSolver::declareParams()
     const ParamsMap params{
       {"sub_camera_units_topic_name",           P("/recognition_package/autoaim/camera/units")},
       {"pub_odom_units_topic_name",             P("/ba/odom/units")},
+      {"pub_camera_units_optimized_topic_name",      P("/ba/camera/units")},
       {"source_frame",                          P("camera_frame")},
       {"target_frame",                          P("odom_frame")},
     };

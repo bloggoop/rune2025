@@ -21,8 +21,8 @@
     target_valid_for_fire_time: 2.0 # 丢识别后允许一段时间内提供开火选择
     change_threshold_up: 4
     change_threshold_down: 1   
-    speed_four_or_two_up: 9.738937226128359 # 四块或者两块速度阈值, 弧度制3.1 * pi
-    speed_four_or_two_down: 9.42477796076938  #3.0 * pi
+    speed_four_or_two_up: 6.1 # 四块或者两块速度阈值, 弧度制3.1 * pi
+    speed_four_or_two_down: 5.9  #3.0 * pi
     speed_threshold_up: 2.094       # 模型切换的速度阈值,弧度制
     speed_threshold_down: 1.047
     ## 哨兵火控专用参数

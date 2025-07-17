@@ -81,6 +81,7 @@ private:
 
   rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr               sub_camera_info_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr            pub_odom_units_;
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr            pub_camera_units_optimized_;
   std::shared_ptr<tf2_ros::Buffer>                                            tf2_buffer_{nullptr};
   std::shared_ptr<tf2_ros::TransformListener>                                 tf2_listener_{nullptr};
   message_filters::Subscriber<autoaim_sys_interfaces::msg::Units>             units_sub_{};
