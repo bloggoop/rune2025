@@ -1,5 +1,4 @@
 #include "fire_control_package/fire_control_node.hpp"
-#include "fire_control_package/bullet_solve.hpp"
 
 namespace rm
 {
@@ -47,7 +46,6 @@ FireControlNode::updateParams()
   shoot_params_.speed_four_or_two_down     = this->get_parameter("speed_four_or_two_down").as_double();
   shoot_params_.speed_threshold_up         = this->get_parameter("speed_threshold_up").as_double();
   shoot_params_.speed_threshold_down       = this->get_parameter("speed_threshold_down").as_double();
-  bullet_solve_ = std::make_shared<rm::BulletSolve<double, true, false>>(bullet_params);
 }
 
 void
@@ -59,12 +57,12 @@ FireControlNode::declareParams()
     using P = rclcpp::ParameterValue;
 
     const ParamsMap params{
-      {"bullet_v",                   P{16.0}},
-      {"bullet_m",                   P{0.04}},
-      {"bullet_r",                   P{0.02}},
-      {"g",                          P{9.81}},
-      {"rho",                        P{1.225}},
-      {"mu",                         P{0.47}},
+      {"bullet_v",                   P(23.0)},
+      {"bullet_m",                   P(0.0032)},
+      {"bullet_r",                   P(0.0085)},
+      {"g",                          P(9.8)},
+      {"rho",                        P(1.225)},
+      {"mu",                         P(0.47)},
       {"autoaim_mode",               P("normal")},
       {"is_trajectory",              P{true}},
       {"enemy_sentry_invincible",    P(true)},
