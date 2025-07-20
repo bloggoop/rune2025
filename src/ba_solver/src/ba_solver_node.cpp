@@ -170,7 +170,7 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
         tvecs.push_back(REP103_2_OpenCV * tvec);
 
         r_vec_ros.push_back(rvec); //ros坐标系
-        t_vec_ros.push_back(REP103_2_OpenCV * tvec);
+        t_vec_ros.push_back(tvec);
 
       } 
       // sortPnPResult(camera_armor,rvecs, tvecs); 
@@ -184,7 +184,7 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
       Eigen::Vector3d t_ros = utils::cvToEigen(t_vec_ros[0]); 
 
       double armor_roll =
-        rotationMatrixToRPY(R_camera_gimbal * R)[0] * 180 / M_PI;
+        rotationMatrixToRPY(R_camera_gimbal * R_ros)[0] * 180 / M_PI;
       //存储3D点和2D点  
       std::vector<cv::Point3f> obj_pts;
       for (const auto& pt : camera_armor.object_points) 
