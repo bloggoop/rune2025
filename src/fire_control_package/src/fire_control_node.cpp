@@ -152,8 +152,20 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
     {
       const auto target_p = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_dist, s.z };
       auto calcresult = new_bullet_solve_->calcTheta(target_p);
+      if(not calcresult)
+      {
+        result.aim_pitch = bullet_solve_->bulletCompensation(
+          horizontal_dist,
+          s.z,
+          0,
+          shoot_params_.bullet_speed,
+          result.bullet_flight_time);
+      }
+      else
+      {
       result.bullet_flight_time = calcresult -> bullet_flight_time.count();
       result.aim_pitch = calcresult -> theta;
+      }
     }
     else
     {
@@ -215,7 +227,19 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     {
       const auto target_p_ = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_center_dist, fire_state.z1 };
       auto calcresult_spin = new_bullet_solve_->calcTheta(target_p_);
+      if(not calcresult_spin)
+      {
+        bullet_solve_->bulletCompensation(
+        horizontal_center_dist,
+        fire_state.z1,
+        0,
+        shoot_params_.bullet_speed,
+        result.bullet_flight_time);
+      }
+      else
+      {
       result.bullet_flight_time = calcresult_spin -> bullet_flight_time.count();
+      }
     }
     else
     {
@@ -349,7 +373,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     debug_msg_.aim_shoot_id = armor_aim_idx;
   }
   Eigen::Vector3d aim_position{}; // 瞄准的虚拟点
-  constexpr int steps_num = 2;
+  constexpr int steps_num = 4;
   for (int step = 0; step < steps_num; ++step)
   {
     const double now_2_hit = result.bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time;
@@ -365,13 +389,20 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     {
       const auto target_p_1 = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_dist, aim_position.z() };
       auto calcresult_spin_1 = new_bullet_solve_ -> calcTheta(target_p_1);
-      result.aim_pitch = calcresult_spin_1 -> theta;
-
+      if(not calcresult_spin_1)
+      {
+        result.aim_pitch = bullet_solve_->bulletCompensation(
+          horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
+      }
+      else
+      {
+        result.aim_pitch = calcresult_spin_1 -> theta;
+      }
     }
     else
     {
-    result.aim_pitch = bullet_solve_->bulletCompensation(
-      horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
+      result.aim_pitch = bullet_solve_->bulletCompensation(
+        horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
     }
   }
   // debug
@@ -493,7 +524,7 @@ void FireControlNode::controlGimbalCallback()
     // 判断使用的Tracker模型
     switch(chooseTrackerModel(linear_target, spinning_target))
     { 
-      case TrackerModelType::ERROR:
+      case TrackerModelType::EMPTY:
         return;
       
       // 根据使用的Tracker模型进行火控
@@ -1814,7 +1845,7 @@ FireControlNode::TrackerModelType  FireControlNode::chooseTrackerModel(const Fir
     id_lock_ = -1;
     model_type = TrackerModelType::CV_MODEL;
     sendHealthCheck();
-    return TrackerModelType::ERROR;
+    return TrackerModelType::EMPTY;
   }
   else if(spinning_target.is_ok == true && linear_target.is_ok == false)
   {

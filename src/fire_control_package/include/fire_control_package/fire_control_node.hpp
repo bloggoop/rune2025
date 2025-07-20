@@ -257,7 +257,7 @@ class FireControlNode : public rclcpp::Node
   {
     CV_MODEL,
     SPINNING_MODEL,
-    ERROR
+    EMPTY
   };
 
 public:
