@@ -98,7 +98,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   }
   
   control_gimbal_timer_ =
-    this->create_wall_timer(10ms, std::bind(&FireControlNode::controlGimbalCallback, this));
+    this->create_wall_timer(2ms, std::bind(&FireControlNode::controlGimbalCallback, this));
   update_param_timer_ =
     this->create_wall_timer(500ms, std::bind(&FireControlNode::updateParams, this));
 
@@ -413,14 +413,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     debug_msg_.aim_yaw = result.aim_armor_hit_state.theta;
   }
 
-  if(std::abs(result.aim_armor_hit_state.dtheta) <= (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down) )
-  { 
-    getGimbalYaw(aim_position, result);
-  }
-  else 
-  {
-    result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
-  }
+
   const auto& s = result.aim_armor_hit_state;
   double x = aim_position.x();
   double y = aim_position.y();
@@ -438,6 +431,15 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
   {
     RCLCPP_WARN(this->get_logger(), "Division by zero detected in solving_speed computation. Setting speed to 0.");
     result.speed = 0;
+  }
+  
+  if(std::abs(result.aim_armor_hit_state.dtheta) <= (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down) )
+  { 
+    getGimbalYaw(aim_position, result);
+  }
+  else 
+  {
+    result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
   }
 
   // 计算该装甲板朝向与射击路线的角度
@@ -1970,8 +1972,8 @@ void FireControlNode::updateTargetFromSpinningModel(const FireControlNode::SpinR
 
   // 下位机做具体限制
   EulerAngle gimbal_orientation_range_slave_limit = gimbal_orientation_range;
-  gimbal_orientation_range_slave_limit.pitch = gimbal_orientation_range.pitch *1.2;
-  gimbal_orientation_range_slave_limit.yaw   = gimbal_orientation_range.yaw * 1.3;
+  gimbal_orientation_range_slave_limit.pitch = gimbal_orientation_range.pitch *1.3;
+  gimbal_orientation_range_slave_limit.yaw   = gimbal_orientation_range.yaw * 1.2;
   send_packet.pitch_allow_range = gimbal_orientation_range_slave_limit.pitch;
   send_packet.yaw_allow_range = gimbal_orientation_range_slave_limit.yaw;
 
@@ -1984,12 +1986,12 @@ void FireControlNode::updateTargetFromSpinningModel(const FireControlNode::SpinR
 
   const bool is_bullet_flight_time_in_range =
         spinning_target.bullet_flight_time < shoot_params_.max_bullet_flight_time;
-
   if (
       is_target_valid_time_in_range &&
       is_relative_angle_in_range &&
       is_bullet_flight_time_in_range&&
-      !shoot_params_.is_waiting_for_target )
+      !shoot_params_.is_waiting_for_target 
+      )
   {
     fire_command = FireCommand::OPEN_FIRE;
   }
@@ -2060,10 +2062,13 @@ void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResu
   if (std::abs(armor_relative_angle) <= std::abs(angle_threshold))
   {
     // 装甲板朝向合适，直接瞄准当前装甲板位置
+    shoot_params_.is_waiting_for_target = false;  // 允许开火
     result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
   }
   else
   {
+    shoot_params_.is_waiting_for_target = true;  // 等待装甲板转过来，暂不开火
+    result.speed =0.0;
     // 装甲板角度过大，预测瞄准装甲板将要转到的位置
     Eigen::Rotation2D<double> rotation_matrix(angle_threshold);
     // 计算预测的装甲板位置向量
@@ -2077,11 +2082,11 @@ void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResu
   //开火判断
   if (std::abs(predict_fire_armor_relative_angle) <= std::abs(angle_threshold))
   {
-    shoot_params_.is_waiting_for_target = false;  // 允许开火
+
   }
   else
   {
-    shoot_params_.is_waiting_for_target = true;  // 等待装甲板转过来，暂不开火
+ 
   }
 }
 
