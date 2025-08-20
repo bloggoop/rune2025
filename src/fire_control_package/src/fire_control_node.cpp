@@ -278,14 +278,14 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
 
       if((std::abs(result.hit_state.dtheta) >= (shoot_params_.ranged_gimbal_follow_target ? shoot_params_.speed_four_or_two_down: shoot_params_.speed_four_or_two_up) && (std::abs(result.hit_state.dtheta) <  (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))))
       {
-      shoot_params_.ranged_gimbal_follow_target = false;
+      shoot_params_.ranged_gimbal_follow_target = true;
       armor_cnt = 2;
       armor[0] = getArmor(result.hit_state.theta,            result.hit_state.z1, result.hit_state.r1, result.now_state.theta);
       armor[1] = getArmor(result.hit_state.theta + M_PI,     result.hit_state.z1, result.hit_state.r1, result.now_state.theta + M_PI);
       }
       else
       {
-        shoot_params_.ranged_gimbal_follow_target = true;
+        shoot_params_.ranged_gimbal_follow_target = false;
         armor_cnt = 4;
         armor[0] = getArmor(result.hit_state.theta,            result.hit_state.z1, result.hit_state.r1, result.now_state.theta);
         armor[1] = getArmor(result.hit_state.theta + M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta + M_PI / 2);
@@ -522,7 +522,7 @@ void FireControlNode::controlGimbalCallback()
     rune_target_status_.is_tracked =false;
 
     const auto linear_target = computeLinearAim();
-    const auto spinning_target = computeSpinningAim();
+    auto spinning_target = computeSpinningAim();
     // 判断使用的Tracker模型
     switch(chooseTrackerModel(linear_target, spinning_target))
     { 
@@ -1943,11 +1943,12 @@ void FireControlNode::updateTargetFromCVModel(const FireControlNode::LinearResul
        send_packet.yaw_speed = static_cast<float>(linear_target.speed);
 }
 
-void FireControlNode::updateTargetFromSpinningModel(const FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command)
+void FireControlNode::updateTargetFromSpinningModel(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command)
 {
   if(std::abs(spinning_target.hit_state.dtheta) > (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))
   {
     shoot_params_.gimbal_follow_target = false;
+    spinning_target.speed =0.0;
   }
   else
   {
@@ -2082,7 +2083,7 @@ void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResu
   //开火判断
   if (std::abs(predict_fire_armor_relative_angle) <= std::abs(angle_threshold))
   {
-
+    shoot_params_.is_waiting_for_target = false;  // 允许开火
   }
   else
   {
