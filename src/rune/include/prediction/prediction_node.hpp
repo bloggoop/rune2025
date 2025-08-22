@@ -35,7 +35,7 @@
 #include <string_view>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
-#include "../../fire_control_package/include/fire_control_package/new_bullet_solve.hpp"
+#include "../../fire_control_package/include/fire_control_package/bullet_solve.hpp"
 #include "predictor-ceres.hpp"
 #include "plane_solve.hpp"
 #include "rune_sys_interfaces/msg/fanblade.hpp"
@@ -44,7 +44,7 @@
 namespace rune
 {
   constexpr int QUEUE_LENGTH = 15;
-  constexpr int BUFFER_LENGTH = 90;
+  constexpr int BUFFER_LENGTH = 195;
   constexpr int DW = 10;
 
   /**
@@ -127,8 +127,8 @@ namespace rune
     /* 修正后的时间缓冲，单位为 ms */
     std::shared_ptr<TimeBuffer> time_buffer_ = std::make_shared<TimeBuffer>(BUFFER_LENGTH, 0.0);
 
-    std::shared_ptr<rm::NewBulletSolve<double>::BulletSolveParams> bullet_params_ = std::make_shared<rm::NewBulletSolve<double>::BulletSolveParams>();
-    std::shared_ptr<rm::NewBulletSolve<double>> bullet_solve_ = std::make_shared<rm::NewBulletSolve<double>>(*bullet_params_);
+    rm::NewBulletSolve<double>::BulletSolveParams rune_bullet_params_ = rm::NewBulletSolve<double>::BulletSolveParams();
+    std::shared_ptr<rm::NewBulletSolve<double>> rune_bullet_solve_;
 
     std::shared_ptr<PreParams> predict_params_ = std::make_shared<PreParams>(); 
     std::unique_ptr<rune::PredictorCeres<BUFFER_LENGTH>> predictor_ceres_ =

@@ -11,3 +11,4 @@ float64 gimbal_yaw
 float64 gimbal_pitch
 float64 allow_shoot
 float64 is_gimbal_follow
+float64 rune_distance 

@@ -10,7 +10,7 @@
 */
 
 #include "tracker/OutpostSpin_Model/OutpostSpin_Model.hpp"
-
+#include "tracker/OutpostSpin_Model/EKF.hpp"
 namespace rm::tracker
 {
 OutpostSpin_Model::OutpostSpin_Model(const rclcpp::NodeOptions& options)
@@ -20,6 +20,7 @@ OutpostSpin_Model::OutpostSpin_Model(const rclcpp::NodeOptions& options)
 
   declareParams();
   checkParams();
+  
 
   // Build ROS2 Components
   const std::string sub_camera_units_topic = get_parameter("sub_camera_units_topic_name").as_string();
@@ -42,7 +43,10 @@ OutpostSpin_Model::OutpostSpin_Model(const rclcpp::NodeOptions& options)
     this->create_publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>(
       pub_odom_tracked_units_topic,
       10);
-
+  pub_debug_msg_OutpostTracker =
+    this->create_publisher<autoaim_sys_interfaces::msg::OutpostSpinningTrackerDebug>(
+      "/debug/tracker/outpost_spinning_model",
+      10);
   // Init Tracker
   const double chi_square_threshold = this->get_parameter("outpost_spin_model_chi_square_threshold").as_double();
   for (auto& unit_tracker : unit_trackers_)
@@ -192,6 +196,8 @@ void OutpostSpin_Model::unitsCallback
         break;
       }
 
+      debug_msg_OutpostTracker.observe_yaw = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
+
       // Judge Switch
       const double alpha = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
       const double chisquare = (alpha - unit_tracker.last_yaw) * (alpha - unit_tracker.last_yaw);
@@ -222,6 +228,19 @@ void OutpostSpin_Model::unitsCallback
           Quaterniond2EulerAngle(oo).yaw;
         unit_tracker.ekf->update(EKF::Measure{}, Z);
         // RCLCPP_INFO(this->get_logger(), "count: %d", unit_tracker.lkf->ChiSquare_err_count());
+        //DEBUG
+        {
+          debug_msg_OutpostTracker.header = odom_units->header;
+          debug_msg_OutpostTracker.observe_theta = alpha;
+          auto model = unit_tracker.ekf->Xe();
+          auto r = model[EKF::Predict::R];
+          auto z = model[EKF::Predict::Z];
+          auto theta = EKF::matchAlpha(model[EKF::Predict::ALPHA], std_rad(Quaterniond2EulerAngle(oo).yaw));
+          debug_msg_OutpostTracker.observe_x = model[EKF::Predict::X] - r * std::cos(theta);
+          debug_msg_OutpostTracker.observe_y = model[EKF::Predict::Y] - r * std::sin(theta);
+          debug_msg_OutpostTracker.observe_z = z;
+          pub_debug_msg_OutpostTracker->publish(debug_msg_OutpostTracker);
+        }       
       }
     }
     
@@ -281,6 +300,7 @@ void OutpostSpin_Model::unitsCallback
   } while(0);
 
   pub_odom_tracked_units_->publish(tracked_units_msg);
+  
 } 
 } // namespace rm::tracker
 

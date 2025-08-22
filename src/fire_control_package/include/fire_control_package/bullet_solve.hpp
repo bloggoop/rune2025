@@ -20,7 +20,7 @@ template <typename T>
 concept FloatingPoint = std::is_floating_point_v<T>;
 
 template <FloatingPoint T, bool IS_USE_RKF45 = true, bool IS_DEBUG = false>
-class BulletSolve
+class NewBulletSolve
 {
 public:
   using Second = std::chrono::duration<T, std::ratio<1>>;
@@ -44,13 +44,13 @@ public:
     Second bullet_flight_time;
   };
 
-  explicit BulletSolve(BulletSolveParams params)
+  explicit NewBulletSolve(BulletSolveParams params)
   : params_{std::move(params)}
   {
     update_sectional_area();
     update_drag_force_k();
   }
-  ~BulletSolve() = default;
+  ~NewBulletSolve() = default;
 
   const auto& params() const noexcept { return params_; }
 
@@ -193,7 +193,7 @@ public:
         dt = Second{best_dt};
       }
     }
-    
+    return {};
   }
 
   std::optional<CalcResult> calcTheta(const Point2D& target_p)

@@ -1,12 +1,9 @@
 FROM ros:humble-ros-base
 
-# COPY Sensor SDK
-# HIK
+# COPY相机SDK
 COPY ./MVS-install.deb /env/Camera/MVS-install.deb
-# IRay
 COPY ./linux-headers-5.15.148-rt74_5.15.148-rt74-1_amd64.deb /env/Camera/IRay-linux-headers-amd64.deb
 COPY ./MVviewer_Ver2.3.2_Linux_x86_Build20220401.run /env/Camera/IRay.run
-# MDVS
 COPY ./MDVS.tar /env/Camera/MDVS.tar
 
 ARG DEBIAN_FRONTEND=noninteractive
@@ -18,26 +15,62 @@ RUN apt-get update && apt install ros-humble-cv-bridge \
                     ros-humble-image-transport \
                     ros-humble-camera-info-manager\
                     ros-humble-image-transport-plugins \
-                    libceres-dev \
                     wget htop vim -y
 
-# debug tools
-RUN apt install ros-humble-foxglove-bridge wget htop vim -y
+# 调试使用的工具
+RUN apt-get install ros-humble-foxglove-bridge wget htop vim net-tools -y
 
 # install openvino
 RUN mkdir /env/OpenVINO
 WORKDIR /env/OpenVINO
-RUN apt install --assume-yes curl wget gnupg2 lsb-release
+RUN apt-get install --assume-yes curl wget gnupg2 lsb-release
 RUN wget https://apt.repos.intel.com/intel-gpg-keys/GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB && \
-apt-key add GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB && echo "deb https://apt.repos.intel.com/openvino/2023 ubuntu22 main" | sudo tee /etc/apt/sources.list.d/intel-openvino-2023.list
-RUN apt update && apt-cache search openvino && apt install -y openvino-2023.3.0
+apt-key add GPG-PUB-KEY-INTEL-SW-PRODUCTS.PUB && echo "deb https://apt.repos.intel.com/openvino ubuntu22 main" | sudo tee /etc/apt/sources.list.d/intel-openvino.list
+RUN apt-get update && apt-cache search openvino && apt-get install -y openvino-2025.2.0
 RUN rm -rf /var/lib/apt/lists/*
 
-# Install Sensor SDK
+RUN mkdir /env/cmake
+WORKDIR /env/cmake
+ARG CMAKE_VERSION=3.24.0
+RUN curl -fsSL https://github.com/Kitware/CMake/releases/download/v${CMAKE_VERSION}/cmake-${CMAKE_VERSION}-linux-x86_64.sh -o cmake-${CMAKE_VERSION}-linux-x86_64.sh
+RUN apt-get update && sh cmake-${CMAKE_VERSION}-linux-x86_64.sh --skip-license --prefix=/usr/local
+ENV PATH=/usr/local/cmake-${CMAKE_VERSION}-linux-x86_64/bin:$PATH
+RUN cmake --version
+
+RUN mkdir /env/ceres
+WORKDIR /env/ceres
+RUN apt-get update && apt-get install libgoogle-glog-dev libgflags-dev libatlas-base-dev libeigen3-dev libsuitesparse-dev -y
+RUN curl --progress-bar -L http://ceres-solver.org/ceres-solver-2.2.0.tar.gz -o ceres-solver-2.2.0.tar.gz
+RUN tar -zxvf ceres-solver-2.2.0.tar.gz && \
+    mkdir ceres-bin && cd ceres-bin && \
+    cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF ../ceres-solver-2.2.0 && \
+    make -j3 && \
+    make install
+
+RUN mkdir /env/sophus
+WORKDIR /env/sophus
+RUN wget https://github.com/strasdat/Sophus/archive/refs/tags/1.24.6.tar.gz
+RUN tar -zxvf 1.24.6.tar.gz && \
+    mkdir build && cd build && \
+    cmake -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF ../Sophus-1.24.6 && \
+    make -j && \
+    make install
+
+RUN mkdir /env/g2o
+WORKDIR /env/g2o
+RUN wget https://github.com/RainerKuemmerle/g2o/archive/refs/tags/20241228_git.tar.gz
+RUN tar -zxvf 20241228_git.tar.gz && \
+    mkdir build && cd build && \
+    cmake -DCMAKE_INSTALL_PREFIX=/usr/local/g2o -DG2O_BUILD_APPS=ON -DG2O_BUILD_TESTS=OFF -DG2O_USE_OPENGL=OFF -DCMAKE_BUILD_TYPE=Release ../g2o-20241228_git && \
+    make -j && \
+    make install
+ENV PATH=/usr/local/g2o/bin:$PATH
+
+
+# 相机
 WORKDIR /env/Camera
 RUN dpkg -i MVS-install.deb
 
 RUN mkdir /workspace
 
 WORKDIR /workspace
-RUN . /opt/ros/humble/setup.sh

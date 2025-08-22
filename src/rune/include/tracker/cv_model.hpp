@@ -41,7 +41,7 @@ public:
   using MatrixNoise = Eigen::Matrix<double, N_Noise, 1>;
 
   explicit EKF(const State & S0 = State::Zero())
-  : S_e(S0), Q(MatrixSS::Identity()), P(MatrixSS::Identity() * 0.1), R(MatrixMM::Identity())
+  : S_e(S0), Q(MatrixSS::Identity()), P(MatrixSS::Identity() * 0.6), R(MatrixMM::Identity())
   {
     ChiSquare_err_count_ = 0;
     ChiSquare_god_count_ = 0;

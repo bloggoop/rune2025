@@ -47,6 +47,7 @@
 #include "autoaim_sys_interfaces/msg/tracked_units.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_spinning_unit.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_spinning_units.hpp"
+#include "autoaim_sys_interfaces/msg/outpost_spinning_tracker_debug.hpp"
 #include "geometry_msgs/msg/point_stamped.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 #include "tf2_ros/buffer.h"
@@ -134,6 +135,8 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr        pub_odom_units_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>::SharedPtr pub_odom_tracked_units_;
 
+  rclcpp::Publisher<autoaim_sys_interfaces::msg::OutpostSpinningTrackerDebug>::SharedPtr pub_debug_msg_OutpostTracker;
+  autoaim_sys_interfaces::msg::OutpostSpinningTrackerDebug debug_msg_OutpostTracker;
 public:
   explicit OutpostSpin_Model(const rclcpp::NodeOptions& options);
   ~OutpostSpin_Model() = default;

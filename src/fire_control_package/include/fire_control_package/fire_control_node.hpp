@@ -69,6 +69,7 @@
 
 // Bullet Solve
 #include "fire_control_package/bullet_solve.hpp"
+#include "fire_control_package/bullet_old_solve.hpp"
 
 //trajectory
 #include "fire_control_package/TrajectoryPlanning.hpp"
@@ -211,6 +212,7 @@ class FireControlNode : public rclcpp::Node
     bool ranged_gimbal_follow_target = false;
     //云台是否需要等待
     bool is_waiting_for_target = false;
+    bool is_new_or_old = true; // 是否使用新弹道计算方法
     // 击打中间和跟随的转速阈值
     double spinning_speed_threshold_up = 4.0*M_PI;
     // 击打中间和跟随的转速阈值
@@ -255,7 +257,7 @@ class FireControlNode : public rclcpp::Node
   {
     CV_MODEL,
     SPINNING_MODEL,
-    ERROR
+    EMPTY
   };
 
 public:
@@ -300,8 +302,6 @@ private:
   ShootEvaluationParams shoot_params_;
   ShootFrequency shoot_freq_;
 
-  BulletSolve<double>::BulletSolveParams bullet_params;
-  
   rclcpp::CallbackGroup::SharedPtr send_serial_group_ =
     create_callback_group(rclcpp::CallbackGroupType::Reentrant);
 
@@ -331,8 +331,12 @@ private:
   rm_msg::Units                           left_camera_units_;
   rm_msg::Units                           right_camera_units_;
   rm_msg::Units                           back_camera_units_;
-  using BulletSolvePointer = std::shared_ptr<rm::BulletSolve<double, true, false>>;
-  BulletSolvePointer bullet_solve_;
+  std::shared_ptr<BulletSolve>            bullet_solve_;
+
+  using NewBulletSolve = rm::NewBulletSolve<double, true, false>;
+  using NewBulletSolvePointer = std::shared_ptr<NewBulletSolve>;
+  NewBulletSolvePointer new_bullet_solve_;
+  NewBulletSolve::BulletSolveParams bullet_params;
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
   void get_yaw_queue(int unit_id);
@@ -352,7 +356,7 @@ private:
   TrackerModelType chooseTrackerModel(const FireControlNode::LinearResultUnit& linear_target, const FireControlNode::SpinResultUnit& spinning_target);
   void getTargetState4SpinningModel(EulerAngle& target_gimbal, const FireControlNode::SpinResultUnit& spinning_target);
   void updateTargetFromCVModel(const FireControlNode::LinearResultUnit& linear_target, const EulerAngle& now_gimbal, EulerAngle& target_gimbal, DownloadCMD_1& send_packet,  FireControlNode::FireCommand& fire_command);
-  void updateTargetFromSpinningModel(const FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command);
+  void updateTargetFromSpinningModel(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command);
 
   SpinResultUnit get_yaw(rclcpp::Time time);
 

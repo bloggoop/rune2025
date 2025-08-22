@@ -8,10 +8,12 @@ namespace rune
 PredictionNode::PredictionNode(const rclcpp::NodeOptions & options)
 : rclcpp::Node("PredictionNode", options)
 {
+  declareParams();
   RCLCPP_WARN(this->get_logger(), "Rune-PredictionNode start ...");
   RCLCPP_WARN(this->get_logger(), "Fanblades-Buffer queue length: %d", QUEUE_LENGTH);
 
   std::unique_ptr<RuneOdomSolver> rune_odom_solver = std::make_unique<RuneOdomSolver>(QUEUE_LENGTH);
+  rune_bullet_solve_ =  std::make_shared<rm::NewBulletSolve<double, true, false>>(rune_bullet_params_);
 
   sub_fanblade_ = this->create_subscription<rune_sys_interfaces::msg::Fanblade>(
     fanblade_sub_topic_name_, 10,
@@ -67,12 +69,13 @@ PredictionNode::~PredictionNode()
 
 void PredictionNode::getNodeStatus() {
   rune_statue_str_ = this->get_parameter("autoaim_mode").as_string();
+  updateParams();
   //  RCLCPP_INFO(this->get_logger(), "shit! rune_statue_str_: %s, last_rune_state_str_: %s", rune_statue_str_.c_str(), last_rune_state_str_.c_str());
   try
   {
-    if(last_rune_state_str_ != rune_statue_str_ && (last_rune_state_str_ == "big" || rune_statue_str_ == "small")) {
+    if(last_rune_state_str_ != rune_statue_str_ && (last_rune_state_str_ == "big" || last_rune_state_str_ == "small")) {
       // 重置预测器
-      RCLCPP_ERROR(this->get_logger(), "big-rune exit, reset predictor_ceres_");
+      RCLCPP_ERROR(this->get_logger(), "rune exit, reset predictor_ceres_");
       reset();
       predictor_ceres_ -> reset();  
     }
@@ -225,15 +228,19 @@ void PredictionNode::fanbladeCallback(
   // }
   // RCLCPP_INFO(this->get_logger(), "last time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
   predictor_ceres_->update((*angle_buffer_), (*time_buffer_));
-  // RCLCPP_INFO(this->get_logger(), "enter predict, bullet_params: %lf, %lf, %lf, %lf, %lf", bullet_params_->bullet_m, bullet_params_->bullet_r, bullet_params_->bullet_v, bullet_params_-> g, bullet_params_-> mu);
+
+  // RCLCPP_INFO(this->get_logger(), "enter predict, bullet_params: %lf, %lf, %lf, %lf, %lf", rune_bullet_params_->bullet_m, rune_bullet_params_->bullet_r, rune_bullet_params_->bullet_v, rune_bullet_params_-> g, rune_bullet_params_-> mu);
   const auto horizontal_dist = std::sqrt(fanblade_msg->fanblade_center.x * fanblade_msg->fanblade_center.x +
                                               fanblade_msg->fanblade_center.y * fanblade_msg->fanblade_center.y);
-  const auto target_Rune_p = rm::NewBulletSolve<double, true, false>::Point2D{horizontal_dist, fanblade_msg->fanblade_center.z};
-  const auto calcresult_Rune = bullet_solve_->calcTheta(target_Rune_p);
-      bullet_fly_time_ = calcresult_Rune->bullet_flight_time.count();
+  const auto target_Rune_p = rm::NewBulletSolve<double, true, true>::Point2D{horizontal_dist, fanblade_msg->fanblade_center.z};
+  // RCLCPP_INFO(this->get_logger(), "1");
+  const auto calcresult_Rune = rune_bullet_solve_->calcTheta(target_Rune_p);
+  bullet_fly_time_ = calcresult_Rune->bullet_flight_time.count();
+  
   bullet_fly_time_ = bullet_fly_time_ + predict_params_ -> time_offset_; /**< s*/
 
-  // RCLCPP_INFO(this->get_logger(), "bullet_fly_time: %lf s, offset: %lf", bullet_fly_time_, predict_params_ -> time_offset_);
+  // RCLCPP_INFO(this->get_logger(), "2");
+  RCLCPP_INFO(this->get_logger(), "bullet_fly_time: %lf s, offset: %lf", bullet_fly_time_, predict_params_ -> time_offset_);
   // RCLCPP_INFO(this->get_logger(), "prediction init time: %lf", (*time_buffer_)[QUEUE_LENGTH - 1]);
 
   try
