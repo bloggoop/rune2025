@@ -28,6 +28,8 @@ def generate_launch_description():
         get_package_share_directory('tracker'), 'config', 'sub_pub_topic_name.yaml')
     fire_control_config = os.path.join(
         get_package_share_directory('fire_control_package'), 'config', 'fire_params.yaml')
+    bullet_solve_config = os.path.join(
+        get_package_share_directory('fire_control_package'), 'config', 'bullet_params.yaml')
     
     transform_topic_name = {
         "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
@@ -143,34 +145,39 @@ def generate_launch_description():
         "pub_armors_topic_name": "/autoaim/HIK_Back/units",
     }
 
+    
+    tracker_model_sub_camera_units_topic_name = "/ba/camera/units"
+    tracker_model_sub_odom_units_topic_name = "/ba/odom/units"
+    tracker_model_sub_camera2odom_topic_name = "/autoaim/transform/camera2odom"
+    
     cv_model_tracker_topic_name = {
-        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
-        "sub_odom_units_topic_name": "/autoaim/odom/units",
-        "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
+        "sub_camera_units_topic_name": tracker_model_sub_camera_units_topic_name,
+        "sub_odom_units_topic_name": tracker_model_sub_odom_units_topic_name,
+        "sub_camera2odom_topic_name": tracker_model_sub_camera2odom_topic_name,
         "pub_odom_units_topic_name": "/tracker/cv_model/odom_units",
         "pub_odom_tracked_units_topic_name": "/tracker/cv_model/odom_tracked_units",
         "debug_topic": "/debug/cv_model"
     }
     normal_spinning_model_tracker_topic_name = {
-        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
-        "sub_odom_units_topic_name": "/autoaim/odom/units",
-        "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
+        "sub_camera_units_topic_name": tracker_model_sub_camera_units_topic_name,
+        "sub_odom_units_topic_name": tracker_model_sub_odom_units_topic_name,
+        "sub_camera2odom_topic_name": tracker_model_sub_camera2odom_topic_name,
         "pub_odom_units_topic_name": "/tracker/normal_spinning_model/odom_units",
         "pub_odom_tracked_units_topic_name": "/tracker/normal_spinning_model/odom_tracked_units"
     }
     outpost_spin_model_tracker_topic_name = {
         "debug": False,
-        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
-        "sub_odom_units_topic_name": "/autoaim/odom/units",
-        "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
+        "sub_camera_units_topic_name": tracker_model_sub_camera_units_topic_name,
+        "sub_odom_units_topic_name": tracker_model_sub_odom_units_topic_name,
+        "sub_camera2odom_topic_name": tracker_model_sub_camera2odom_topic_name,
         "pub_odom_units_topic_name": "/tracker/outpost_spinning_model/odom_units",
         "pub_odom_tracked_units_topic_name": "/tracker/outpost_spinning_model/odom_tracked_units"
     }
     outpost_spinning_model_tracker_topic_name = {
         "debug": False,
-        "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
-        "sub_odom_units_topic_name": "/autoaim/odom/units",
-        "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
+        "sub_camera_units_topic_name": tracker_model_sub_camera_units_topic_name,
+        "sub_odom_units_topic_name": tracker_model_sub_odom_units_topic_name,
+        "sub_camera2odom_topic_name": tracker_model_sub_camera2odom_topic_name,
         "pub_odom_units_topic_name": "/tracker/outpost_spinning_model/odom_units",
         "pub_odom_tracked_units_topic_name": "/tracker/outpost_spinning_model/odom_tracked_units"
     }
@@ -207,7 +214,6 @@ def generate_launch_description():
                    '--x', '0.0', '--y', '0.0', '--z', '0.0',
                    '--qx', '0.0', '--qy', '0.0', '--qz', '0.0', '--qw', '1.0']
     )
-
     gimbal2VT = Node(
         package='tf2_ros',
         executable='static_transform_publisher',
@@ -235,7 +241,7 @@ def generate_launch_description():
                 package='fire_control_package',
                 plugin='rm::FireControlNode',
                 name='fire_control_package',
-                parameters=[fire_control_config],
+                parameters=[fire_control_config, bullet_solve_config],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
 
@@ -253,7 +259,13 @@ def generate_launch_description():
                 parameters=[transform_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-
+            # ComposableNode(
+            #     package='ba_solver',
+            #     plugin='rm::basolver::BaSolver',
+            #     name='ba_solver',
+            #     parameters=[],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            # ),
             ComposableNode(
                 package='rune',
                 plugin='rune::TransformNode',

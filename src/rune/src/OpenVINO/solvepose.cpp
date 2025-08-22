@@ -50,8 +50,8 @@ void SolvePose::update(const cv::Mat & camera_matrix, const std::vector<double> 
 
 // }
 
-void SolvePose::solvePnP(const std::array<cv::Point3f, 8> & object_points,
-  const std::array<cv::Point2f, 8> & image_points,cv::Mat & r_vec_,cv::Mat & t_vec_,cv::Mat& img_rec)
+void SolvePose::solvePnP(const std::array<cv::Point3f, 4> & object_points,
+  const std::array<cv::Point2f, 4> & image_points,cv::Mat & r_vec_,cv::Mat & t_vec_,cv::Mat& img_rec)
 {
     if(camera_matrix_.empty() || dist_coeffs_.empty()) {
       std::throw_with_nested(std::runtime_error("Solvepose Error: camera_matrix or dist_coeffs is empty."));

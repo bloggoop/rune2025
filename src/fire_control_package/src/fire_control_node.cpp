@@ -9,11 +9,12 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
 
   RCLCPP_WARN(this->get_logger(), "ROBOT ID is %s", getEnumValueNameString<ROBOT_TYPE>().c_str());
   getyawstart_time =this->now();
-
+  
   declareParams();
   updateParams();
   checkParams();
   
+  new_bullet_solve_ = std::make_shared<rm::NewBulletSolve<double, true, false>>(bullet_params);
   bullet_solve_ = std::make_shared<BulletSolve>();
 
   sub_tracker_units_ =
@@ -97,7 +98,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   }
   
   control_gimbal_timer_ =
-    this->create_wall_timer(10ms, std::bind(&FireControlNode::controlGimbalCallback, this));
+    this->create_wall_timer(2ms, std::bind(&FireControlNode::controlGimbalCallback, this));
   update_param_timer_ =
     this->create_wall_timer(500ms, std::bind(&FireControlNode::updateParams, this));
 
@@ -145,13 +146,36 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
       shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time + result.bullet_flight_time);
 
     const auto& s = result.hit_state;
+
     const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
+    if(shoot_params_.is_new_or_old)
+    {
+      const auto target_p = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_dist, s.z };
+      auto calcresult = new_bullet_solve_->calcTheta(target_p);
+      if(not calcresult)
+      {
+        result.aim_pitch = bullet_solve_->bulletCompensation(
+          horizontal_dist,
+          s.z,
+          0,
+          shoot_params_.bullet_speed,
+          result.bullet_flight_time);
+      }
+      else
+      {
+      result.bullet_flight_time = calcresult -> bullet_flight_time.count();
+      result.aim_pitch = calcresult -> theta;
+      }
+    }
+    else
+    {
     result.aim_pitch = bullet_solve_->bulletCompensation(
       horizontal_dist,
       s.z,
       0,
       shoot_params_.bullet_speed,
       result.bullet_flight_time);
+    }
   }
   
   result.hit_stamp =
@@ -159,6 +183,18 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
     rclcpp::Duration::from_seconds(
       result.bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time);
   result.aim_yaw = std::atan2(result.hit_state.y, result.hit_state.x);
+
+  if (result.hit_state.x != 0 && (result.hit_state.x * result.hit_state.x + result.hit_state.y * result.hit_state.y) != 0) {
+    double solving_speed = result.hit_state.x * 
+      (-result.hit_state.y / result.hit_state.x * result.hit_state.dx + result.hit_state.dy) / 
+      (result.hit_state.x * result.hit_state.x + result.hit_state.y * result.hit_state.y);
+    result.speed = solving_speed;
+  } 
+  else 
+  {
+    RCLCPP_WARN(this->get_logger(), "Division by zero detected in solving_speed computation. Setting speed to 0.");
+    result.speed = 0;
+  }
   result.is_ok = true;
 
   return result;
@@ -187,12 +223,33 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     const double horizontal_center_dist = std::sqrt(
       fire_state.center_x * fire_state.center_x +
       fire_state.center_y * fire_state.center_y);
+    if(shoot_params_.is_new_or_old)
+    {
+      const auto target_p_ = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_center_dist, fire_state.z1 };
+      auto calcresult_spin = new_bullet_solve_->calcTheta(target_p_);
+      if(not calcresult_spin)
+      {
+        bullet_solve_->bulletCompensation(
+        horizontal_center_dist,
+        fire_state.z1,
+        0,
+        shoot_params_.bullet_speed,
+        result.bullet_flight_time);
+      }
+      else
+      {
+      result.bullet_flight_time = calcresult_spin -> bullet_flight_time.count();
+      }
+    }
+    else
+    {
     bullet_solve_->bulletCompensation(
       horizontal_center_dist,
       fire_state.z1,
       0,
       shoot_params_.bullet_speed,
       result.bullet_flight_time);
+    }
   }
   {  // 选择装甲板
     Eigen::Vector<double, 5> armor[4];
@@ -212,17 +269,30 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
         r,
         orgAngle);
     };
-    if (
+   if (
       trackType == "Hero" ||
       trackType == "Engineer" ||
       trackType == "Sentry" ||
       trackType == "ODWInfantry")
     {
-      armor_cnt = 4;
+
+      if((std::abs(result.hit_state.dtheta) >= (shoot_params_.ranged_gimbal_follow_target ? shoot_params_.speed_four_or_two_down: shoot_params_.speed_four_or_two_up) && (std::abs(result.hit_state.dtheta) <  (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))))
+      {
+      shoot_params_.ranged_gimbal_follow_target = true;
+      armor_cnt = 2;
       armor[0] = getArmor(result.hit_state.theta,            result.hit_state.z1, result.hit_state.r1, result.now_state.theta);
-      armor[1] = getArmor(result.hit_state.theta + M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta + M_PI / 2);
-      armor[2] = getArmor(result.hit_state.theta + M_PI,     result.hit_state.z1, result.hit_state.r1, result.now_state.theta + M_PI);
-      armor[3] = getArmor(result.hit_state.theta - M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta - M_PI / 2);
+      armor[1] = getArmor(result.hit_state.theta + M_PI,     result.hit_state.z1, result.hit_state.r1, result.now_state.theta + M_PI);
+      }
+      else
+      {
+        shoot_params_.ranged_gimbal_follow_target = false;
+        armor_cnt = 4;
+        armor[0] = getArmor(result.hit_state.theta,            result.hit_state.z1, result.hit_state.r1, result.now_state.theta);
+        armor[1] = getArmor(result.hit_state.theta + M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta + M_PI / 2);
+        armor[2] = getArmor(result.hit_state.theta + M_PI,     result.hit_state.z1, result.hit_state.r1, result.now_state.theta + M_PI);
+        armor[3] = getArmor(result.hit_state.theta - M_PI / 2, result.hit_state.z2, result.hit_state.r2, result.now_state.theta - M_PI / 2);
+      }
+      
     }
     if (trackType == "Outpost")
     {
@@ -303,7 +373,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     debug_msg_.aim_shoot_id = armor_aim_idx;
   }
   Eigen::Vector3d aim_position{}; // 瞄准的虚拟点
-  constexpr int steps_num = 2;
+  constexpr int steps_num = 4;
   for (int step = 0; step < steps_num; ++step)
   {
     const double now_2_hit = result.bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time;
@@ -315,8 +385,25 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     aim_position.z() = s.z1;
 
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
-    result.aim_pitch = bullet_solve_->bulletCompensation(
-      horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
+    if(shoot_params_.is_new_or_old)
+    {
+      const auto target_p_1 = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_dist, aim_position.z() };
+      auto calcresult_spin_1 = new_bullet_solve_ -> calcTheta(target_p_1);
+      if(not calcresult_spin_1)
+      {
+        result.aim_pitch = bullet_solve_->bulletCompensation(
+          horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
+      }
+      else
+      {
+        result.aim_pitch = calcresult_spin_1 -> theta;
+      }
+    }
+    else
+    {
+      result.aim_pitch = bullet_solve_->bulletCompensation(
+        horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
+    }
   }
   // debug
   {
@@ -325,7 +412,36 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     debug_msg_.aim_z = aim_position.z();
     debug_msg_.aim_yaw = result.aim_armor_hit_state.theta;
   }
+
+
+  const auto& s = result.aim_armor_hit_state;
+  double x = aim_position.x();
+  double y = aim_position.y();
+  double denominator = x * x + y * y;
+
+  if (std::abs(x) > 1e-6 && std::abs(denominator) > 1e-6) 
+  {
+    double solving_speed = x * (
+      ( - y / x * (result.aim_armor_hit_state.center_dx + s.r1 * std::sin(s.theta) * result.aim_armor_hit_state.dtheta) )
+      + (result.aim_armor_hit_state.center_dy - s.r1 * std::cos(s.theta) * result.aim_armor_hit_state.dtheta)
+    ) / denominator;
+    result.speed = solving_speed;
+  } 
+  else 
+  {
+    RCLCPP_WARN(this->get_logger(), "Division by zero detected in solving_speed computation. Setting speed to 0.");
+    result.speed = 0;
+  }
   
+  if(std::abs(result.aim_armor_hit_state.dtheta) <= (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down) )
+  { 
+    getGimbalYaw(aim_position, result);
+  }
+  else 
+  {
+    result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
+  }
+
   // 计算该装甲板朝向与射击路线的角度
   Eigen::Vector2d tarVec(result.aim_armor_hit_state.center_x, result.aim_armor_hit_state.center_y);
   Eigen::Vector2d armorVec(aim_position.x(), aim_position.y());
@@ -340,11 +456,12 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       result.bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time);
 
   result.relativeAngle = rltA;
-  result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
   return result;
 }
 FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
 {
+  // RCLCPP_INFO(this->get_logger(), "shit1");
+  // RCLCPP_INFO(this->get_logger(), "bullet params : %lf,%lf,%lf,%lf,%lf,%lf", bullet_params.bullet_v, bullet_params.bullet_m, bullet_params.bullet_r, bullet_params.rho, bullet_params.g, bullet_params.mu);
   // Protect
   if (!rune_target_status_.is_tracked) return RuneResultUnit();
   
@@ -356,16 +473,22 @@ FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
 
   result.aim_yaw = std::atan2(result.hit_state.y, result.hit_state.x);
 
+  
   const auto& s = result.hit_state;
   const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
-  result.aim_pitch = bullet_solve_->bulletCompensation(
-    horizontal_dist,
-    s.z,
-    0,
-    shoot_params_.bullet_speed,
-    result.bullet_flight_time);
+  {
+    debug_msg_.rune_distance = horizontal_dist;
+  }
+  RCLCPP_INFO(this->get_logger(), "%lf, %lf", horizontal_dist, s.z);
+  const auto target_p_rune = NewBulletSolve::Point2D{horizontal_dist, s.z};
+  const auto calcresult_rune = new_bullet_solve_->calcTheta(target_p_rune);
+  if (!calcresult_rune) {
+    RCLCPP_INFO(this->get_logger(), "calc err");
+  }
+  result.aim_pitch = calcresult_rune->theta;
   result.is_ok = true;
 
+  // RCLCPP_INFO(this->get_logger(), "shit3");
   return result;
 }
 
@@ -393,262 +516,66 @@ void FireControlNode::controlGimbalCallback()
   drivers_interfaces::msg::SerialData serial_data;
   
   autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
+ 
   if (autoaim_mode_ == "normal" || autoaim_mode_ == "autoaim")
   {
+    rune_target_status_.is_tracked =false;
+
     const auto linear_target = computeLinearAim();
-    const auto spinning_target = computeSpinningAim();
-
+    auto spinning_target = computeSpinningAim();
     // 判断使用的Tracker模型
-    if (spinning_target.is_ok == false && linear_target.is_ok == false) // 两个滤波器都没有对应编号的装甲板数据
-    {
-      id_lock_ = -1;
-      model_type = TrackerModelType::CV_MODEL;
-      sendHealthCheck();
-      return;
-    }
-    if (spinning_target.is_ok == true && linear_target.is_ok == false) model_type = TrackerModelType::SPINNING_MODEL;
-    if (spinning_target.is_ok == false && linear_target.is_ok == true) model_type = TrackerModelType::CV_MODEL;
-    if (spinning_target.is_ok == true && linear_target.is_ok == true) // 两个滤波器都有对应编号的装甲板数据
-    {
-      const double spinSpeed = std::abs(spinning_target.aim_armor_hit_state.dtheta);
-      const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
-      bool isCVModel = (model_type == TrackerModelType::CV_MODEL);
-      if (
-        recentLinearChangeCnt >= (isCVModel? shoot_params_.change_threshold_up :shoot_params_.change_threshold_down) &&
-        spinSpeed >= (isCVModel ? shoot_params_.speed_threshold_up : shoot_params_.speed_threshold_down))
-      {
-        model_type = TrackerModelType::SPINNING_MODEL;
-      }
-      else 
-      {
-        model_type = TrackerModelType::CV_MODEL;
-      }
-    }
-
-    // 根据使用的Tracker模型进行火控
-    if (model_type == TrackerModelType::SPINNING_MODEL)
+    switch(chooseTrackerModel(linear_target, spinning_target))
     { 
-      double aim_armor_yaw{};
-      if(shoot_params_.is_trajectory)
-      {
-        const auto spinning_trajectory_target = get_yaw(this->now()); // TODO: 有问题
-        target_gimbal_orientation.pitch = spinning_trajectory_target.aim_pitch;
-        target_gimbal_orientation.yaw = spinning_trajectory_target.aim_yaw;
-        aim_armor_yaw = spinning_trajectory_target.aim_yaw;
-      }
-      else
-      {
-        target_gimbal_orientation.pitch = spinning_target.aim_pitch;
-        target_gimbal_orientation.yaw = spinning_target.aim_yaw;
-        aim_armor_yaw = spinning_target.aim_yaw;
-      }
-
-      const double aim_center_yaw = std::atan2(
-        spinning_target.aim_armor_hit_state.center_y,
-        spinning_target.aim_armor_hit_state.center_x);
+      case TrackerModelType::EMPTY:
+        return;
       
-      // 装甲板大小 "Small" "Big"
-      const std::string aim_armor_size = spinning_target_status_.tracked_units.at(id_lock_).armor_size;
-
-      const double aim_target_horizontal_dist =
-        std::sqrt(
-          spinning_target.aim_armor_hit_state.center_x * spinning_target.aim_armor_hit_state.center_x +
-          spinning_target.aim_armor_hit_state.center_y * spinning_target.aim_armor_hit_state.center_y);
-
-      if constexpr (ROBOT_TYPE == RobotType::Sentry)
-      {
-        if (id_lock_ == 0 || id_lock_ == 5 || id_lock_ == 1)
+      // 根据使用的Tracker模型进行火控
+      case TrackerModelType::CV_MODEL:
+        this->updateTargetFromCVModel(linear_target, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
+        break;
+      case TrackerModelType::SPINNING_MODEL:
+        this->updateTargetFromSpinningModel(spinning_target, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
+        break;
+      default:
+        if(model_type != TrackerModelType::CV_MODEL && model_type != TrackerModelType::SPINNING_MODEL)
         {
-          target_gimbal_orientation.yaw = target_gimbal_orientation.yaw;
+          RCLCPP_ERROR(this->get_logger(), "Unknown Model Type");
         }
-      }
-
-      target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-      target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
-
-      const EulerAngle gimbal_orientation_range = getAllowableRange(
-        aim_target_horizontal_dist,
-        (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
-
-      // 上位机做宽泛限制
-      EulerAngle gimbal_orientation_range_host_limit = gimbal_orientation_range;
-      if constexpr (ROBOT_TYPE == RobotType::Hero)
-      {
-        gimbal_orientation_range_host_limit.pitch *= shoot_params_.pitch_allow_ratio;
-        gimbal_orientation_range_host_limit.yaw   *= shoot_params_.yaw_allow_ratio;
-      }
-      else
-      {
-        gimbal_orientation_range_host_limit.pitch *= 3.0;
-        gimbal_orientation_range_host_limit.yaw   *= 3.0;
-      }
-
-      const bool is_gimbal_orientation_in_allowable_range =
-        isGimbalOrientationInAllowableRange(
-          target_gimbal_orientation,
-          now_gimbal_orientation,
-          gimbal_orientation_range);
-      // 下位机做具体限制
-      EulerAngle gimbal_orientation_range_slave_limit = gimbal_orientation_range;
-      gimbal_orientation_range_slave_limit.pitch *= shoot_params_.pitch_allow_ratio;
-      gimbal_orientation_range_slave_limit.yaw   *= shoot_params_.yaw_allow_ratio;
-      send_packet.pitch_allow_range = gimbal_orientation_range_slave_limit.pitch;
-      send_packet.yaw_allow_range = gimbal_orientation_range_slave_limit.yaw;
-
-      
-      shoot_params_.gimbal_follow_target = (std::abs(spinning_target.hit_state.dtheta) > shoot_params_.spinning_speed_threshold) ? false : true;
-      if (!shoot_params_.is_trajectory)
-      {
-        target_gimbal_orientation.yaw = shoot_params_.gimbal_follow_target ? aim_armor_yaw : aim_center_yaw;
-      }
-      debug_msg_.is_gimbal_follow = shoot_params_.gimbal_follow_target;
-
-      if constexpr (ROBOT_TYPE == RobotType::Hero)
-      {
-        target_gimbal_orientation.yaw = aim_center_yaw;
-      }
-
-      const auto tracker_stamp = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
-      const double target_valid_time = (this->now() - tracker_stamp).seconds();
-      const bool is_target_valid_time_in_range =
-        target_valid_time < shoot_params_.target_valid_for_fire_time;
-
-      const bool is_relative_angle_in_range = spinning_target.relativeAngle < deg2rad(55);
-
-      const bool is_bullet_flight_time_in_range =
-        spinning_target.bullet_flight_time < shoot_params_.max_bullet_flight_time;
-
-      if (
-        is_gimbal_orientation_in_allowable_range &&
-        is_target_valid_time_in_range &&
-        is_relative_angle_in_range &&
-        is_bullet_flight_time_in_range)
-      {
-        fire_command = FireCommand::OPEN_FIRE;
-      }
-      if (shoot_params_.is_trajectory)
-      {
-        fire_command = (select_id == 2) ? FireCommand::CEASE_FIRE : FireCommand::OPEN_FIRE;
-      }
-      const auto& dist_s = spinning_target.aim_armor_hit_state;
-      const double dist = std::sqrt(
-        dist_s.center_x*dist_s.center_x+
-        dist_s.center_y*dist_s.center_y+
-        dist_s.center_z*dist_s.center_z
-      );
-      if (dist < shoot_params_.hight_shoot_dist)
-      {
-        send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.max);
-      }
-      else
-      {
-        send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
-      }
-    }
-    else if (model_type == TrackerModelType::CV_MODEL)
-    {
-      target_gimbal_orientation.yaw = linear_target.aim_yaw;
-      target_gimbal_orientation.pitch = linear_target.aim_pitch;
-
-      Eigen::Vector3d aim_armor_target{};
-      {
-        const auto s = linear_target_status_.tracked_units.at(id_lock_).tracked_armor.target_state;
-        aim_armor_target.x() = s.x + s.dx * linear_target.bullet_flight_time;
-        aim_armor_target.y() = s.y + s.dy * linear_target.bullet_flight_time;
-        aim_armor_target.z() = s.z + s.dz * linear_target.bullet_flight_time;
-      }
-
-      // 装甲板大小 "Small" "Big"
-      const std::string aim_armor_size = linear_target_status_.tracked_units.at(id_lock_).unit_type;
-
-      const double aim_target_horizontal_dist =
-        std::sqrt(aim_armor_target.x()*aim_armor_target.x() + aim_armor_target.y()*aim_armor_target.y());
-
-      const EulerAngle gimbal_orientation_range = getAllowableRange(
-        aim_target_horizontal_dist,
-        (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
-
-      // 上位机做宽泛限制
-      EulerAngle gimbal_orientation_range_host_limit = gimbal_orientation_range;
-      gimbal_orientation_range_host_limit.pitch *= 3.0;
-      gimbal_orientation_range_host_limit.yaw   *= 3.0;
-
-      const bool is_gimbal_orientation_in_allowable_range =
-        isGimbalOrientationInAllowableRange(
-          target_gimbal_orientation,
-          now_gimbal_orientation,
-          gimbal_orientation_range);
-      // 下位机做具体限制
-      EulerAngle gimbal_orientation_range_slave_limit = gimbal_orientation_range;
-      gimbal_orientation_range_slave_limit.pitch *= shoot_params_.pitch_allow_ratio;
-      gimbal_orientation_range_slave_limit.yaw   *= shoot_params_.yaw_allow_ratio;
-      send_packet.pitch_allow_range = gimbal_orientation_range_slave_limit.pitch;
-      send_packet.yaw_allow_range = gimbal_orientation_range_slave_limit.yaw;
-
-      const bool is_bullet_flight_time_in_range = linear_target.bullet_flight_time < shoot_params_.max_bullet_flight_time;
-
-      const auto tracker_stamp = linear_target_status_.tracked_units.at(id_lock_).header.stamp;
-      const double target_valid_time = (this->now() - tracker_stamp).seconds();
-      const bool is_target_valid_time_in_range = target_valid_time < shoot_params_.target_valid_for_fire_time;
-
-      if (
-        is_gimbal_orientation_in_allowable_range &&
-        is_bullet_flight_time_in_range &&
-        is_target_valid_time_in_range)
-      {
-        fire_command = FireCommand::OPEN_FIRE;
-      }
-
-      const auto& dist_s = linear_target.hit_state;
-      const double dist = std::sqrt(
-        dist_s.x*dist_s.x+
-        dist_s.y*dist_s.y+
-        dist_s.z*dist_s.z
-      );
-      if (dist < shoot_params_.hight_shoot_dist)
-      {
-        send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.max);
-      }
-      else
-      {
-        send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
-      }
-    }
-    else
-    {
-      RCLCPP_ERROR(this->get_logger(), "Unknown Model Type");
-      return;
+        return;
     }
   }
   else if (autoaim_mode_ == "small" || autoaim_mode_ == "big")
   {
+    // RCLCPP_INFO(this->get_logger(), "compute rune");
     const auto rune_target = computeRuneAim();
+    // RCLCPP_INFO(this->get_logger(), "end compute rune");
     if (!rune_target.is_ok)
     {
+      RCLCPP_INFO(this->get_logger(), "rune target not ok");
       sendHealthCheck();
       return;
     }
 
+    const double rune_yaw_offset = 0.15;
+    const double rune_pitch_offset = -0.99;
     if (autoaim_mode_ == "big")
     {
-      const double rune_yaw_offset = 0.0;
-      const double rune_pitch_offset = 0.0;
+      
       target_gimbal_orientation.yaw = rune_target.aim_yaw + deg2rad(rune_yaw_offset);
       target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset);
 
     }
     else 
     {
-      const double rune_pitch_offset = 0.0;
-
-      target_gimbal_orientation.yaw = rune_target.aim_yaw;
+      target_gimbal_orientation.yaw = rune_target.aim_yaw + deg2rad(rune_yaw_offset);
       target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset); 
     }
 
     // 打符手动开火
     fire_command = FireCommand::CEASE_FIRE;
 
-    send_packet.shoot_frequency = static_cast<uint8_t>(4);
+    // send_packet.shoot_frequency = static_cast<uint8_t>(4);
+    send_packet.yaw_speed = 0.0;
 
     target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
     target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
@@ -665,7 +592,6 @@ void FireControlNode::controlGimbalCallback()
     debug_msg_.expect_pitch = rad2deg(target_gimbal_orientation.pitch);
     debug_msg_.tracker_model_type = static_cast<double>(model_type);
   }
-
 
   if (
     !std::isnormal(target_gimbal_orientation.yaw) ||
@@ -1041,7 +967,7 @@ void FireControlNode::load_spin_units(const rm_msg::TrackedSpinningUnits::ConstS
       ready_tr_yaw.push_back(inner_vector);
     }
   }
- 
+
   for (int unit_id = 0; unit_id < 8; ++unit_id)
   {
     if (tracked_units->tracked_units.at(unit_id).is_tracked)
@@ -1914,6 +1840,297 @@ double FireControlNode::getGimbalForwardDist(const rm_msg::TrackedUnit & tracked
   return gimbal_frame_pose.pose.position.x;
 }
 
+FireControlNode::TrackerModelType  FireControlNode::chooseTrackerModel(const FireControlNode::LinearResultUnit& linear_target, const FireControlNode::SpinResultUnit& spinning_target)
+{
+  if(spinning_target.is_ok == false && linear_target.is_ok == false)
+  {
+    id_lock_ = -1;
+    model_type = TrackerModelType::CV_MODEL;
+    sendHealthCheck();
+    return TrackerModelType::EMPTY;
+  }
+  else if(spinning_target.is_ok == true && linear_target.is_ok == false)
+  {
+    model_type = TrackerModelType::SPINNING_MODEL;
+  }
+  else if(spinning_target.is_ok == false && linear_target.is_ok == true)
+  {
+    model_type = TrackerModelType::CV_MODEL;
+  }
+  else if(spinning_target.is_ok == true && linear_target.is_ok == true)
+  {
+    const double spinSpeed = std::abs(spinning_target.aim_armor_hit_state.dtheta);
+    const int recentLinearChangeCnt = linear_chi_change_time_.at(id_lock_).size();
+    bool isCVModel = (model_type == TrackerModelType::CV_MODEL);
+    if (
+      recentLinearChangeCnt >= (isCVModel ? shoot_params_.change_threshold_up : shoot_params_.change_threshold_down) &&
+      spinSpeed >= (isCVModel ? shoot_params_.speed_threshold_up : shoot_params_.speed_threshold_down))
+    {
+      model_type = TrackerModelType::SPINNING_MODEL;
+    }
+    else 
+    {
+      model_type = TrackerModelType::CV_MODEL;
+    }
+  }
+  return model_type;
+}
+
+void FireControlNode::updateTargetFromCVModel(const FireControlNode::LinearResultUnit& linear_target, const EulerAngle& now_gimbal, EulerAngle& target_gimbal, DownloadCMD_1& send_packet,  FireControlNode::FireCommand& fire_command)
+{
+  target_gimbal.yaw = linear_target.aim_yaw;
+  target_gimbal.pitch = linear_target.aim_pitch;
+
+  target_gimbal.yaw   += deg2rad(shoot_params_.yaw_offset);
+  target_gimbal.pitch += deg2rad(shoot_params_.pitch_offset);
+
+  Eigen::Vector3d aim_armor_target{};
+  {
+    const auto s = linear_target_status_.tracked_units.at(id_lock_).tracked_armor.target_state;
+    aim_armor_target.x() = s.x + s.dx * linear_target.bullet_flight_time;
+    aim_armor_target.y() = s.y + s.dy * linear_target.bullet_flight_time;
+    aim_armor_target.z() = s.z + s.dz * linear_target.bullet_flight_time;
+  }
+
+  // 装甲板大小 "Small" "Big"
+  const std::string aim_armor_size = linear_target_status_.tracked_units.at(id_lock_).unit_type;
+  const double aim_target_horizontal_dist = std::sqrt(aim_armor_target.x()*aim_armor_target.x() + aim_armor_target.y()*aim_armor_target.y());
+
+  const EulerAngle gimbal_orientation_range = getAllowableRange(
+        aim_target_horizontal_dist,
+        (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
+
+      const bool is_gimbal_orientation_in_allowable_range =
+        isGimbalOrientationInAllowableRange(
+          target_gimbal,
+          now_gimbal,
+          gimbal_orientation_range);
+      // 下位机做具体限制
+      EulerAngle gimbal_orientation_range_slave_limit = gimbal_orientation_range;
+      gimbal_orientation_range_slave_limit.pitch = gimbal_orientation_range.pitch;
+      gimbal_orientation_range_slave_limit.yaw   = gimbal_orientation_range.yaw;
+      send_packet.pitch_allow_range = gimbal_orientation_range_slave_limit.pitch;
+      send_packet.yaw_allow_range = gimbal_orientation_range_slave_limit.yaw;
+
+      const bool is_bullet_flight_time_in_range = linear_target.bullet_flight_time < shoot_params_.max_bullet_flight_time;
+
+      const auto tracker_stamp = linear_target_status_.tracked_units.at(id_lock_).header.stamp;
+      const double target_valid_time = (this->now() - tracker_stamp).seconds();
+      const bool is_target_valid_time_in_range = target_valid_time < shoot_params_.target_valid_for_fire_time;
+
+      if (
+        is_bullet_flight_time_in_range &&
+        is_target_valid_time_in_range 
+        )
+      {
+        fire_command = FireCommand::OPEN_FIRE;
+      }
+      
+      const auto& dist_s = linear_target.hit_state;
+      const double dist = std::sqrt(
+        dist_s.x*dist_s.x+
+        dist_s.y*dist_s.y+
+        dist_s.z*dist_s.z
+      );
+      if (dist < shoot_params_.hight_shoot_dist)
+      {
+        send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.max);
+      }
+      else
+      {
+        send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
+      }
+       send_packet.yaw_speed = static_cast<float>(linear_target.speed);
+}
+
+void FireControlNode::updateTargetFromSpinningModel(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command)
+{
+  if(std::abs(spinning_target.hit_state.dtheta) > (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))
+  {
+    shoot_params_.gimbal_follow_target = false;
+    spinning_target.speed =0.0;
+  }
+  else
+  {
+    shoot_params_.gimbal_follow_target = true; 
+  }
+
+  getTargetState4SpinningModel( target_gimbal, spinning_target);
+  target_gimbal.yaw   += deg2rad(shoot_params_.yaw_offset);
+  target_gimbal.pitch += deg2rad(shoot_params_.pitch_offset);
+  
+  // 装甲板大小 "Small" "Big"
+  const std::string aim_armor_size = spinning_target_status_.tracked_units.at(id_lock_).armor_size;
+
+  const double aim_target_horizontal_dist =
+        std::sqrt(
+          spinning_target.aim_armor_hit_state.center_x * spinning_target.aim_armor_hit_state.center_x +
+          spinning_target.aim_armor_hit_state.center_y * spinning_target.aim_armor_hit_state.center_y);
+
+  const EulerAngle gimbal_orientation_range = getAllowableRange(
+        aim_target_horizontal_dist,
+        (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
+
+  // 下位机做具体限制
+  EulerAngle gimbal_orientation_range_slave_limit = gimbal_orientation_range;
+  gimbal_orientation_range_slave_limit.pitch = gimbal_orientation_range.pitch *1.3;
+  gimbal_orientation_range_slave_limit.yaw   = gimbal_orientation_range.yaw * 1.2;
+  send_packet.pitch_allow_range = gimbal_orientation_range_slave_limit.pitch;
+  send_packet.yaw_allow_range = gimbal_orientation_range_slave_limit.yaw;
+
+  const auto tracker_stamp = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
+  const double target_valid_time = (this->now() - tracker_stamp).seconds();
+  const bool is_target_valid_time_in_range =
+        target_valid_time < shoot_params_.target_valid_for_fire_time;
+
+  const bool is_relative_angle_in_range = spinning_target.relativeAngle < deg2rad(55);
+
+  const bool is_bullet_flight_time_in_range =
+        spinning_target.bullet_flight_time < shoot_params_.max_bullet_flight_time;
+  if (
+      is_target_valid_time_in_range &&
+      is_relative_angle_in_range &&
+      is_bullet_flight_time_in_range&&
+      !shoot_params_.is_waiting_for_target 
+      )
+  {
+    fire_command = FireCommand::OPEN_FIRE;
+  }
+
+  const auto& dist_s = spinning_target.aim_armor_hit_state;
+  const double dist = std::sqrt(
+        dist_s.center_x*dist_s.center_x+
+        dist_s.center_y*dist_s.center_y+
+        dist_s.center_z*dist_s.center_z);
+  if (dist < shoot_params_.hight_shoot_dist)
+  {
+    send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.max);
+  }
+  else
+  {
+    send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
+  }
+  send_packet.yaw_speed = static_cast<float>(spinning_target.speed);
+}
+
+void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResultUnit &result)
+{
+  // 获取目标旋转中心坐标
+  Eigen::Vector2d target_center(result.hit_state.center_x, result.hit_state.center_y);
+  
+  // 计算从旋转中心指向我方的向量（射击方向）
+  Eigen::Vector2d center_to_self_vec(-result.hit_state.center_x, -result.hit_state.center_y);
+  
+  // 计算从旋转中心指向装甲板的向量
+  Eigen::Vector2d center_to_armor_vec(aim_position.x() - result.hit_state.center_x, 
+                                      aim_position.y() - result.hit_state.center_y);
+  
+  // 将向量标准化为单位向量
+  center_to_self_vec.normalize();
+  center_to_armor_vec.normalize();
+
+   // 计算装甲板朝向与射击路线的夹角
+  double armor_relative_angle = acos(center_to_self_vec.dot(center_to_armor_vec));
+
+  result.aim_hit_predict_state = updateSpinStatus(result.aim_armor_hit_state ,0.05);
+  Eigen::Vector2d predict_fire_center_to_self_vec(-result.aim_hit_predict_state.center_x, -result.aim_hit_predict_state.center_y);
+  Eigen::Vector3d predict_fire_aim_position{}; // 瞄准的虚拟点
+  const auto& s = result.aim_hit_predict_state;
+  predict_fire_aim_position.x() = s.center_x - s.r1 * cos(s.theta);
+  predict_fire_aim_position.y() = s.center_y - s.r1 * sin(s.theta);
+  predict_fire_aim_position.z() = s.z1;
+  Eigen::Vector2d predict_fire_center_to_armor_vec(predict_fire_aim_position.x() - s.center_x, 
+                                      predict_fire_aim_position.y() - s.center_y);
+  predict_fire_center_to_self_vec.normalize();
+  predict_fire_center_to_armor_vec.normalize();
+  // 计算装甲板朝向与射击路线的夹角
+  double predict_fire_armor_relative_angle = acos(predict_fire_center_to_self_vec.dot(predict_fire_center_to_armor_vec));
+ 
+  // 根据目标类型设置角度阈值
+  double angle_threshold;
+  if (spinning_target_status_.tracked_units.at(id_lock_).unit_type == "Outpost")
+  {
+    // 前哨站使用50度阈值，根据旋转方向选择正负
+    angle_threshold = deg2rad(result.hit_state.dtheta > 0 ? -50.0 : 50.0);
+  }
+  else
+  {
+    // 其他目标使用30度阈值，根据旋转方向选择正负
+    angle_threshold = deg2rad(result.hit_state.dtheta > 0 ? -30.0 : 30.0);
+  }
+
+  // 判断装甲板角度是否在可接受范围内
+  if (std::abs(armor_relative_angle) <= std::abs(angle_threshold))
+  {
+    // 装甲板朝向合适，直接瞄准当前装甲板位置
+    shoot_params_.is_waiting_for_target = false;  // 允许开火
+    result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
+  }
+  else
+  {
+    shoot_params_.is_waiting_for_target = true;  // 等待装甲板转过来，暂不开火
+    result.speed =0.0;
+    // 装甲板角度过大，预测瞄准装甲板将要转到的位置
+    Eigen::Rotation2D<double> rotation_matrix(angle_threshold);
+    // 计算预测的装甲板位置向量
+    Eigen::Vector2d predicted_armor_vec = rotation_matrix * center_to_self_vec * result.hit_state.r1;
+    // 计算预测的装甲板绝对位置
+    Eigen::Vector2d predicted_armor_position = target_center + predicted_armor_vec;
+    // 瞄准预测位置
+    result.aim_yaw = std::atan2(predicted_armor_position.y(), predicted_armor_position.x());
+  }
+
+  //开火判断
+  if (std::abs(predict_fire_armor_relative_angle) <= std::abs(angle_threshold))
+  {
+    shoot_params_.is_waiting_for_target = false;  // 允许开火
+  }
+  else
+  {
+ 
+  }
+}
+
+
+void FireControlNode::getTargetState4SpinningModel(EulerAngle& target_gimbal, const FireControlNode::SpinResultUnit& spinning_target)
+{
+  //失败版轨迹规划，有问题的代码，先不对他进行修改
+  // double aim_armor_yaw{};
+  // if(shoot_params_.is_trajectory)
+  // {
+  //   const auto spinning_trajectory_target = get_yaw(this->now()); // TODO: 有问题
+  //   target_gimbal_orientation.pitch = spinning_trajectory_target.aim_pitch;
+  //   target_gimbal_orientation.yaw = spinning_trajectory_target.aim_yaw;
+  //   aim_armor_yaw = spinning_trajectory_target.aim_yaw;
+  // }
+  // else
+  // {
+  //   target_gimbal_orientation.pitch = spinning_target.aim_pitch;
+  //   target_gimbal_orientation.yaw = spinning_target.aim_yaw;
+  //   aim_armor_yaw = spinning_target.aim_yaw;
+  // }
+  const double aim_center_yaw = std::atan2(
+    spinning_target.aim_armor_hit_state.center_y,
+    spinning_target.aim_armor_hit_state.center_x);
+  if(shoot_params_.gimbal_follow_target == true)
+  {
+    target_gimbal.yaw = spinning_target.aim_yaw;
+    target_gimbal.pitch = spinning_target.aim_pitch;
+  } 
+  else if(shoot_params_.gimbal_follow_target == false )
+  {
+    target_gimbal.yaw = std::atan2(
+                            spinning_target.aim_armor_hit_state.center_y,
+                            spinning_target.aim_armor_hit_state.center_x);
+    target_gimbal.pitch = spinning_target.aim_pitch;
+  } 
+
+  if constexpr (ROBOT_TYPE == RobotType::Hero)
+  {
+    target_gimbal.yaw = aim_center_yaw;
+  }
+
+}
 }  // namespace rm
 
 #include "rclcpp_components/register_node_macro.hpp"

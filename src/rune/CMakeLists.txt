@@ -45,16 +45,6 @@ PLUGIN rune::OpenVINO_node
 EXECUTABLE OpenVINO_rune_module
 )
 
-ament_auto_add_library(recognition_node SHARED
-  DIRECTORY src/recognition)
-target_include_directories(recognition_node PUBLIC ${OpenCV_INCLUDE_DIRS})
-target_link_libraries(recognition_node
-  ${OpenCV_LIBS})
-rclcpp_components_register_node(recognition_node
-  PLUGIN rune::RecognitionNode
-  EXECUTABLE recognition_module
-)
-
 ament_auto_add_library(transform_node SHARED
   DIRECTORY src/transform)
 target_include_directories(transform_node PUBLIC ${OpenCV_INCLUDE_DIRS})

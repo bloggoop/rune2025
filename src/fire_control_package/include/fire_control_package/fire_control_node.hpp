@@ -69,6 +69,7 @@
 
 // Bullet Solve
 #include "fire_control_package/bullet_solve.hpp"
+#include "fire_control_package/bullet_old_solve.hpp"
 
 //trajectory
 #include "fire_control_package/TrajectoryPlanning.hpp"
@@ -142,6 +143,7 @@ class FireControlNode : public rclcpp::Node
     autoaim_sys_interfaces::msg::TargetState hit_state;
     double aim_yaw;
     double aim_pitch;
+    double speed;
     double bullet_flight_time;
   };
   struct SpinResultUnit
@@ -162,6 +164,7 @@ class FireControlNode : public rclcpp::Node
     double relativeAngle;
     double aim_yaw;
     double aim_pitch;
+    double speed;
     double bullet_flight_time;
   };
 
@@ -178,6 +181,7 @@ class FireControlNode : public rclcpp::Node
 
     double aim_yaw;
     double aim_pitch;
+    double speed;
     double bullet_flight_time;
   };
   struct ShootFrequency
@@ -204,8 +208,15 @@ class FireControlNode : public rclcpp::Node
     bool gimbal_follow_target = true;
     //是否开启轨迹规划
     bool is_trajectory = true;
+    //在伪状态机中选择打四块还是打两块
+    bool ranged_gimbal_follow_target = false;
+    //云台是否需要等待
+    bool is_waiting_for_target = false;
+    bool is_new_or_old = true; // 是否使用新弹道计算方法
     // 击打中间和跟随的转速阈值
-    double spinning_speed_threshold = 1.5*M_PI;
+    double spinning_speed_threshold_up = 4.0*M_PI;
+    // 击打中间和跟随的转速阈值
+    double spinning_speed_threshold_down = 3.8*M_PI;
     // 当滤波器丢失锁定的目标后, 持续跟踪多久目标
     double keep_look_time = 0.5;
     // 火控, 可接受的yaw偏差百分比
@@ -228,6 +239,8 @@ class FireControlNode : public rclcpp::Node
     double hight_shoot_dist = 5.0;
     int change_threshold_up = 4;
     int change_threshold_down = 1;
+    double speed_four_or_two_up = 3.1*M_PI;
+    double speed_four_or_two_down = 3.0*M_PI;
     double speed_threshold_up = 2.094;
     double speed_threshold_down = 1.047;
   };
@@ -243,7 +256,8 @@ class FireControlNode : public rclcpp::Node
   enum class TrackerModelType
   {
     CV_MODEL,
-    SPINNING_MODEL
+    SPINNING_MODEL,
+    EMPTY
   };
 
 public:
@@ -319,6 +333,11 @@ private:
   rm_msg::Units                           back_camera_units_;
   std::shared_ptr<BulletSolve>            bullet_solve_;
 
+  using NewBulletSolve = rm::NewBulletSolve<double, true, false>;
+  using NewBulletSolvePointer = std::shared_ptr<NewBulletSolve>;
+  NewBulletSolvePointer new_bullet_solve_;
+  NewBulletSolve::BulletSolveParams bullet_params;
+
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
   void get_yaw_queue(int unit_id);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
@@ -332,6 +351,12 @@ private:
   void right_camera_callback(const rm_msg::Units& units);
   void back_camera_callback(const rm_msg::Units& units);
   void updateLockId();
+  
+  void getGimbalYaw(const Eigen::Vector3d &aim_position,SpinResultUnit &result);
+  TrackerModelType chooseTrackerModel(const FireControlNode::LinearResultUnit& linear_target, const FireControlNode::SpinResultUnit& spinning_target);
+  void getTargetState4SpinningModel(EulerAngle& target_gimbal, const FireControlNode::SpinResultUnit& spinning_target);
+  void updateTargetFromCVModel(const FireControlNode::LinearResultUnit& linear_target, const EulerAngle& now_gimbal, EulerAngle& target_gimbal, DownloadCMD_1& send_packet,  FireControlNode::FireCommand& fire_command);
+  void updateTargetFromSpinningModel(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command);
 
   SpinResultUnit get_yaw(rclcpp::Time time);
 

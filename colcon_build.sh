@@ -11,7 +11,7 @@ BUILD_TYPE=RelWithDebInfo
 colcon build \
         --cmake-args "-DCMAKE_BUILD_TYPE=$BUILD_TYPE" "-DCMAKE_EXPORT_COMPILE_COMMANDS=On" \
         -Wall -Wextra -Wpedantic \
-        --packages-skip rune \
+        --packages-skip rune ba_solver \
         --parallel-workers 4
 
 colcon build \

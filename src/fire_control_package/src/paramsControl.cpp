@@ -5,6 +5,12 @@ namespace rm
 void
 FireControlNode::updateParams()
 {
+  bullet_params.bullet_v                   = this->get_parameter("bullet_v").as_double();
+  bullet_params.bullet_m                   = this->get_parameter("bullet_m").as_double();
+  bullet_params.bullet_r                   = this->get_parameter("bullet_r").as_double();
+  bullet_params.g                          = this->get_parameter("g").as_double();
+  bullet_params.rho                        = this->get_parameter("rho").as_double();
+  bullet_params.mu                         = this->get_parameter("mu").as_double();
   autoaim_mode_                            = this->get_parameter("autoaim_mode").as_string();
   enemy_sentry_invincible_                 = this->get_parameter("enemy_sentry_invincible").as_bool();
   allow_attack_outpost_                    = this->get_parameter("allow_attack_outpost").as_bool();
@@ -22,7 +28,9 @@ FireControlNode::updateParams()
   shoot_params_.serial_delay_time          = this->get_parameter("serial_delay_time").as_double();
   shoot_params_.gimbal_follow_target       = this->get_parameter("gimbal_follow_target").as_bool();
   shoot_params_.is_trajectory              = this->get_parameter("is_trajectory").as_bool();
-  shoot_params_.spinning_speed_threshold   = this->get_parameter("spinning_speed_threshold").as_double();
+  shoot_params_.is_new_or_old              = this->get_parameter("is_new_or_old").as_bool();
+  shoot_params_.spinning_speed_threshold_up   = this->get_parameter("spinning_speed_threshold_up").as_double();
+  shoot_params_.spinning_speed_threshold_down  = this->get_parameter("spinning_speed_threshold_down").as_double();
   shoot_params_.keep_look_time             = this->get_parameter("keep_look_time").as_double();
   shoot_params_.yaw_allow_ratio            = this->get_parameter("yaw_allow_ratio").as_double();
   shoot_params_.pitch_allow_ratio          = this->get_parameter("pitch_allow_ratio").as_double();
@@ -35,8 +43,11 @@ FireControlNode::updateParams()
   shoot_params_.hight_shoot_dist           = this->get_parameter("hight_shoot_dist").as_double();
   shoot_params_.change_threshold_up        = this->get_parameter("change_threshold_up").as_int();
   shoot_params_.change_threshold_down      = this->get_parameter("change_threshold_down").as_int();
+  shoot_params_.speed_four_or_two_up       = this->get_parameter("speed_four_or_two_up").as_double();
+  shoot_params_.speed_four_or_two_down     = this->get_parameter("speed_four_or_two_down").as_double();
   shoot_params_.speed_threshold_up         = this->get_parameter("speed_threshold_up").as_double();
   shoot_params_.speed_threshold_down       = this->get_parameter("speed_threshold_down").as_double();
+  new_bullet_solve_ = std::make_shared<rm::NewBulletSolve<double, true, false>>(bullet_params);
 }
 
 void
@@ -48,8 +59,15 @@ FireControlNode::declareParams()
     using P = rclcpp::ParameterValue;
 
     const ParamsMap params{
+      {"bullet_v",                   P(23.0)},
+      {"bullet_m",                   P(0.0032)},
+      {"bullet_r",                   P(0.0085)},
+      {"g",                          P(9.8)},
+      {"rho",                        P(1.225)},
+      {"mu",                         P(0.47)},
       {"autoaim_mode",               P("normal")},
       {"is_trajectory",              P{true}},
+      {"is_new_or_old",              P{true}},
       {"enemy_sentry_invincible",    P(true)},
       {"allow_attack_outpost",       P(true)},
       {"allow_attack_engineer",      P(true)},
@@ -64,7 +82,8 @@ FireControlNode::declareParams()
       {"shoot_delay_time",           P(0.075)},
       {"serial_delay_time",          P(0.001)},
       {"gimbal_follow_target",       P(true)},
-      {"spinning_speed_threshold",   P(1.5*M_PI)},
+      {"spinning_speed_threshold_up",   P(11.0)},
+      {"spinning_speed_threshold_down",   P(9.0)},
       {"keep_look_time",             P(0.5)},
       {"yaw_allow_ratio",            P(1.2)},
       {"pitch_allow_ratio",          P(3.0)},
@@ -76,6 +95,8 @@ FireControlNode::declareParams()
       {"hight_shoot_dist",           P(5.0)},
       {"change_threshold_up",        P{4}},
       {"change_threshold_down",      P{1}},
+      {"speed_four_or_two_up",       P(3.1*M_PI)},
+      {"speed_four_or_two_down",     P(3.0*M_PI)},
       {"speed_threshold_up",         P(2.094)},
       {"speed_threshold_down",       P(1.047)}
     };

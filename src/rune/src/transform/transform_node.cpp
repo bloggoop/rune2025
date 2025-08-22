@@ -42,19 +42,6 @@ void TransformNode::fanbladeCallback(const rune_sys_interfaces::msg::Fanblade::C
     RCLCPP_WARN(this->get_logger(), "fanblade-msg t_vec is empty!");
     return;
   }
-  if (!std::isnormal(msg->r_center.position.x) || !std::isnormal(msg->r_center.position.y) ||
-      !std::isnormal(msg->r_center.position.z))
-  {
-    RCLCPP_WARN(this->get_logger(), "fanblade-msg r_center isnt normal.");
-    return;
-  }
-  if (!std::isnormal(msg->fanblade_center.position.x) ||
-      !std::isnormal(msg->fanblade_center.position.y) ||
-      !std::isnormal(msg->fanblade_center.position.z))
-  {
-    RCLCPP_WARN(this->get_logger(), "fanblade-msg fanblade_center isnt normal.");
-    return;
-  }
   if (!std::isnormal(msg->quaternion.orientation.w) ||
       !std::isnormal(msg->quaternion.orientation.x) ||
       !std::isnormal(msg->quaternion.orientation.y) ||
@@ -84,28 +71,22 @@ void TransformNode::fanbladeCallback(const rune_sys_interfaces::msg::Fanblade::C
   pub_camera2odom_->publish(camera2odom_transform);
 
   /* ---------------------------------- transform fanblade to odom --------------------------------- */
-  const double r_center[3] = {
-    msg->r_center.position.x, msg->r_center.position.y, msg->r_center.position.z};
-  double r_center_odom[3];
-  frameTransform2Odom(r_center, r_center_odom, "camera_frame", msg->header.stamp);
+  const double fanblade_center_cam[3] = {msg->fanblade_center.x,
+                                      msg->fanblade_center.y,
+                                      msg->fanblade_center.z};
 
-  const double fanblade_center[3] = {msg->fanblade_center.position.x,
-                                     msg->fanblade_center.position.y,
-                                     msg->fanblade_center.position.z};
-  double fanblade_center_odom[3];
-  frameTransform2Odom(fanblade_center, fanblade_center_odom, "camera_frame", msg->header.stamp);
+  double  fanblade_center_odom[3];
+  frameTransform2Odom(fanblade_center_cam, fanblade_center_odom, "camera_frame", msg->header.stamp);
 
   rune_sys_interfaces::msg::Fanblade fanblade_msg;
   fanblade_msg.header.stamp               = msg->header.stamp;
-  fanblade_msg.header.frame_id            = "odom_frame";
-  fanblade_msg.r_center.position.x        = r_center_odom[0];
-  fanblade_msg.r_center.position.y        = r_center_odom[1];
-  fanblade_msg.r_center.position.z        = r_center_odom[2];
-  fanblade_msg.fanblade_center.position.x = fanblade_center_odom[0];
-  fanblade_msg.fanblade_center.position.y = fanblade_center_odom[1];
-  fanblade_msg.fanblade_center.position.z = fanblade_center_odom[2];
   fanblade_msg.quaternion                 = msg->quaternion;
   fanblade_msg.t_vec                      = msg->t_vec;
+  fanblade_msg.fanblade_center.x          = fanblade_center_odom[0];
+  fanblade_msg.fanblade_center.y          = fanblade_center_odom[1];
+  fanblade_msg.fanblade_center.z          = fanblade_center_odom[2];
+  fanblade_msg.fanblade_angle_0           = msg->fanblade_angle_0;
+  fanblade_msg.fanblade_now_id            = msg->fanblade_now_id;
   fanblade_msg.rotation                   = msg->rotation;
   pub_fanblade_odom_->publish(fanblade_msg);
 }

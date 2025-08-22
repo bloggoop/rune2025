@@ -98,6 +98,7 @@ struct DownloadCMD_1
   uint8_t target_label;        // 锁定的目标
   uint8_t allow_shoot;         // 0: 停火， 1: 开火
   uint8_t shoot_frequency;     // 射击频率(目前电控不保证该参数被正确执行)
+  float  yaw_speed;            // 云台Yaw速度（电控前馈需要单位rad/s）
   float yaw;                   // rad
   float pitch;                 // rad
   float yaw_allow_range;       // 开火允许的Yaw范围 rad
