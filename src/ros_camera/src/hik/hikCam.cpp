@@ -212,7 +212,7 @@ CameraNode::CameraNode(const rclcpp::NodeOptions & options) : Node("camera_frame
     if (camCnt == 0)  // 没有连接设备
     {
       RCLCPP_ERROR(this->get_logger(), "HK no device found!");
-      return;
+      exit(100);
     }
 
     int nowCamIdx = 0;
@@ -233,7 +233,7 @@ CameraNode::CameraNode(const rclcpp::NodeOptions & options) : Node("camera_frame
       } else
       {
         RCLCPP_ERROR(this->get_logger(), "Invalid camera info URL: %s", info_url_.c_str());
-        return;
+        exit(100);
       }
     }
     //===========================================================
