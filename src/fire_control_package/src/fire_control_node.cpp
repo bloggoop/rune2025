@@ -49,6 +49,20 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
       this,
       std::placeholders::_1));
 
+  rclcpp::PublisherOptions send_options;
+  send_options.callback_group = send_serial_group_;
+  send_serial_data_ = this->create_publisher<drivers_interfaces::msg::SerialData>(
+    "/driver/serial/send", 10, send_options);
+
+  pub_debug_msg_ =
+    this->create_publisher<autoaim_sys_interfaces::msg::FireControlDebug>("debug/fire_control", 10);
+  // TF2
+  tf2_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
+  tf2_buffer_->setUsingDedicatedThread(true);
+  tf2_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf2_buffer_);
+  tf2_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
+  tf2_static_broadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
+
   using namespace std::chrono_literals;
   
   if constexpr (ROBOT_TYPE == RobotType::Sentry)
@@ -61,19 +75,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
         this,
         std::placeholders::_1));  
     is_invincible.fill(false);
-
-    sentry_feel_timer_ =
-      this->create_wall_timer(100ms, [this](){
-        try
-        {
-          feelGimbalCallback();
-        }
-        catch(const std::exception& e)
-        {
-          RCLCPP_ERROR(get_logger(), "feelGimbalCallback() error: %s", e.what());
-        };
-      });
-
+   
     sub_left_camera_units_ =
       this->create_subscription<rm_msg::Units>(
           "/left_recognition/autoaim/HIK_Left/units",
@@ -95,26 +97,24 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
           std::bind(&FireControlNode::back_camera_callback,
           this,
           std::placeholders::_1));
+
+    sentry_feel_timer_ =
+      this->create_wall_timer(100ms, [this](){
+        try
+        {
+          feelGimbalCallback();
+        }
+        catch(const std::exception& e)
+        {
+          RCLCPP_ERROR(get_logger(), "feelGimbalCallback() error: %s", e.what());
+        };
+      });
   }
   
   control_gimbal_timer_ =
     this->create_wall_timer(2ms, std::bind(&FireControlNode::controlGimbalCallback, this));
   update_param_timer_ =
     this->create_wall_timer(500ms, std::bind(&FireControlNode::updateParams, this));
-
-  rclcpp::PublisherOptions send_options;
-  send_options.callback_group = send_serial_group_;
-  send_serial_data_ = this->create_publisher<drivers_interfaces::msg::SerialData>(
-    "/driver/serial/send", 10, send_options);
-
-  pub_debug_msg_ =
-    this->create_publisher<autoaim_sys_interfaces::msg::FireControlDebug>("debug/fire_control", 10);
-  // TF2
-  tf2_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
-  tf2_buffer_->setUsingDedicatedThread(true);
-  tf2_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf2_buffer_);
-  tf2_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
-  tf2_static_broadcaster_ = std::make_shared<tf2_ros::StaticTransformBroadcaster>(this);
 }
 
 FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
