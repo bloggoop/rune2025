@@ -24,7 +24,7 @@ void CV_Model::declareParams()
       {"cv_model_process_sigma_x",                  P(0.0)},
       {"cv_model_process_sigma_y",                  P(0.0)},
       {"cv_model_process_sigma_z",                  P(0.0)},
-      {"cv_model_measurement_sigma_x",              P(0.0)},
+      {"cv_model_measurement_sigma_r",              P(0.0)},
       {"cv_model_measurement_sigma_phi",            P(0.0)},
       {"cv_model_measurement_sigma_theta",          P(0.0)},
       {"cv_model_one_armor_chi_square_threshold",   P(0.0)},
