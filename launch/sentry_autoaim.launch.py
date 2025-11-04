@@ -360,14 +360,7 @@ def generate_launch_description():
                 parameters=[filter_config, outpost_spin_model_tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-            # ComposableNode(
-            #     package='tracker',
-            #     plugin='rm::tracker::OutpostSpinning_Model',
-            #     name='OutpostSpinning_Model',
-            #     parameters=[filter_config, outpost_spinning_model_tracker_topic_name],
-            #     extra_arguments=[{'use_intra_process_comms': False}]
-            #     ),
-            
+
             ComposableNode(
                 package='rune',
                 plugin='rune::TrackerNode',
