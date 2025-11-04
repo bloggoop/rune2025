@@ -131,6 +131,11 @@ void CV_Model::unitsCallback
           double dist2 = dist3D(a2.pose.position, Eigen::Vector3d{0,0,0});
           return dist1 < dist2;
         });
+      if (odom_unit.armors.end() == min_dist_armor)
+      {
+        RCLCPP_WARN(this->get_logger(), "Min dist armor NOT FOUND");
+        return;
+      }
 
       const auto& p = min_dist_armor->pose.position;
       LKF::VectorX x0;

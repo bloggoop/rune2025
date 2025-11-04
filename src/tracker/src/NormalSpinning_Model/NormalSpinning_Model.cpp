@@ -133,6 +133,11 @@ void NormalSpinning_Model::unitsCallback
           double dist2 = dist3D(a2.pose.position, Eigen::Vector3d{0,0,0});
           return dist1 < dist2;
         });
+      if (odom_unit.armors.end() == min_dist_armor )
+      {
+        RCLCPP_WARN(this->get_logger(), "Min dist armor NOT FOUND");
+        return;
+      }
 
       const auto& p = min_dist_armor->pose.position;
       const auto& o = min_dist_armor->pose.orientation;
@@ -200,14 +205,7 @@ void NormalSpinning_Model::unitsCallback
       }
 
       // Judge Switch
-      const double alpha = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
-      const double chisquare = (alpha - unit_tracker.last_yaw) * (alpha - unit_tracker.last_yaw);
-      if (chisquare > 1.3)
-      {
-        unit_tracker.switch_count++;
-      }
-      unit_tracker.last_yaw = alpha;
-
+   
       // Measure
       {
         const auto& rot = camera2odom_transform->transform.rotation;
@@ -221,30 +219,45 @@ void NormalSpinning_Model::unitsCallback
 
         EKF::VectorZ Z;
         const auto& op = tracked_odom_armor.pose.position;
-        const auto& oo = tracked_odom_armor.pose.orientation;
+        const auto& oo = tracked_odom_armor.pose.orientation;   
         Z <<
           op.x,
           op.y,
           op.z,
           Quaterniond2EulerAngle(oo).yaw;
-        const int pair_id = (unit_tracker.switch_count % 2 == 0) ? 0 : 1;
-        unit_tracker.ekf->update(EKF::Measure(pair_id), Z);
+
+        std::vector<int> possible_armor_ids = {0, 1, 2, 3};
+
+        int best_armor_id = unit_tracker.ekf->findBestArmorId(Z, possible_armor_ids);
+        int best_pair_id = best_armor_id % 2;
+        unit_tracker.ekf->update(EKF::Measure(best_armor_id), Z);
+
+        unit_tracker.switch_count = best_armor_id;
+        unit_tracker.last_yaw = std_rad(Quaterniond2EulerAngle(oo).yaw);
         // RCLCPP_INFO(this->get_logger(), "count: %d", unit_tracker.lkf->ChiSquare_err_count());
 
         // Debug
-        {
+        { 
           debug_msg_.header = odom_units->header;
-          debug_msg_.observe_theta = alpha;
+          debug_msg_.observe_theta = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
           auto model = unit_tracker.ekf->Xe();
-          auto r = (pair_id == 0) ? model[EKF::Predict::R1] : model[EKF::Predict::R2];
-          auto z = (pair_id == 0) ? model[EKF::Predict::Z] : model[EKF::Predict::Z] + model[EKF::Predict::pZ];
-          auto theta = EKF::matchAlpha(
-            model[EKF::Predict::ALPHA],
-            std_rad(Quaterniond2EulerAngle(oo).yaw));
+          auto r = (best_pair_id == 0) ? model[EKF::Predict::R1] : model[EKF::Predict::R2];
+          auto z = (best_pair_id == 0) ? model[EKF::Predict::Z] : model[EKF::Predict::Z] + model[EKF::Predict::pZ];
+          auto theta = Quaterniond2EulerAngle(oo).yaw;
           debug_msg_.observe_x = model[EKF::Predict::X] - r * std::cos(theta);
           debug_msg_.observe_y = model[EKF::Predict::Y] - r * std::sin(theta);
           debug_msg_.observe_z = z;
-
+          debug_msg_.current_pair_id = unit_tracker.switch_count;
+          debug_msg_.real_yaw = theta;
+          debug_msg_.observe_theta_model_0 = unit_tracker.ekf->Zp_debug[0];
+          debug_msg_.observe_theta_model_1 = unit_tracker.ekf->Zp_debug[1];
+          debug_msg_.observe_theta_model_2 = unit_tracker.ekf->Zp_debug[2];
+          debug_msg_.observe_theta_model_3 = unit_tracker.ekf->Zp_debug[3];
+          debug_msg_.xp_alpha_debug = unit_tracker.ekf->Xp_alpha_debug;
+          debug_msg_.chi_square_0 = unit_tracker.ekf->last_chi_square[0];
+          debug_msg_.chi_square_1 = unit_tracker.ekf->last_chi_square[1];
+          debug_msg_.chi_square_2 = unit_tracker.ekf->last_chi_square[2];
+          debug_msg_.chi_square_3 = unit_tracker.ekf->last_chi_square[3];
           pub_debug_msg_->publish(debug_msg_);
         }
       }
