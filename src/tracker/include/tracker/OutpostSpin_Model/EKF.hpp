@@ -273,34 +273,38 @@ public:
 
   MatrixZZ updateR(Eigen::Vector3d camera_point, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
   {
-    const auto& [sigma_x_2, sigma_theta_2, sigma_phi_2, sigma_alpha_2] = measure_noise;
+    const auto& [sigma_r_2, sigma_theta_2, sigma_phi_2, sigma_alpha_2] = measure_noise;
     const double c_x = camera_point.x();
     const double c_y = camera_point.y();
     const double c_z = camera_point.z();
+
+    const double r = std::sqrt(c_x * c_x + c_y * c_y + c_z * c_z);
     const double camera_x_2 = c_x * c_x;
-    const double tan_theta  = c_y / c_x;
-    const double tan_phi    = c_z / c_x;
+   
+    const double sin_theta = std::sqrt(c_x * c_x + c_y * c_y) / r;
+    const double cos_theta = c_z / r;
 
-    const double tan_theta_2 = tan_theta * tan_theta;
-    const double tan_phi_2   = tan_phi   * tan_phi;
+    const double sin_phi = c_y / std::sqrt(c_x * c_x + c_y * c_y);
+    const double cos_phi = c_x / std::sqrt(c_x * c_x + c_y + c_y);
 
-    const double cos_theta = c_x / std::sqrt( c_y*c_y + c_x*c_x );
-    const double cos_phi   = c_x / std::sqrt( c_z*c_z + c_x*c_x );
+    const double sin_theta_2 = sin_theta * sin_theta;
+    const double cos_theta_2 = cos_theta * cos_theta;
+    const double sin_phi_2 = sin_phi * sin_phi;
+    const double cos_phi_2 = cos_phi * cos_phi;
 
-    const double cos_theta_4 = cos_theta * cos_theta * cos_theta * cos_theta;
-    const double cos_phi_4   = cos_phi * cos_phi * cos_phi * cos_phi;
+    const double r_2 = r * r;
 
-    const double sigma_1 = sigma_x_2 * tan_phi * tan_theta;
-    const double sigma_2 = sigma_x_2 * tan_theta;
-    const double sigma_3 = sigma_x_2 * tan_phi;
-    const double sigma_4 = sigma_x_2 * tan_theta_2 + sigma_theta_2 * camera_x_2 / cos_theta_4;
-    const double sigma_5 = sigma_x_2 * tan_phi_2   + sigma_phi_2   * camera_x_2 / cos_phi_4;
-
+    const double sigma_1 = r_2 * sigma_phi_2 * sin_phi_2 * sin_theta_2 + r_2 * sigma_theta_2 * cos_phi_2 * cos_theta_2 + sigma_r_2 * sin_theta_2 * cos_phi_2;
+    const double sigma_2 = - r_2 * sigma_phi_2 * sin_phi * sin_theta_2 * cos_phi + r_2 * sigma_theta_2 * sin_phi * cos_phi * cos_theta_2 + sigma_r_2 * sin_phi * sin_theta_2 * cos_phi; 
+    const double sigma_3 = - r_2 * sigma_theta_2 * sin_theta * cos_phi * cos_theta + sigma_r_2 * sin_theta * cos_phi * cos_theta;
+    const double sigma_4 = r_2 * sigma_phi_2 * sin_theta_2 * cos_phi_2 + r_2 * sigma_theta_2 * sin_phi_2 * cos_theta_2 + sigma_r_2 * sin_phi_2 * sin_theta_2 ;
+    const double sigma_5 = - r_2 * sigma_theta_2 * sin_phi * sin_theta * cos_theta + sigma_r_2 * sin_phi * sin_theta * cos_theta;
+    const double sigma_6 =  r_2 * sigma_theta_2 * sin_theta_2 + sigma_r_2 * cos_theta_2;
     Eigen::Matrix3d camera_R;
     camera_R <<
-      sigma_x_2, sigma_2,  sigma_3,
-      sigma_2,   sigma_4,  sigma_1,
-      sigma_3,   sigma_1,  sigma_5;
+      sigma_1,   sigma_2,  sigma_3,
+      sigma_2,   sigma_4,  sigma_5,
+      sigma_3,   sigma_5,  sigma_6;
 
     const auto& C_c2o = camera2odom_q.toRotationMatrix();
     const auto& R_k = C_c2o * camera_R * C_c2o.transpose();
@@ -314,37 +318,41 @@ public:
 
   std::vector<MatrixZZ> updateRs(std::vector<Eigen::Vector3d> camera_points, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
   {
-    const auto& [sigma_x_2, sigma_theta_2, sigma_phi_2, sigma_alpha_2] = measure_noise;
+    const auto& [sigma_r_2, sigma_theta_2, sigma_phi_2, sigma_alpha_2] = measure_noise;
     Rs_.clear();
     for (const auto& camera_point : camera_points)
     {
       const double c_x = camera_point.x();
       const double c_y = camera_point.y();
       const double c_z = camera_point.z();
+
+      const double r = std::sqrt(c_x * c_x + c_y * c_y + c_z * c_z);
       const double camera_x_2 = c_x * c_x;
-      const double tan_theta  = c_y / c_x;
-      const double tan_phi    = c_z / c_x;
+    
+      const double sin_theta = std::sqrt(c_x * c_x + c_y * c_y) / r;
+      const double cos_theta = c_z / r;
 
-      const double tan_theta_2 = tan_theta * tan_theta;
-      const double tan_phi_2   = tan_phi   * tan_phi;
+      const double sin_phi = c_y / std::sqrt(c_x * c_x + c_y * c_y);
+      const double cos_phi = c_x / std::sqrt(c_x * c_x + c_y + c_y);
 
-      const double cos_theta = c_x / std::sqrt( c_y*c_y + c_x*c_x );
-      const double cos_phi   = c_x / std::sqrt( c_z*c_z + c_x*c_x );
+      const double sin_theta_2 = sin_theta * sin_theta;
+      const double cos_theta_2 = cos_theta * cos_theta;
+      const double sin_phi_2 = sin_phi * sin_phi;
+      const double cos_phi_2 = cos_phi * cos_phi;
 
-      const double cos_theta_4 = cos_theta * cos_theta * cos_theta * cos_theta;
-      const double cos_phi_4   = cos_phi * cos_phi * cos_phi * cos_phi;
+      const double r_2 = r * r;
 
-      const double sigma_1 = sigma_x_2 * tan_phi * tan_theta;
-      const double sigma_2 = sigma_x_2 * tan_theta;
-      const double sigma_3 = sigma_x_2 * tan_phi;
-      const double sigma_4 = sigma_x_2 * tan_theta_2 + sigma_theta_2 * camera_x_2 / cos_theta_4;
-      const double sigma_5 = sigma_x_2 * tan_phi_2   + sigma_phi_2   * camera_x_2 / cos_phi_4;
-
+      const double sigma_1 = r_2 * sigma_phi_2 * sin_phi_2 * sin_theta_2 + r_2 * sigma_theta_2 * cos_phi_2 * cos_theta_2 + sigma_r_2 * sin_theta_2 * cos_phi_2;
+      const double sigma_2 = - r_2 * sigma_phi_2 * sin_phi * sin_theta_2 * cos_phi + r_2 * sigma_theta_2 * sin_phi * cos_phi * cos_theta_2 + sigma_r_2 * sin_phi * sin_theta_2 * cos_phi; 
+      const double sigma_3 = - r_2 * sigma_theta_2 * sin_theta * cos_phi * cos_theta + sigma_r_2 * sin_theta * cos_phi * cos_theta;
+      const double sigma_4 = r_2 * sigma_phi_2 * sin_theta_2 * cos_phi_2 + r_2 * sigma_theta_2 * sin_phi_2 * cos_theta_2 + sigma_r_2 * sin_phi_2 * sin_theta_2 ;
+      const double sigma_5 = - r_2 * sigma_theta_2 * sin_phi * sin_theta * cos_theta + sigma_r_2 * sin_phi * sin_theta * cos_theta;
+      const double sigma_6 =  r_2 * sigma_theta_2 * sin_theta_2 + sigma_r_2 * cos_theta_2;
       Eigen::Matrix3d camera_R;
       camera_R <<
-        sigma_x_2, sigma_2,  sigma_3,
-        sigma_2,   sigma_4,  sigma_1,
-        sigma_3,   sigma_1,  sigma_5;
+        sigma_1,   sigma_2,  sigma_3,
+        sigma_2,   sigma_4,  sigma_5,
+        sigma_3,   sigma_5,  sigma_6;
 
       const auto& C_c2o = camera2odom_q.toRotationMatrix();
       const auto& R_k = C_c2o * camera_R * C_c2o.transpose();

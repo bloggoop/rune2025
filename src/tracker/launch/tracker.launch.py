@@ -42,13 +42,6 @@ def generate_launch_description():
                 parameters=[filter_config, tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
-            ComposableNode(
-                package='tracker',
-                plugin='rm::tracker::OutpostSpinning_Model',
-                name='OutpostSpinning_Model',
-                parameters=[filter_config, tracker_topic_name],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
         ],
         output='both',
         ros_arguments=['--log-level', 'info'],

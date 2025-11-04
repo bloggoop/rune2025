@@ -177,10 +177,10 @@ void CV_Model::unitsCallback
             camera_points.emplace_back(p.x, p.y, p.z);
           });
         const auto& rot = camera2odom_transform->transform.rotation;
-        const double m_sigma_x = this->get_parameter("cv_model_measurement_sigma_x").as_double();
+        const double m_sigma_r = this->get_parameter("cv_model_measurement_sigma_r").as_double();
         const double m_sigma_theta = this->get_parameter("cv_model_measurement_sigma_theta").as_double();
         const double m_sigma_phi = this->get_parameter("cv_model_measurement_sigma_phi").as_double();
-        unit_tracker.lkf->updateRs(camera_points, {rot.w, rot.x, rot.y, rot.z}, {m_sigma_x, m_sigma_theta, m_sigma_phi});
+        unit_tracker.lkf->updateRs(camera_points, {rot.w, rot.x, rot.y, rot.z}, {m_sigma_r, m_sigma_theta, m_sigma_phi});
 
         std::vector<LKF::VectorZ> Zs;
         std::ranges::for_each(
