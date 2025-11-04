@@ -449,13 +449,6 @@ public:
 
     EKF::VectorZ errZ = after_process_z - Zp_;
     errZ[Measure::ALPHA] = std_rad(errZ[Measure::ALPHA]);
-    // if (ChiSquareTest(errZ) > ChiSquare_threshold_)
-    // {
-    //   ++ChiSquare_err_count_;
-    //   P_ = Pinit_;
-    //   Xe_ = H_.transpose() * Z;
-    //   return Xe_;
-    // }
 
     Xe_ = Xp_ + K_ * (errZ);
     P_ = (MatrixXX::Identity() - K_ * H_) * P_;
@@ -514,10 +507,10 @@ public:
       double alpha_pred = std_rad(Zp_tmp[Measure::ALPHA]);
       err_Z[Measure::ALPHA] = std_rad(alpha_meas - alpha_pred);
 
-      double x_weight = 1.0;
-      double y_weight = 1.0;
-      double z_weight = 1.0;
-      double alpha_weight = 1.0;
+      double x_weight = 0.8;
+      double y_weight = 0.8;
+      double z_weight = 0.8;
+      double alpha_weight = 1.2;
 
       VectorZ err_Z_weighted;
       err_Z_weighted[Measure::X] = err_Z[Measure::X] * x_weight;
@@ -535,7 +528,7 @@ public:
         min_chi_square = chi_square;
         best_armor_id = possible_armor_id;
       }
-      Zp_tmp_debug[possible_armor_id] = Zp_tmp[Measure::ALPHA];
+      Zp_debug[possible_armor_id] = Zp_tmp[Measure::ALPHA];
     }
 
     return best_armor_id;
