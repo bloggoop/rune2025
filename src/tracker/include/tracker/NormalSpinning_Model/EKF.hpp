@@ -22,14 +22,18 @@ public:
   using VectorZ = Eigen::Matrix<double, N_Z, 1>;
   using ChiSqureVectorZ = Eigen::Matrix<double, N_CHISQURE, 1>;
   using ChiSqureJacobi = Eigen::Matrix<double, N_CHISQURE, N_X>;
-
+  double last_chi_square[4];
+  double Zp_tmp_debug[4];
+  int Xp_alpha_debug;
   // 转换为[-PI,PI] 　单位:弧度制
-  static inline double std_rad(double angle)
-  {
-    const double result = std::fmod(angle + M_PI, 2.0 * M_PI);
-    if (result <= 0.0) return result + M_PI;
-    return result - M_PI;
-  }
+  template <typename T>
+  static inline T std_rad(T angle)
+{
+    while (angle > T(M_PI)) angle -= T(2) * T(M_PI);
+    while (angle <= -T(M_PI)) angle += T(2) * T(M_PI);
+    return angle;
+}
+
 
   static inline double matchAlpha(double source, double target)
   {
@@ -129,38 +133,34 @@ public:
     //! ALPHA-Position
     static constexpr size_t ALPHA = 3;
 
+    
+    
     //! Measure Transform Func
     template <typename T>
     void operator() (const T x0[N_X], T z0[N_Z])
-    {
-      if (pair_id_ == 0)
-      {
-        z0[Measure::X] = x0[Predict::X] - ceres::cos(x0[Predict::ALPHA]) * x0[Predict::R1];
-        z0[Measure::Y] = x0[Predict::Y] - ceres::sin(x0[Predict::ALPHA]) * x0[Predict::R1];
-        z0[Measure::Z] = x0[Predict::Z];
-        z0[Measure::ALPHA] = x0[Predict::ALPHA];
-      }
-      else if (pair_id_ == 1)
-      {
-        z0[Measure::X] = x0[Predict::X] - ceres::cos(x0[Predict::ALPHA]) * x0[Predict::R2];
-        z0[Measure::Y] = x0[Predict::Y] - ceres::sin(x0[Predict::ALPHA]) * x0[Predict::R2];
-        z0[Measure::Z] = x0[Predict::Z] + x0[Predict::pZ];
-        z0[Measure::ALPHA] = x0[Predict::ALPHA];
-      }
+    { 
+    
+      T R = (pair_id_) ? x0[Predict::R1] : x0[Predict::R2];
+      T Z = (pair_id_) ? x0[Predict::Z] : x0[Predict::Z] + x0[Predict::pZ];
+      
+      z0[Measure::X] = x0[Predict::X] - ceres::cos(x0[Predict::ALPHA]) * R;
+      z0[Measure::Y] = x0[Predict::Y] - ceres::sin(x0[Predict::ALPHA]) * R;
+      z0[Measure::Z] = Z;
+      z0[Measure::ALPHA] = std_rad(x0[Predict::ALPHA] + T(armor_id_) * T(M_PI_2));
     }
 
     int pair_id_;
+    int armor_id_;
 
-    explicit Measure(int pair_id)
+    explicit Measure(int armor_id)
     {
-      if (pair_id == 0 || pair_id == 1)
-      {
-        pair_id_ = pair_id;
-      }
-      else
+      if (armor_id < 0 || armor_id > 3)
       {
         throw std::out_of_range("Measure Pair ID out of range.");
       }
+      armor_id_ = armor_id;
+      pair_id_ = armor_id % 2;
+      
     }
   };
 
@@ -319,14 +319,11 @@ public:
     const double c_y = camera_point.y();
     const double c_z = camera_point.z();
     const double r = std::sqrt(c_x * c_x + c_y * c_y + c_z * c_z);
-    const double camera_x_2 = c_x * c_x;
-   
     const double sin_theta = std::sqrt(c_x * c_x + c_y * c_y) / r;
     const double cos_theta = c_z / r;
 
     const double sin_phi = c_y / std::sqrt(c_x * c_x + c_y *c_y);
     const double cos_phi = c_x / std::sqrt(c_x * c_x + c_y * c_y);
-
     const double sin_theta_2 = sin_theta * sin_theta;
     const double cos_theta_2 = cos_theta * cos_theta;
 
@@ -367,8 +364,6 @@ public:
       const double c_y = camera_point.y();
       const double c_z = camera_point.z();
       const double r = std::sqrt(c_x *c_x + c_y * c_y + c_z * c_z);
-      
-      const double camera_x_2 = c_x * c_x;
 
       const double sin_theta = std::sqrt(c_x * c_x + c_y * c_y) / r;
       const double cos_theta = c_z / r;
@@ -473,6 +468,79 @@ public:
     return Xe_;
   }
 
+  int findBestArmorId(const VectorZ &Z, const std::vector<int> &possible_armor_ids)
+  {
+    int best_armor_id = possible_armor_ids.front();
+    double min_chi_square = std::numeric_limits<double>::max();
+    for (int possible_armor_id : possible_armor_ids)
+    {
+      ceres::Jet<double, N_X> Xp_auto_jet[N_X];
+      for (int i = 0; i < N_X; i++)
+      {
+        Xp_auto_jet[i].a = Xp_[i];
+        Xp_auto_jet[i].v[i] = 1;
+      }
+
+      Xp_auto_jet[Predict::ALPHA].a = std_rad(Xp_[Predict::ALPHA]);
+     
+      ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
+
+      EKF::Measure measure(possible_armor_id);
+      measure(Xp_auto_jet, Zp_auto_jet);
+
+      VectorZ Zp_tmp;
+      MatrixZX Hp_tmp;
+
+      for(int i = 0; i < N_Z; i++)
+      {
+        Zp_tmp[i] = Zp_auto_jet[i].a;
+        Hp_tmp.block(i, 0, 1, N_X) = Zp_auto_jet[i].v.transpose(); 
+      }
+      Zp_tmp[Measure::ALPHA] = std_rad(Zp_tmp[Measure::ALPHA]);
+    
+      // std::clog << Xp_[Predict::ALPHA];
+      VectorZ after_process_z;
+      after_process_z <<
+        Z[Measure::X],
+        Z[Measure::Y],
+        Z[Measure::Z],
+        Z[Measure::ALPHA];
+
+      VectorZ err_Z;
+      err_Z[Measure::X] = Z[Measure::X] - Zp_tmp[Measure::X];
+      err_Z[Measure::Y] = Z[Measure::Y] - Zp_tmp[Measure::Y];
+      err_Z[Measure::Z] = Z[Measure::Z] - Zp_tmp[Measure::Z];
+      double alpha_meas = std_rad(Z[Measure::ALPHA]);
+      double alpha_pred = std_rad(Zp_tmp[Measure::ALPHA]);
+      err_Z[Measure::ALPHA] = std_rad(alpha_meas - alpha_pred);
+
+      double x_weight = 1.0;
+      double y_weight = 1.0;
+      double z_weight = 1.0;
+      double alpha_weight = 1.0;
+
+      VectorZ err_Z_weighted;
+      err_Z_weighted[Measure::X] = err_Z[Measure::X] * x_weight;
+      err_Z_weighted[Measure::Y] = err_Z[Measure::Y] * y_weight;
+      err_Z_weighted[Measure::Z] = err_Z[Measure::Z] * z_weight;
+      err_Z_weighted[Measure::ALPHA] = err_Z[Measure::ALPHA] * alpha_weight;
+
+      MatrixZZ D = Hp_tmp * P_ * Hp_tmp.transpose() + R_;
+      double chi_square = err_Z_weighted.transpose() * D.inverse() * err_Z_weighted;
+
+      last_chi_square[possible_armor_id] = chi_square;
+
+      if(chi_square < min_chi_square)
+      {
+        min_chi_square = chi_square;
+        best_armor_id = possible_armor_id;
+      }
+      Zp_tmp_debug[possible_armor_id] = Zp_tmp[Measure::ALPHA];
+    }
+
+    return best_armor_id;
+  }
+
   template<class TransformFunc>
   VectorX update(TransformFunc &&func, const VectorZ &Z, int pair_id)
   {
@@ -489,6 +557,7 @@ public:
         Z[Measure::Y],
         Z[Measure::Z],
         after_process_alpha;
+      
     }
 
     // Adaptive Get Jacobian H and Zp
@@ -594,6 +663,7 @@ public:
   //   return Xe_;
   // }
 
+  
   double ChiSquareTest(const VectorZ& errZ)
   {
     const auto D = H_ * P_ * H_.transpose() + R_;
