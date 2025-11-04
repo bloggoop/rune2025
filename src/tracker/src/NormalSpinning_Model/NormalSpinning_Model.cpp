@@ -249,10 +249,10 @@ void NormalSpinning_Model::unitsCallback
           debug_msg_.observe_z = z;
           debug_msg_.current_pair_id = unit_tracker.switch_count;
           debug_msg_.real_yaw = theta;
-          debug_msg_.observe_theta_model_0 = unit_tracker.ekf->Zp_tmp_debug[0];
-          debug_msg_.observe_theta_model_1 = unit_tracker.ekf->Zp_tmp_debug[1];
-          debug_msg_.observe_theta_model_2 = unit_tracker.ekf->Zp_tmp_debug[2];
-          debug_msg_.observe_theta_model_3 = unit_tracker.ekf->Zp_tmp_debug[3];
+          debug_msg_.observe_theta_model_0 = unit_tracker.ekf->Zp_debug[0];
+          debug_msg_.observe_theta_model_1 = unit_tracker.ekf->Zp_debug[1];
+          debug_msg_.observe_theta_model_2 = unit_tracker.ekf->Zp_debug[2];
+          debug_msg_.observe_theta_model_3 = unit_tracker.ekf->Zp_debug[3];
           debug_msg_.xp_alpha_debug = unit_tracker.ekf->Xp_alpha_debug;
           debug_msg_.chi_square_0 = unit_tracker.ekf->last_chi_square[0];
           debug_msg_.chi_square_1 = unit_tracker.ekf->last_chi_square[1];

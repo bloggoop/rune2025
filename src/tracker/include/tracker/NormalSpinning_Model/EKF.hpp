@@ -23,7 +23,7 @@ public:
   using ChiSqureVectorZ = Eigen::Matrix<double, N_CHISQURE, 1>;
   using ChiSqureJacobi = Eigen::Matrix<double, N_CHISQURE, N_X>;
   double last_chi_square[4];
-  double Zp_tmp_debug[4];
+  double Zp_debug[4];
   int Xp_alpha_debug;
   // 转换为[-PI,PI] 　单位:弧度制
   template <typename T>
