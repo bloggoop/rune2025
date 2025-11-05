@@ -21,7 +21,7 @@
     normal_spinning_model_process_sigma_z: 0.001
     normal_spinning_model_process_sigma_pz: 0.0001
     normal_spinning_model_process_sigma_alpha: 0.05
-    normal_spinning_model_process_sigma_r: 0.0001
+    normal_spinning_model_process_sigma_r: 0.00001
     normal_spinning_model_measurement_sigma_r: 0.001
     normal_spinning_model_measurement_sigma_theta: 0.00005
     normal_spinning_model_measurement_sigma_phi: 0.0001
