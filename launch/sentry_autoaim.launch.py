@@ -225,7 +225,7 @@ def generate_launch_description():
         name='sentry_auto_system_container',
         namespace='',
         package='rclcpp_components',
-        executable='component_container',
+        executable='component_container_mt',
         composable_node_descriptions=[
             ComposableNode(
                 package='fire_control_package',
