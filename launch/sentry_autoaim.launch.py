@@ -249,13 +249,13 @@ def generate_launch_description():
                 parameters=[transform_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-            # ComposableNode(
-            #     package='ba_solver',
-            #     plugin='rm::basolver::BaSolver',
-            #     name='ba_solver',
-            #     parameters=[],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            # ),
+            ComposableNode(
+                package='ba_solver',
+                plugin='rm::basolver::BaSolver',
+                name='ba_solver',
+                parameters=[],
+                extra_arguments=[{'use_intra_process_comms': True}]
+            ),
 
             ComposableNode(
                 package='ros_camera',
