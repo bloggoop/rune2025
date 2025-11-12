@@ -24,13 +24,33 @@ def generate_launch_description():
         get_package_share_directory('recognition_package'), 'config', 'sub_pub_topic_name.yaml')
     filter_config = os.path.join(
         get_package_share_directory('tracker'), 'config', 'filter_params.yaml')
-    tracker_topic_name = os.path.join(
-        get_package_share_directory('tracker'), 'config', 'sub_pub_topic_name.yaml')
     fire_control_config = os.path.join(
         get_package_share_directory('fire_control_package'), 'config', 'fire_params.yaml')
     bullet_solve_config = os.path.join(
         get_package_share_directory('fire_control_package'), 'config', 'bullet_params.yaml')
+# ------------------------------------------ rune config ----------------------------------------- #
+    # 比赛使用参数
+    # rune_reco_config = os.path.join(
+    #     get_package_share_directory('rune'),
+    #     'config',
+    #     'reco_config.yaml'
+    # )
+    # # 家里测试使用参数
+    # rune_reco_hometest_config = os.path.join(
+    #     get_package_share_directory('rune'),
+    #     'config',
+    #     'reco_home_test.yaml'
+    # )
+    # rune_control_config = os.path.join(
+    #     get_package_share_directory('rune'), 'config', 'control_node.yaml'
+    # )
+    rune_tracker_config = os.path.join(
+        get_package_share_directory('rune'), 'config', 'tracker_node.yaml'
+    )
+    openvino_config = os.path.join(
+        get_package_share_directory('rune'), 'config', 'OpenVINO_rune.yaml')
     
+# ------------------------------------------ topic config ----------------------------------------- #
     transform_topic_name = {
         "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
         "pub_odom_units_topic_name": "/autoaim/odom/units",
@@ -109,7 +129,7 @@ def generate_launch_description():
 
     HIK_feel_rec_config = {
         "debug": {
-            "debug": False,                          # 调试模式
+            "debug": False,                         # 调试模式
             "src": False,                           # 显示原图
             "rec": True,                            # 显示识别图
             "classifier_input": False,              # 显示数字识别输入
@@ -182,29 +202,6 @@ def generate_launch_description():
         "pub_odom_tracked_units_topic_name": "/tracker/outpost_spinning_model/odom_tracked_units"
     }
 
-# ------------------------------------------ rune config ----------------------------------------- #
-    # 比赛使用参数
-    # rune_reco_config = os.path.join(
-    #     get_package_share_directory('rune'),
-    #     'config',
-    #     'reco_config.yaml'
-    # )
-    # # 家里测试使用参数
-    # rune_reco_hometest_config = os.path.join(
-    #     get_package_share_directory('rune'),
-    #     'config',
-    #     'reco_home_test.yaml'
-    # )
-    rune_control_config = os.path.join(
-        get_package_share_directory('rune'),
-        'config',
-        'control_node.yaml'
-    )
-    rune_tracker_config = os.path.join(
-        get_package_share_directory('rune'),
-        'config',
-        'tracker_node.yaml' 
-    )
 # ------------------------------------------ TF2 ----------------------------------------- #
     gimbal2camera = Node(
         package='tf2_ros',
@@ -212,7 +209,7 @@ def generate_launch_description():
         name='gimbal_to_camera',
         arguments=['--frame-id', 'gimbal_frame', '--child-frame-id', 'camera_frame',
                    '--x', '0.0', '--y', '0.0', '--z', '0.0',
-                   '--qx', '0.0', '--qy', '0.0', '--qz', '0.0', '--qw', '1.0']
+                   '--roll', '0.0', '--pitch', '0.0', '--yaw', '0.0']
     )
     gimbal2VT = Node(
         package='tf2_ros',
@@ -220,15 +217,8 @@ def generate_launch_description():
         name='gimbal_to_VT',
         arguments=['--frame-id', 'gimbal_frame', '--child-frame-id', 'VT_frame',
                    '--x', '0.0', '--y', '0.0', '--z', '0.0',
-                   '--qx', '0.0', '--qy', '0.0', '--qz', '0.0', '--qw', '1.0']
-    )
-
-    #OpenVINO参数
-    openvino_config = os.path.join(
-        get_package_share_directory('rune'),
-        'config',
-        'OpenVINO_rune.yaml'
-    )
+                   '--roll', '0.0', '--pitch', '0.0', '--yaw', '0.0']
+    )    
 
 # ---------------------------------------- ComposableNode ---------------------------------------- #
     sentry_auto_system = ComposableNodeContainer(
@@ -266,13 +256,6 @@ def generate_launch_description():
             #     parameters=[],
             #     extra_arguments=[{'use_intra_process_comms': True}]
             # ),
-            ComposableNode(
-                package='rune',
-                plugin='rune::TransformNode',
-                name='transform_node',
-                namespace='rune',
-                extra_arguments=[{'use_intra_process_comms': False}]
-                ),
 
             ComposableNode(
                 package='ros_camera',
@@ -313,31 +296,14 @@ def generate_launch_description():
                 parameters=[HIK_Main_Recognition_config, recognition_config, reco_sub_pub_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
-            # ComposableNode(
-            #   package = 'rune',
-            #   plugin = 'rune::TestNode',
-            #   name = 'TestNode',
-            #   namespace = 'rune',
-            #   extra_arguments=[{'use_intra_process_comms': True}]
-            # ),
 
             ComposableNode(
-              package = 'rune',
-              plugin = 'rune::OpenVINO_node',
-              name = 'OpenVINO_node',
-              namespace = 'rune',
-              parameters = [openvino_config],
-              extra_arguments=[{'use_intra_process_comms': True}]
-            ),
-
-            # ComposableNode(
-            #     package='rune',
-            #     plugin='rune::RecognitionNode',
-            #     name='recognition_node',
-            #     namespace='rune',
-            #     parameters=[rune_reco_config],
-            #     extra_arguments=[{'use_intra_process_comms': True}]
-            #     ),
+                package='rune',
+                plugin='rune::TransformNode',
+                name='transform_node',
+                namespace='rune',
+                extra_arguments=[{'use_intra_process_comms': False}]
+                ),
             
             ComposableNode(
                 package='tracker',
@@ -361,6 +327,32 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
 
+            # ComposableNode(
+            #     package = 'rune',
+            #     plugin = 'rune::TestNode',
+            #     name = 'TestNode',
+            #     namespace = 'rune',
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            # ),
+
+            ComposableNode(
+                package = 'rune',
+                plugin = 'rune::OpenVINO_node',
+                name = 'OpenVINO_node',
+                namespace = 'rune',
+                parameters = [openvino_config],
+                extra_arguments=[{'use_intra_process_comms': True}]
+            ),
+
+            # ComposableNode(
+            #     package='rune',
+            #     plugin='rune::RecognitionNode',
+            #     name='recognition_node',
+            #     namespace='rune',
+            #     parameters=[rune_reco_config],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
+
             ComposableNode(
                 package='rune',
                 plugin='rune::TrackerNode',
@@ -380,8 +372,6 @@ def generate_launch_description():
         ],
         output='both',
         on_exit=launch.actions.Shutdown(),
-        # respawn=True,
-        # respawn_delay=5,
     )
 
     sentry_feel_system = ComposableNodeContainer(
@@ -438,8 +428,6 @@ def generate_launch_description():
         ],
         output='both',
         on_exit=launch.actions.Shutdown(),
-        # respawn=True,
-        # respawn_delay=5,
     )
 
     return LaunchDescription([gimbal2camera, gimbal2VT, sentry_auto_system])
