@@ -65,7 +65,7 @@ RUN tar -zxvf 20241228_git.tar.gz && \
     make -j && \
     make install
 ENV PATH=/usr/local/g2o/bin:$PATH
-
+ENV LD_LIBRARY_PATH=/usr/local/g2o/lib:$LD_LIBRARY_PATH
 
 # 相机
 WORKDIR /env/Camera
