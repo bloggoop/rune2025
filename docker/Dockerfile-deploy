@@ -71,6 +71,26 @@ ENV LD_LIBRARY_PATH=/usr/local/g2o/lib:$LD_LIBRARY_PATH
 WORKDIR /env/Camera
 RUN dpkg -i MVS-install.deb
 
+# https://docs.openvino.ai/2025/get-started/install-openvino/configurations/configurations-intel-gpu.html
+RUN mkdir /env/neo
+WORKDIR /env/neo
+RUN wget https://github.com/intel/intel-graphics-compiler/releases/download/igc-1.0.17537.20/intel-igc-core_1.0.17537.20_amd64.deb
+RUN wget https://github.com/intel/intel-graphics-compiler/releases/download/igc-1.0.17537.20/intel-igc-opencl_1.0.17537.20_amd64.deb
+RUN wget https://github.com/intel/compute-runtime/releases/download/24.35.30872.22/intel-level-zero-gpu-dbgsym_1.3.30872.22_amd64.ddeb
+RUN wget https://github.com/intel/compute-runtime/releases/download/24.35.30872.22/intel-level-zero-gpu-legacy1-dbgsym_1.3.30872.22_amd64.ddeb
+RUN wget https://github.com/intel/compute-runtime/releases/download/24.35.30872.22/intel-level-zero-gpu-legacy1_1.3.30872.22_amd64.deb
+RUN wget https://github.com/intel/compute-runtime/releases/download/24.35.30872.22/intel-level-zero-gpu_1.3.30872.22_amd64.deb
+RUN wget https://github.com/intel/compute-runtime/releases/download/24.35.30872.22/intel-opencl-icd-dbgsym_24.35.30872.22_amd64.ddeb
+RUN wget https://github.com/intel/compute-runtime/releases/download/24.35.30872.22/intel-opencl-icd-legacy1-dbgsym_24.35.30872.22_amd64.ddeb
+RUN wget https://github.com/intel/compute-runtime/releases/download/24.35.30872.22/intel-opencl-icd-legacy1_24.35.30872.22_amd64.deb
+RUN wget https://github.com/intel/compute-runtime/releases/download/24.35.30872.22/intel-opencl-icd_24.35.30872.22_amd64.deb
+RUN wget https://github.com/intel/compute-runtime/releases/download/24.35.30872.22/libigdgmm12_22.5.0_amd64.deb
+RUN wget https://github.com/intel/compute-runtime/releases/download/24.35.30872.22/ww35.sum && sha256sum -c ww35.sum
+
+RUN dpkg -i *.deb
+
+RUN apt-get install clinfo -y
+
 RUN mkdir /workspace
 
 WORKDIR /workspace
