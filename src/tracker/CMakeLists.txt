@@ -37,14 +37,20 @@ target_link_libraries(NormalSpinning_Model Ceres::ceres)
 rclcpp_components_register_node(NormalSpinning_Model
         PLUGIN rm::tracker::NormalSpinning_Model
         EXECUTABLE NormalSpinning_Model_module)
-# Normal Spinn Model New
+# Normal Outpost Model New
 ament_auto_add_library(OutpostSpin_Model SHARED
         DIRECTORY src/OutpostSpin_Model)
 target_link_libraries(OutpostSpin_Model Ceres::ceres)
 rclcpp_components_register_node(OutpostSpin_Model
         PLUGIN rm::tracker::OutpostSpin_Model
         EXECUTABLE OutpostSpin_Model_module)
-
+# Normal Spinning Model PnP
+ament_auto_add_library(NormalSpinning_Model_pnp SHARED
+        DIRECTORY src/NormalSpinning_Model_pnp)
+target_link_libraries(NormalSpinning_Model_pnp Ceres::ceres)
+rclcpp_components_register_node(NormalSpinning_Model_pnp
+        PLUGIN rm::tracker::NormalSpinning_Model_pnp
+        EXECUTABLE NormalSpinning_Model_pnp_module)
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   # the following line skips the linter which checks for copyrights
