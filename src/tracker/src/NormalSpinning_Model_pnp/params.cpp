@@ -1,10 +1,10 @@
 /*
-* @Author: Vergissmeinnicht zjz0@outlook.com
-* @Date: 2024-04-10 11:00:00
-* @FilePath: src/tracker/include/tracker/CV_Model/params.hpp
+* @Author: fulkthejulian@gmail.com
+* @Date: 2025-12-27 11:00:00
+* @FilePath: src/tracker/include/tracker/NormalSpinning_Model_pnp/params.hpp
 * @Description: Update Params from ROS2 Parameters.
 *
-* Copyright (c) 2024 by Zheng Junzhe, All Rights Reserved.
+* Copyright (c) 2025 by Yu Dian (Wings of Dream), All Rights Reserved.
 */
 
 #include "tracker/NormalSpinning_Model_pnp/NormalSpinning_Model_pnp.hpp"
@@ -33,8 +33,8 @@ void NormalSpinning_Model_pnp::declareParams()
       {"normal_spinning_model_measurement_sigma_alpha", P(0.0)},
       {"pub_odom_units_topic_name",                     P("")},
       {"pub_odom_tracked_units_topic_name",             P("")},
-      {"sub_camera_units_topic_name",                   P("")},
-      {"sub_odom_units_topic_name",                     P("")},
+      {"sub_recognition_units_topic_name",                   P("")},
+      {"sub_camera_info_topic_name",                    P("")},
       {"sub_camera2odom_topic_name",                    P("")}
     };
 

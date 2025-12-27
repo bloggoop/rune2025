@@ -80,7 +80,7 @@ public:
         x1[Predict::R1] = x0[Predict::R1];
         x1[Predict::R2] = x0[Predict::R2];
     }
-
+    //TODO: Remember need undistort points;
     double sampling_time_; // Unit: Seconds
 
     explicit Predict(double sampling_time)
@@ -104,6 +104,7 @@ public:
 
     int pair_id_;
     int armor_id_;
+
     Eigen::Matrix3d camera_K_;
     Eigen::Matrix<double, 4, 3> armor_points_;
     Eigen::VectorXd distort_coefficient_;
@@ -120,7 +121,7 @@ public:
                      Eigen::Vector3d &camera2odom_translation)
                      : armor_id_(armor_id), camera_K_(camera_K),
                      armor_points_(armor_points), distort_coefficient_(distorted_coefficient),
-                     camera2odom_rotation_inverse_(camera2odom_rotation),
+                     camera2odom_rotation_(camera2odom_rotation),
                      camera2odom_translation_(camera2odom_translation)
     {
         if (armor_id < 0 || armor_id > 3)
@@ -235,10 +236,18 @@ public:
     std::vector<MatrixZZ> Rs_;              // Measurement_Process_Covariances
     MatrixXZ K_     = MatrixXZ::Zero();     // Kalman_Gain
     VectorZ  Zp_    = VectorZ::Zero();      // Z_predict
-
+    Eigen::Matrix3d camera_K_;
+    Eigen::VectorXd distort_coefficient_;
+    Eigen::Matrix<double, 4, 3> armor_points_;
+    Eigen::Matrix3d camera2odom_rotation_;
+    Eigen::Vector3d camera2odom_translation_;
 public:
-  EKF_PNP(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero())
-  : ChiSquare_thereshold_(ChiSquare_threshold), Xe_(X_init)
+  EKF_PNP(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero(),
+          const Eigen::Matrix3d& K,
+          const Eigen::VectorXd& dist_coeff,
+          const Eigen::Matrix<double, 4, 3>& armor_pts)
+  : ChiSquare_thereshold_(ChiSquare_threshold), Xe_(X_init),
+  camera_K_(K), distort_coefficient_(dist_coeff), armor_points_(armor_pts)
   { 
     //X      dX     Y      dY     Z       dZ      pZ      ALPHA dALPHA R1     R2
     Pinit_ <<
@@ -277,6 +286,11 @@ public:
     return true;
   }
 
+  void updateExtrinsics(const Eigen::Matrix3d& R_c2o, const Eigen::Vector3d& t_c2o) 
+  {
+    camera2odom_rotation_ = R_c2o;
+    camera2odom_translation_ = t_c2o;
+  }
   void reset()
   {
     Xe_.setZero();
@@ -333,27 +347,213 @@ public:
     return Xp_;
   }
 
-  MatrixZZ updateR(Eigen::Matrix<> camera_point, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
+  MatrixZZ updateR(Eigen::Matrix<double, 4, 2> image_point, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
   {
     const auto& [k_base, k_distance, k_angle] = measure_noise;
-    
+    MatrixZZ image_R_I = MatrixZZ::Identity();
+    MatrixZZ image_R = k_base * image_R_I;
+    R_ = image_R;
+    return R_;
   }
 
-  std::vector<MatrixZZ> updateRs(std::vector<Eigen::Vector3d> camera_points, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
+  std::vector<MatrixZZ> updateRs(std::vector<Eigen::Matrix<double, 4, 2>> image_points, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
   {
     const auto& [k_base, k_distance, k_angle] = measure_noise;
     Rs_.clear();
-    for (const auto& camera_point : camera_points)
+    std::vector<MatrixZZ> image_R_s;
+    for (const auto& image_point : image_points)
     {
-      
-    
+      MatrixZZ image_R_I = MatrixZZ::Identity();
+      MatrixZZ image_R = k_base * image_R_I;
+      image_R_s.emplace_back(image_R);
+    }
+    Rs_ = image_R_s;
     return Rs_;
   }
 
+  template<class TransformFunc>
+  VectorX update(TransformFunc &&func, const VectorZ &Z)
+  {
 
+    VectorZ after_process_Z;
+    after_process_Z <<
+      Z[Measure::u1],
+      Z[Measure::v1],
+      Z[Measure::u2],
+      Z[Measure::v2],
+      Z[Measure::u3],
+      Z[Measure::v3],
+      Z[Measure::u4],
+      Z[Measure::v4];
+    // Adaptive Get Jacobian H and Zp
+    {
+      ceres::Jet<double, N_X> Xp_auto_jet[N_X];
+      for (int i = 0; i < N_X; i++)
+      {
+        Xp_auto_jet[i].a = Xp_[i];
+        Xp_auto_jet[i].v[i] = 1;
+      }
+      
+      ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
+      func(Xp_auto_jet, Zp_auto_jet);
+      for (int i = 0; i < N_Z; i++)
+      {
+        Zp_[i] = Zp_auto_jet[i].a;
+        H_.block(i, 0, 1, N_X) = Zp_auto_jet[i].v.transpose();
+      }
+    }
+
+    K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
+
+    EKF::VectorZ errZ = after_process_Z - Zp_;
+  
+
+    Xe_ = Xp_ + K_ * (errZ);
+    P_ = (MatrixXX::Identity() - K_ * H_) * P_;
+
+    if (!isnormal())
+    {
+      reset();
+      ++not_normal_count_;
+    }
+    return Xe_;
+  }
+
+  int findBestArmorId(const VectorZ &Z)
+  {
+    int best_armor_id = 0;
+    std::vector<int> possible_armor_ids = {0, 1, 2, 3};
+    double min_chi_square = std::numeric_limits<double>::max();
+    
+    for (int possible_armor_id : possible_armor_ids)
+    {
+      ceres::Jet<double, N_X> Xp_auto_jet[N_X];
+      for (int i = 0; i < N_X; i++)
+      {
+        Xp_auto_jet[i].a = Xp_[i];
+        Xp_auto_jet[i].v[i] = 1;
+      }
+
+      ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
+
+      EKF_PNP::Measure measure(
+        possible_armor_id, 
+        this->camera_K_,
+        this->armor_points_,
+        this->distort_coefficient_,
+        this->camera2odom_rotation_,
+        this->camera2odom_translation_
+      );
+      measure(Xp_auto_jet, Zp_auto_jet);
+
+      VectorZ Zp_tmp;
+      MatrixZX Hp_tmp;
+
+      for(int i = 0; i < N_Z; i++)
+      {
+        Zp_tmp[i] = Zp_auto_jet[i].a;
+        Hp_tmp.block(i, 0, 1, N_X) = Zp_auto_jet[i].v.transpose(); 
+      }
+      VectorZ err_Z;
+      err_Z[Measure::u1] = Z[Measure::u1] - Zp_tmp[Measure::u1];
+      err_Z[Measure::v1] = Z[Measure::v1] - Zp_tmp[Measure::v1];
+      err_Z[Measure::u2] = Z[Measure::u2] - Zp_tmp[Measure::u2];
+      err_Z[Measure::v2] = Z[Measure::v2] - Zp_tmp[Measure::v2];
+      err_Z[Measure::u3] = Z[Measure::u3] - Zp_tmp[Measure::u3];
+      err_Z[Measure::v3] = Z[Measure::v3] - Zp_tmp[Measure::v3];
+      err_Z[Measure::u4] = Z[Measure::u4] - Zp_tmp[Measure::u4];
+      err_Z[Measure::v4] = Z[Measure::v4] - Zp_tmp[Measure::v4];
+      
+      double pixel_weight = 1.0;
+
+      VectorZ err_Z_weighted;
+      err_Z_weighted[Measure::u1] = err_Z[Measure::u1] * pixel_weight;
+      err_Z_weighted[Measure::v1] = err_Z[Measure::v1] * pixel_weight;
+      err_Z_weighted[Measure::u2] = err_Z[Measure::u2] * pixel_weight;
+      err_Z_weighted[Measure::v2] = err_Z[Measure::v2] * pixel_weight;
+      err_Z_weighted[Measure::u3] = err_Z[Measure::u3] * pixel_weight;
+      err_Z_weighted[Measure::v3] = err_Z[Measure::v3] * pixel_weight;
+      err_Z_weighted[Measure::u4] = err_Z[Measure::u4] * pixel_weight;
+      err_Z_weighted[Measure::v4] = err_Z[Measure::v4] * pixel_weight;
+
+      MatrixZZ D = Hp_tmp * P_ * Hp_tmp.transpose() + R_;
+      double chi_square = err_Z_weighted.transpose() * D.inverse() * err_Z_weighted;
+      //debug
+      // last_chi_square[possible_armor_id] = chi_square;
+
+      if (chi_square < min_chi_square)
+      {
+        min_chi_square = chi_square;
+        best_armor_id = possible_armor_id;
+      }
+      //debug
+      // Zp_debug[possible_armor_id] = Zp_tmp;
+    }
+
+    return best_armor_id;
+  }
+
+  template<class TransformFunc>
+  VectorX update(TransformFunc &&func, const VectorZ &Z, int pair_id)
+  {
+    // Preprocess Measure
+    VectorZ after_process_Z;
+    after_process_Z <<
+      Z[Measure::u1],
+      Z[Measure::v1],
+      Z[Measure::u2],
+      Z[Measure::v2],
+      Z[Measure::u3],
+      Z[Measure::v3],
+      Z[Measure::u4],
+      Z[Measure::v4];
+    // Adaptive Get Jacobian H and Zp
+    {
+      ceres::Jet<double, N_X> Xp_auto_jet[N_X];
+      for (int i = 0; i < N_X; i++)
+      {
+        Xp_auto_jet[i].a = Xp_[i];
+        Xp_auto_jet[i].v[i] = 1;
+      }
+      
+      ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
+      func(Xp_auto_jet, Zp_auto_jet);
+      for (int i = 0; i < N_Z; i++)
+      {
+        Zp_[i] = Zp_auto_jet[i].a;
+        H_.block(i, 0, 1, N_X) = Zp_auto_jet[i].v.transpose();
+      }
+    }
+
+    K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
+
+    EKF::VectorZ errZ = after_process_Z - Zp_;
+
+    Xe_ = Xp_ + K_ * (errZ);
+    P_ = (MatrixXX::Identity() - K_ * H_) * P_;
+
+    if (!isnormal())
+    {
+      reset();
+      ++not_normal_count_;
+    }
+    return Xe_;
+  }
+
+  double ChiSquareTest(const VectorZ& errZ)
+  {
+    const auto D = H_ * P_ * H_.transpose() + R_;
+    return errZ.transpose() * D.inverse() * errZ;
+  }
+
+  double ChiSquareTest(const VectorZ& errZ, const MatrixZZ& R)
+  {
+    const auto D = H_ * P_ * H_.transpose() + R;
+    return errZ.transpose() * D.inverse() * errZ;
+  }
 };
 
-using EKF_PNPSharedPtr = std::shared_ptr<EKF_PNP>;
+using EKF_PNPSharePtr = std::shared_ptr<EKF_PNP>;
 }//namespace tracker
 }//namespace rm
 

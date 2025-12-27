@@ -294,7 +294,7 @@ public:
 
   template<typename TransformFunc>
   VectorX predict(TransformFunc &&func)
-  {
+  {                                                                                                                                              
     ceres::Jet<double, N_X> Xe_auto_jet[N_X];
     for (int i = 0; i < N_X; i++)
     {
