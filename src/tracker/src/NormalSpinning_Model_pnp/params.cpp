@@ -19,25 +19,24 @@ void NormalSpinning_Model_pnp::declareParams()
     using P = rclcpp::ParameterValue;
 
     const ParamsMap params{
-      {"debug",                                         P(false)},
-      {"normal_spinning_model_chi_square_threshold",    P(0.0)},
-      {"normal_spinning_model_process_sigma_x",         P(0.0)},
-      {"normal_spinning_model_process_sigma_y",         P(0.0)},
-      {"normal_spinning_model_process_sigma_z",         P(0.0)},
-      {"normal_spinning_model_process_sigma_pz",        P(0.0)},
-      {"normal_spinning_model_process_sigma_alpha",     P(0.0)},
-      {"normal_spinning_model_process_sigma_r",         P(0.0)},
-      {"normal_spinning_model_measurement_sigma_r",     P(0.0)},
-      {"normal_spinning_model_measurement_sigma_theta", P(0.0)},
-      {"normal_spinning_model_measurement_sigma_phi",   P(0.0)},
-      {"normal_spinning_model_measurement_sigma_alpha", P(0.0)},
-      {"pub_odom_units_topic_name",                     P("")},
-      {"pub_odom_tracked_units_topic_name",             P("")},
+      {"debug",                                           P(false)},
+      {"normal_spinning_model_pnp_chi_square_threshold",    P(0.0)},
+      {"normal_spinning_model_pnp_process_sigma_x",         P(0.0)},
+      {"normal_spinning_model_pnp_process_sigma_y",         P(0.0)},
+      {"normal_spinning_model_pnp_process_sigma_z",         P(0.0)},
+      {"normal_spinning_model_pnp_process_sigma_pz",        P(0.0)},
+      {"normal_spinning_model_pnp_process_sigma_alpha",     P(0.0)},
+      {"normal_spinning_model_pnp_process_sigma_r",         P(0.0)},
+      {"normal_spinning_model_pnp_measurement_k_base",      P(0.0)},
+      {"normal_spinning_model_pnp_measurement_k_distance",  P(0.0)},
+      {"normal_spinning_model_pnp_measurement_k_angle",     P(0.0)},
+      {"pub_odom_units_topic_name",                          P("")},
+      {"pub_odom_tracked_units_topic_name",                  P("")},
       {"sub_recognition_units_topic_name",                   P("")},
-      {"sub_camera_info_topic_name",                    P("")},
-      {"sub_camera2odom_topic_name",                    P("")}
+      {"sub_camera_info_topic_name",                         P("")},
+      {"sub_camera2odom_topic_name",                         P("")},
+      {"sub_odom_units_topic_name",                          P("")},
     };
-
     declare_parameters("", params);
 
     debug_ = this->get_parameter("debug").as_bool();

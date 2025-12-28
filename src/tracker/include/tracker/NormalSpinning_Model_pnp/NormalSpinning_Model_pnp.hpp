@@ -2,7 +2,7 @@
  * File: NormalSpinning_Model_pnp.hpp
  * Created by Yu Dian on December 25, 2025.
  * Finished by Yu Dian on December 27, 2025.
- * Copyright (c) 2025 by Wings of Dream, All rights reserved.
+ * Copyright (c) 2025 by Yu Dian (Wings of Dream), All rights reserved.
  */
 
 #ifndef TRACKER_NORMAL_SPINNING_MODEL_PNP_HPP_
@@ -117,7 +117,7 @@ private:
     std::string SubCameraInfo_topicname_ = "/camera/front/camera_info";
     std::string SubRecognition_camera_topicname_ = "/recognition_package/autoaim/camera/units";
     std::string SubCamera2Odom_topicname_ = "/autoaim/transform/camera2odom";
-    std::string SubOdomUnits_topicname_   = "/autoaim/odom/units";
+    std::string SubOdomUnits_topicname_   = "/ba/odom/units";
 
     // Sync
     using UnitsMsg = autoaim_sys_interfaces::msg::Units;

@@ -166,8 +166,8 @@ def generate_launch_description():
     }
 
     
-    tracker_model_sub_camera_units_topic_name = "/ba/camera/units"
-    tracker_model_sub_odom_units_topic_name = "/ba/odom/units"
+    tracker_model_sub_camera_units_topic_name = "/recognition_package/autoaim/camera/units"
+    tracker_model_sub_odom_units_topic_name = "/autoaim/odom/units"
     tracker_model_sub_camera2odom_topic_name = "/autoaim/transform/camera2odom"
     
     cv_model_tracker_topic_name = {
@@ -202,6 +202,16 @@ def generate_launch_description():
         "pub_odom_tracked_units_topic_name": "/tracker/outpost_spinning_model/odom_tracked_units"
     }
 
+    normal_spinning_model_pnp_tracker_topic_name = {
+        "debug": False,
+        "sub_recognition_units_topic_name": tracker_model_sub_camera_units_topic_name,
+        "sub_camera_info_topic_name": "/camera/front/camera_info",
+        "sub_camera2odom_topic_name": tracker_model_sub_camera2odom_topic_name,
+        "sub_odom_units_topic_name" : tracker_model_sub_odom_units_topic_name,
+        "pub_odom_units_topic_name": "/tracker/normal_spinning_model_pnp/odom_units",
+        "pub_odom_tracked_units_topic_name": "/tracker/normal_spinning_model_pnp/odom_tracked_units"
+    }
+
 # ------------------------------------------ TF2 ----------------------------------------- #
     gimbal2camera = Node(
         package='tf2_ros',
@@ -227,20 +237,20 @@ def generate_launch_description():
         package='rclcpp_components',
         executable='component_container_mt',
         composable_node_descriptions=[
-            ComposableNode(
-                package='fire_control_package',
-                plugin='rm::FireControlNode',
-                name='fire_control_package',
-                parameters=[fire_control_config, bullet_solve_config],
-                extra_arguments=[{'use_intra_process_comms': False}]
-                ),
+            # ComposableNode(
+            #     package='fire_control_package',
+            #     plugin='rm::FireControlNode',
+            #     name='fire_control_package',
+            #     parameters=[fire_control_config, bullet_solve_config],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
 
-            ComposableNode(
-                package='bag_recorder',
-                plugin='rm::BagRecorder',
-                name='bag_recorder',
-                extra_arguments=[{'use_intra_process_comms': False}]
-                ),
+            # ComposableNode(
+            #     package='bag_recorder',
+            #     plugin='rm::BagRecorder',
+            #     name='bag_recorder',
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
 
             ComposableNode(
                 package='transform',
@@ -249,13 +259,13 @@ def generate_launch_description():
                 parameters=[transform_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-            ComposableNode(
-                package='ba_solver',
-                plugin='rm::basolver::BaSolver',
-                name='ba_solver',
-                parameters=[],
-                extra_arguments=[{'use_intra_process_comms': True}]
-            ),
+            # ComposableNode(
+            #     package='ba_solver',
+            #     plugin='rm::basolver::BaSolver',
+            #     name='ba_solver',
+            #     parameters=[],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            # ),
 
             ComposableNode(
                 package='ros_camera',
@@ -297,36 +307,42 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
 
-            ComposableNode(
-                package='rune',
-                plugin='rune::TransformNode',
-                name='transform_node',
-                namespace='rune',
-                extra_arguments=[{'use_intra_process_comms': False}]
-                ),
+            # ComposableNode(
+            #     package='rune',
+            #     plugin='rune::TransformNode',
+            #     name='transform_node',
+            #     namespace='rune',
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
             
+            # ComposableNode(
+            #     package='tracker',
+            #     plugin='rm::tracker::CV_Model',
+            #     name='CV_Model',
+            #     parameters=[filter_config, cv_model_tracker_topic_name],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
+            # ComposableNode(
+            #     package='tracker',
+            #     plugin='rm::tracker::NormalSpinning_Model',
+            #     name='NormalSpinning_Model',
+            #     parameters=[filter_config, normal_spinning_model_tracker_topic_name],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
+            # ComposableNode(
+            #     package='tracker',
+            #     plugin='rm::tracker::OutpostSpin_Model',
+            #     name='OutpostSpin_Model',
+            #     parameters=[filter_config, outpost_spin_model_tracker_topic_name],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
             ComposableNode(
                 package='tracker',
-                plugin='rm::tracker::CV_Model',
-                name='CV_Model',
-                parameters=[filter_config, cv_model_tracker_topic_name],
+                plugin='rm::tracker::NormalSpinning_Model_pnp',
+                name='NormalSpinning_Model_pnp',
+                parameters=[filter_config, normal_spinning_model_pnp_tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-            ComposableNode(
-                package='tracker',
-                plugin='rm::tracker::NormalSpinning_Model',
-                name='NormalSpinning_Model',
-                parameters=[filter_config, normal_spinning_model_tracker_topic_name],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
-            ComposableNode(
-                package='tracker',
-                plugin='rm::tracker::OutpostSpin_Model',
-                name='OutpostSpin_Model',
-                parameters=[filter_config, outpost_spin_model_tracker_topic_name],
-                extra_arguments=[{'use_intra_process_comms': False}]
-                ),
-
             # ComposableNode(
             #     package = 'rune',
             #     plugin = 'rune::TestNode',
@@ -335,14 +351,14 @@ def generate_launch_description():
             #     extra_arguments=[{'use_intra_process_comms': True}]
             # ),
 
-            ComposableNode(
-                package = 'rune',
-                plugin = 'rune::OpenVINO_node',
-                name = 'OpenVINO_node',
-                namespace = 'rune',
-                parameters = [openvino_config],
-                extra_arguments=[{'use_intra_process_comms': True}]
-            ),
+            # ComposableNode(
+            #     package = 'rune',
+            #     plugin = 'rune::OpenVINO_node',
+            #     name = 'OpenVINO_node',
+            #     namespace = 'rune',
+            #     parameters = [openvino_config],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            # ),
 
             # ComposableNode(
             #     package='rune',
@@ -353,22 +369,22 @@ def generate_launch_description():
             #     extra_arguments=[{'use_intra_process_comms': True}]
             #     ),
 
-            ComposableNode(
-                package='rune',
-                plugin='rune::TrackerNode',
-                name='tracker_node',
-                namespace='rune',
-                parameters=[rune_tracker_config],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
+            # ComposableNode(
+            #     package='rune',
+            #     plugin='rune::TrackerNode',
+            #     name='tracker_node',
+            #     namespace='rune',
+            #     parameters=[rune_tracker_config],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
 
-            ComposableNode(
-                package='rune',
-                plugin='rune::PredictionNode',
-                name='prediction_node',
-                namespace='rune',
-                extra_arguments=[{'use_intra_process_comms': True}]
-                )
+            # ComposableNode(
+            #     package='rune',
+            #     plugin='rune::PredictionNode',
+            #     name='prediction_node',
+            #     namespace='rune',
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     )
         ],
         output='both',
         on_exit=launch.actions.Shutdown(),

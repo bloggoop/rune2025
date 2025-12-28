@@ -44,8 +44,13 @@
 /NormalSpinning_Model_pnp:
   ros__parameters:
     debug: false
-    normal_spinning_model_chi_square_threshold: 0.1
-    normal_spinning_model_process_sigma_x: 0.1
-    normal_spinning_model_process_sigma_y: 0.1
-    normal_spinning_model_process_sigma_z: 0.001
-    normal_spinning_model_process_sigma_alpha: 0.05
+    normal_spinning_model_pnp_chi_square_threshold: 0.1
+    normal_spinning_model_pnp_process_sigma_x: 0.1
+    normal_spinning_model_pnp_process_sigma_y: 0.1
+    normal_spinning_model_pnp_process_sigma_z: 0.001
+    normal_spinning_model_pnp_process_sigma_pz: 0.0001
+    normal_spinning_model_pnp_process_sigma_alpha: 0.05
+    normal_spinning_model_pnp_process_sigma_r: 0.00001
+    normal_spinning_model_pnp_measurement_k_base: 0.001
+    normal_spinning_model_pnp_measurement_k_distance: 0.001
+    normal_spinning_model_pnp_measurement_k_angle: 0.001

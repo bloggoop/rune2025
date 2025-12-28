@@ -1,0 +1,17 @@
+std_msgs/Header header
+float64 observe_theta
+float64 observe_x
+float64 observe_y
+float64 observe_z
+float64 current_pair_id
+float64 real_yaw
+float64 real_yaw_z
+float64 observe_theta_model_0
+float64 observe_theta_model_1
+float64 observe_theta_model_2
+float64 observe_theta_model_3
+float64 xp_alpha_debug
+float64 chi_square_0 
+float64 chi_square_1
+float64 chi_square_2
+float64 chi_square_3
