@@ -39,6 +39,7 @@
 #include <std_msgs/msg/float64.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
 
+//ROS2 .msg
 #include "autoaim_sys_interfaces/msg/units.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_armor.hpp"
 #include "autoaim_sys_interfaces/msg/tracked_unit.hpp"
@@ -59,6 +60,7 @@
 
 // AdaptiveEKF
 #include "tracker/NormalSpinning_Model_pnp/EKF_PNP.hpp"
+
 namespace rm
 {
 namespace tracker
@@ -71,77 +73,81 @@ private:
         LOST,
         TRACK
     };
-  struct UnitTracker
-  {
-    rclcpp::Time       stamp;
-    TargetStatus       target_status = TargetStatus::LOST;
-    std::string        unit_type;
-    std::string        armor_size;
-    std::string        armor_label;
-    EKF_PNPSharePtr    ekf_pnp;
-    double             last_yaw = 0;
-    size_t             switch_count = 0;
-    size_t             error_armor_count = 0;
-    size_t             chi_square_error_count = 0;
-  };
-  std::array<UnitTracker, 8> unit_trackers_;
 
-  struct EulerAngle
-  {
-    double roll;
-    double pitch;
-    double yaw;
-  };
+    struct UnitTracker
+    {
+        rclcpp::Time       stamp;
+        TargetStatus       target_status = TargetStatus::LOST;
+        std::string        unit_type;
+        std::string        armor_size;
+        std::string        armor_label;
+        EKF_PNPSharePtr    ekf_pnp;
+        double             last_yaw = 0;
+        size_t             switch_count = 0;
+        size_t             error_armor_count = 0;
+        size_t             chi_square_error_count = 0;
+    };
+    std::array<UnitTracker, 8> unit_trackers_;
 
-  const std::unordered_map<std::string, int> label_2_index_ =
-  {
-    {"One",     0},
-    {"Two",     1},
-    {"Three",   2},
-    {"Four",    3},
-    {"Five",    4},
-    {"Outpost", 5},
-    {"Sentry",  6},
-    {"Base",    7},
-  };
+    struct EulerAngle
+    {
+        double roll;
+        double pitch;
+        double yaw;
+    };
 
-  bool debug_ = false;
+    const std::unordered_map<std::string, int> label_2_index_ =
+    {
+        {"One",     0},
+        {"Two",     1},
+        {"Three",   2},
+        {"Four",    3},
+        {"Five",    4},
+        {"Outpost", 5},
+        {"Sentry",  6},
+        {"Base",    7},
+    };
 
-  // Set topic names
-  std::string PubOdomUnits_topicname_        = "/tracker/normal_spinning_model_pnp/odom_units";
-  std::string PubOdomTrackedUnits_topicname_ = "/tracker/normal_spinning_model_pnp/odom_tracked_units";
+    bool debug_ = false;
 
-  std::string SubCameraInfo_topicname_ = "/camera/front/camera_info";
-  std::string Recognition_camera_topicname_   = "/recognition_package/autoaim/camera/units";
-  std::string SubCamera2Odom_topicname_ = "/autoaim/transform/camera2odom";
+    // Set topic names
+    std::string PubOdomUnits_topicname_        = "/tracker/normal_spinning_model_pnp/odom_units";
+    std::string PubOdomTrackedUnits_topicname_ = "/tracker/normal_spinning_model_pnp/odom_tracked_units";
 
-  // Sync
-  using UnitsMsg = autoaim_sys_interfaces::msg::Units;
-  message_filters::Subscriber<UnitsMsg> recognition_units_sub_{};
-  message_filters::Subscriber<UnitsMsg> camera_info_sub_{};
-  message_filters::Subscriber<geometry_msgs::msg::TransformStamped> camera2odom_sub_{};
-  using SyncPolicy =
-    message_filters::sync_policies::ApproximateTime<UnitsMsg, UnitsMsg, geometry_msgs::msg::TransformStamped>;
-  std::shared_ptr<message_filters::Synchronizer<SyncPolicy>> sync_{};
+    std::string SubCameraInfo_topicname_ = "/camera/front/camera_info";
+    std::string SubRecognition_camera_topicname_ = "/recognition_package/autoaim/camera/units";
+    std::string SubCamera2Odom_topicname_ = "/autoaim/transform/camera2odom";
+    std::string SubOdomUnits_topicname_   = "/autoaim/odom/units";
 
-  // Subscriber
-  rclcpp::Subscription<autoaim_sys_interfaces::msg::Units>::SharedPtr recognition_units_sub_topic;
-  rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr camera_info_sub_topic;
+    // Sync
+    using UnitsMsg = autoaim_sys_interfaces::msg::Units;
+    message_filters::Subscriber<UnitsMsg> recognition_units_sub_{};
+    message_filters::Subscriber<UnitsMsg> odom_units_sub_{};
+    message_filters::Subscriber<sensor_msgs::msg::CameraInfo> camera_info_sub_{};
+    message_filters::Subscriber<geometry_msgs::msg::TransformStamped> camera2odom_sub_{};    
+    using SyncPolicy =
+        message_filters::sync_policies::ApproximateTime<UnitsMsg, UnitsMsg, sensor_msgs::msg::CameraInfo, geometry_msgs::msg::TransformStamped>;
+    std::shared_ptr<message_filters::Synchronizer<SyncPolicy>> sync_{};
 
-  // Publisher
-  rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr        pub_odom_units_;
-  rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>::SharedPtr pub_odom_tracked_units_;
+    // Subscriber
+    rclcpp::Subscription<autoaim_sys_interfaces::msg::Units>::SharedPtr recognition_units_sub_topic;
+    rclcpp::Subscription<sensor_msgs::msg::CameraInfo>::SharedPtr camera_info_sub_topic;
 
-  // Debug Publisher
-  rclcpp::Publisher<autoaim_sys_interfaces::msg::NormalSpinningTrackerDebug>::SharedPtr pub_debug_msg_;
-  autoaim_sys_interfaces::msg::NormalSpinningTrackerDebug debug_msg_;
+    // Publisher
+    rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr        pub_odom_units_;
+    rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>::SharedPtr pub_odom_tracked_units_;
 
-  public:
+    // Debug Publisher
+    rclcpp::Publisher<autoaim_sys_interfaces::msg::NormalSpinningTrackerDebug>::SharedPtr pub_debug_msg_;
+    autoaim_sys_interfaces::msg::NormalSpinningTrackerDebug debug_msg_;
+
+public:
     explicit NormalSpinning_Model_pnp(const rclcpp::NodeOptions & options);
     ~NormalSpinning_Model_pnp() = default;
 
     void unitsCallback
     (const autoaim_sys_interfaces::msg::Units::ConstSharedPtr& camera_units, 
+     const autoaim_sys_interfaces::msg::Units::ConstSharedPtr& odom_units,
      const sensor_msgs::msg::CameraInfo::ConstSharedPtr& camera_info,
      const geometry_msgs::msg::TransformStamped::ConstSharedPtr& camera2odom_transform);
 
@@ -254,8 +260,7 @@ private:
     {
         return std::sqrt(square(a.x() - b.x()) + square(a.y() - b.y()) + square(a.z() - b.z()));
     }
-
-
+    
 };
 }
 }

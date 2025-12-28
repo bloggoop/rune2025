@@ -17,7 +17,7 @@ public:
   static constexpr int N_Z = 2 * N_pts;
   //Measurement Vector;
   using MatrixXX = Eigen::Matrix<double, N_X, N_X>;
-  using MatrixZX = Eigen::Matrix<double, N_Z, N_Z>;
+  using MatrixZX = Eigen::Matrix<double, N_Z, N_X>;
   using MatrixXZ = Eigen::Matrix<double, N_X, N_Z>;
   using MatrixZZ = Eigen::Matrix<double, N_Z, N_Z>;
   using VectorX = Eigen::Matrix<double, N_X, 1>;
@@ -26,16 +26,15 @@ public:
   template <typename T>
   static inline T std_rad(T angle)
   {
-    std_angle = angle;
-    while (std_angle > T(M_PI)) 
+    while (angle > T(M_PI)) 
     {
-        std_angle -= T(2) * T(M_PI);
+      angle -= T(2) * T(M_PI);
     }
-    while (std_angle < -T(M_PI)) 
+    while (angle < -T(M_PI)) 
     {
-        std_angle += T(2) * T(M_PI);
+      angle += T(2) * T(M_PI);
     }
-    return std_angle;
+    return angle;
   }
   
   struct Predict
@@ -107,7 +106,7 @@ public:
 
     Eigen::Matrix3d camera_K_;
     Eigen::Matrix<double, 4, 3> armor_points_;
-    Eigen::VectorXd distort_coefficient_;
+    Eigen::Vector<double, 5> distort_coefficient_;
     Eigen::Matrix3d camera2odom_rotation_;
     Eigen::Matrix3d camera2odom_rotation_inverse_;
     Eigen::Vector3d camera2odom_translation_;
@@ -116,7 +115,7 @@ public:
 
     explicit Measure(int armor_id,  Eigen::Matrix3d &camera_K,
                      Eigen::Matrix<double, 4, 3> &armor_points,
-                     Eigen::VectorXd &distorted_coefficient, 
+                     Eigen::Vector<double, 5> &distorted_coefficient, 
                      Eigen::Matrix3d &camera2odom_rotation, 
                      Eigen::Vector3d &camera2odom_translation)
                      : armor_id_(armor_id), camera_K_(camera_K),
@@ -160,7 +159,7 @@ public:
         rep103_2_opencv <<
         T(0),   T(0),   T(1),
         T(-1),  T(0),   T(0),
-        T(0),  T(-1),   T(0);
+        T(0),   T(-1),  T(0);
 
         Rotation_unit_armor <<
           cos_pitch,       T(0), sin_pitch,
@@ -237,15 +236,16 @@ public:
     MatrixXZ K_     = MatrixXZ::Zero();     // Kalman_Gain
     VectorZ  Zp_    = VectorZ::Zero();      // Z_predict
     Eigen::Matrix3d camera_K_;
-    Eigen::VectorXd distort_coefficient_;
+    Eigen::Vector<double, 5> distort_coefficient_;
     Eigen::Matrix<double, 4, 3> armor_points_;
     Eigen::Matrix3d camera2odom_rotation_;
     Eigen::Vector3d camera2odom_translation_;
 public:
+//TODO: Need to change the way of transmitting variabes;
   EKF_PNP(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero(),
-          const Eigen::Matrix3d& K,
-          const Eigen::VectorXd& dist_coeff,
-          const Eigen::Matrix<double, 4, 3>& armor_pts)
+          const Eigen::Matrix3d& K = Eigen::Matrix3d::Identity(),
+          const Eigen::Vector<double, 5>& dist_coeff = Eigen::Vector<double, 5>::Zero(),
+          const Eigen::Matrix<double, 4, 3>& armor_pts = Eigen::Matrix<double, 4, 3>::Zero())
   : ChiSquare_thereshold_(ChiSquare_threshold), Xe_(X_init),
   camera_K_(K), distort_coefficient_(dist_coeff), armor_points_(armor_pts)
   { 
@@ -291,6 +291,7 @@ public:
     camera2odom_rotation_ = R_c2o;
     camera2odom_translation_ = t_c2o;
   }
+
   void reset()
   {
     Xe_.setZero();
@@ -405,7 +406,7 @@ public:
 
     K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
 
-    EKF::VectorZ errZ = after_process_Z - Zp_;
+    EKF_PNP::VectorZ errZ = after_process_Z - Zp_;
   
 
     Xe_ = Xp_ + K_ * (errZ);
@@ -527,7 +528,7 @@ public:
 
     K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
 
-    EKF::VectorZ errZ = after_process_Z - Zp_;
+    EKF_PNP::VectorZ errZ = after_process_Z - Zp_;
 
     Xe_ = Xp_ + K_ * (errZ);
     P_ = (MatrixXX::Identity() - K_ * H_) * P_;

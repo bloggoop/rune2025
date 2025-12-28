@@ -7,7 +7,7 @@
  * Copyright (c) 2025 by Yu Dian (Wings of Dream), All rights reserved.
  */
 
-#include "tracker/include/tracker/NormalSpinning_Model_pnp/NormalSpinning_Model_pnp.hpp"
+#include "tracker/NormalSpinning_Model_pnp/NormalSpinning_Model_pnp.hpp"
 
 namespace rm::tracker
 {
@@ -22,24 +22,28 @@ NormalSpinning_Model_pnp::NormalSpinning_Model_pnp(const rclcpp::NodeOptions& op
     const std::string sub_recognition_units_topic = get_parameter("sub_recognition_units_topic_name").as_string();
     const std::string sub_camera_info_topic   = get_parameter("sub_camera_info_topic_name").as_string();
     const std::string sub_camera2odom_topic = get_parameter("sub_camera2odom_topic_name").as_string();
+    const std::string sub_odom_units_topic = get_parameter("sub_odom_units_topic_name").as_string();
+    
     const std::string pub_odom_units_topic   = get_parameter("pub_odom_units_topic_name").as_string();
     const std::string pub_odom_tracked_units_topic = get_parameter("pub_odom_tracked_units_topic_name").as_string();
 
     recognition_units_sub_.subscribe(this, sub_recognition_units_topic);
+    odom_units_sub_.subscribe(this, sub_odom_units_topic);
     camera_info_sub_.subscribe(this, sub_camera_info_topic);
     camera2odom_sub_.subscribe(this, sub_camera2odom_topic);
-    sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), recognition_units_sub_, camera_info_sub_, camera2odom_sub_);
+    
+    sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), recognition_units_sub_, odom_units_sub_, camera_info_sub_, camera2odom_sub_);
     sync_->registerCallback(&NormalSpinning_Model_pnp::unitsCallback, this);
 
     pub_odom_units_ =
     this->create_publisher<autoaim_sys_interfaces::msg::Units>(
       pub_odom_units_topic,
       10);
-  pub_odom_tracked_units_ =
+    pub_odom_tracked_units_ =
     this->create_publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>(
       pub_odom_tracked_units_topic,
       10);
-  pub_debug_msg_ =
+    pub_debug_msg_ =
     this->create_publisher<autoaim_sys_interfaces::msg::NormalSpinningTrackerDebug>(
       "/debug/tracker/normal_spinning_model_pnp",
       10);
@@ -54,6 +58,7 @@ NormalSpinning_Model_pnp::NormalSpinning_Model_pnp(const rclcpp::NodeOptions& op
 
 void NormalSpinning_Model_pnp::unitsCallback
 (const autoaim_sys_interfaces::msg::Units::ConstSharedPtr& camera_units,
+ const autoaim_sys_interfaces::msg::Units::ConstSharedPtr& odom_units,
  const sensor_msgs::msg::CameraInfo::ConstSharedPtr& camera_info_,
  const geometry_msgs::msg::TransformStamped::ConstSharedPtr& camera2odom_transform)
 {
@@ -67,6 +72,36 @@ void NormalSpinning_Model_pnp::unitsCallback
         RCLCPP_WARN(this->get_logger(), "Camera INFO is all empty.");
         return;
     }
+    const auto& rotation_camera2odom = camera2odom_transform->transform.rotation;
+                const double k_base = this->get_parameter("normal_spinning_model_pnp_measurement_k_base").as_double();
+                const double k_distance = this->get_parameter("normal_spinning_model_pnp_measurement_k_distance").as_double();
+                const double k_angle = this->get_parameter("normal_spinning_model_pnp_measurement_k_angle").as_double();
+                Eigen::Matrix3d camera_K;
+                camera_K << 
+                    camera_info_->k.at(0),                   0.0, camera_info_->k.at(2),
+                                      0.0, camera_info_->k.at(4), camera_info_->k.at(5),
+                                      0.0,                   0.0,                   1.0;
+
+                Eigen::Vector<double, 5> distort_coefficient(camera_info_->d.size());
+                for (size_t i = 0; i < camera_info_->d.size(); ++ i)
+                {
+                    distort_coefficient(i) = camera_info_->d.at(i);
+                }
+
+                Eigen::Matrix3d camera2odom_rotation;
+                camera2odom_rotation = Eigen::Quaterniond(
+                    rotation_camera2odom.w,
+                    rotation_camera2odom.x,
+                    rotation_camera2odom.y,
+                    rotation_camera2odom.z
+                ).toRotationMatrix();
+
+                Eigen::Vector3d camera2odom_translation;
+                camera2odom_translation <<
+                    camera2odom_transform->transform.translation.x,
+                    camera2odom_transform->transform.translation.y,
+                    camera2odom_transform->transform.translation.z;
+
     //Update Params
     const double chi_square_threshold = this->get_parameter("normal_spinning_pnp_chi_square_threshold").as_double();
 
@@ -83,6 +118,7 @@ void NormalSpinning_Model_pnp::unitsCallback
         }
     }
 
+
     for (int unit_id = 0; unit_id < 8; ++ unit_id)
     {
         if (unit_id == label_2_index_.at("Outpost") ||
@@ -92,10 +128,16 @@ void NormalSpinning_Model_pnp::unitsCallback
         }
 
         const auto& camera_unit = camera_units->units.at(unit_id);
+        const auto& odom_unit = odom_units->units.at(unit_id);
         auto& unit_tracker = unit_trackers_.at(unit_id);
 
-        if (camera_unit.armors.empty())
+        if (camera_unit.armors.empty() || camera_unit.armors.empty())
         {
+            continue;
+        }
+        if (camera_unit.armors.size() != odom_unit.armors.size())
+        {
+            RCLCPP_WARN(this->get_logger(), "Armor > 2");
             continue;
         }
         if (camera_unit.armors.size() > 2)
@@ -108,7 +150,7 @@ void NormalSpinning_Model_pnp::unitsCallback
         {
             //Get min distance armor for the init
             const auto& min_dist_armor = std::ranges::min_element(
-                camera_unit.armors,
+                odom_unit.armors,
                 [this](const auto& a1, const auto& a2)
                 {
                     double distance1 = dist3D(a1.pose.position, Eigen::Vector3d{0, 0, 0});
@@ -116,7 +158,7 @@ void NormalSpinning_Model_pnp::unitsCallback
                     return distance1 < distance2;
                 }
             );
-            if (camera_unit.armors.end() == min_dist_armor)
+            if (odom_unit.armors.end() == min_dist_armor)
             {
                 RCLCPP_WARN(this->get_logger(), "Min dist armor NOT FOUND");
                 return;
@@ -126,14 +168,174 @@ void NormalSpinning_Model_pnp::unitsCallback
             const auto& orientation = min_dist_armor->pose.orientation;
             const double armor_alpha = Quaterniond2EulerAngle(orientation).yaw;
             EKF_PNP::VectorX x0;
-            x0 << position.x, 0.0, position.y, 0.0, position.z, 0.0, 0.1, 0.25, 0.25;
             
+            x0 << position.x, 0.0, position.y, 0.0, position.z, 0.0, 0.1, armor_alpha, 0.25, 0.25;
+            unit_tracker.last_yaw = armor_alpha;
             if (!unit_tracker.ekf_pnp)
             {   
                 RCLCPP_INFO(this->get_logger(), "EKF shared ptr is null, re-create it.");
                 unit_tracker.ekf_pnp = std::make_shared<EKF_PNP>(chi_square_threshold, x0);
             }
+            else
+            {
+                unit_tracker.ekf_pnp.reset(new EKF_PNP(chi_square_threshold, x0));
+            }
+
+            unit_tracker.stamp = camera_units->header.stamp;
+            unit_tracker.unit_type = camera_unit.unit_type;
+            unit_tracker.armor_size = min_dist_armor->size;
+            unit_tracker.target_status = TargetStatus::TRACK;
+        }
+        
+        //Kalman Filter
+        {
+            //Predict
+            {
+                const auto sampling_time = (static_cast<rclcpp::Time>(camera_units->header.stamp) - unit_tracker.stamp).to_chrono<std::chrono::microseconds>();
+                unit_tracker.stamp = camera_units->header.stamp;
+                const double dt = sampling_time.count() / 1e6;
+
+                const double p_sigma_x = this->get_parameter("normal_spinning_pnp_process_sigma_x").as_double();
+                const double p_sigma_y = this->get_parameter("normal_spinning_pnp_process_sigma_y").as_double();
+                const double p_sigma_z = this->get_parameter("normal_spinning_pnp_process_sigma_z").as_double();
+                const double p_sigma_pz = this->get_parameter("normal_spinning_pnp_process_sigma_pz").as_double();
+                const double p_sigma_alpha = this->get_parameter("normal_spinning_pnp_process_sigma_alpha").as_double();
+                const double p_sigma_r = this->get_parameter("normal_spinning_pnp_process_sigma_r").as_double();
+                unit_tracker.ekf_pnp->updateQ(dt, {p_sigma_x, p_sigma_y, p_sigma_z, p_sigma_pz, p_sigma_alpha, p_sigma_r});
+                unit_tracker.ekf_pnp->predict(EKF_PNP::Predict(dt));
+            }
+            //Get Tracked Armor;
+            autoaim_sys_interfaces::msg::Armor tracked_camera_armor;
+            if(camera_unit.armors.size() == 2)
+            {
+                double yaw1 = Quaterniond2EulerAngle(camera_unit.armors.at(0).pose.orientation).yaw;
+                double yaw2 = Quaterniond2EulerAngle(camera_unit.armors.at(1).pose.orientation).yaw;
+                double yaw_diff_1 = std::abs(std_rad(yaw1 - unit_tracker.last_yaw));
+                double yaw_diff_2 = std::abs(std_rad(yaw2 - unit_tracker.last_yaw));
+                int id = (yaw_diff_1 < yaw_diff_2) ? 0 : 1;
+
+                tracked_camera_armor = camera_unit.armors.at(id);
+            }
+            else if (camera_unit.armors.size() == 1)
+            {
+                tracked_camera_armor = camera_unit.armors.at(0);
+            }
+            else
+            {
+                RCLCPP_WARN(this->get_logger(), "Camera Armor Size Error");
+                continue;
+            }
+            //Judge Switch
+
+            //Measure
+            {
+                Eigen::Matrix<double, 4, 3> armor_points;
+                for (size_t i = 0; i < tracked_camera_armor.object_points.size(); ++ i)
+                {
+                    armor_points(i, 0) = tracked_camera_armor.object_points.at(i).x;
+                    armor_points(i, 1) = tracked_camera_armor.object_points.at(i).y;
+                    armor_points(i, 2) = tracked_camera_armor.object_points.at(i).z;
+                }
+
+                Eigen::Matrix<double, 4, 2> image_points;
+                for (size_t i = 0; i < 4; ++ i)
+                {
+                    image_points(i, 0) = tracked_camera_armor.armor_angle_points.at(i * 2);
+                    image_points(i, 1) = tracked_camera_armor.armor_angle_points.at(i * 2 + 1);
+                }
+
+                unit_tracker.ekf_pnp->updateR(image_points, {rotation_camera2odom.w, rotation_camera2odom.x, rotation_camera2odom.y, rotation_camera2odom.z},
+                                             {k_base, k_distance, k_angle});
+                
+                EKF_PNP::VectorZ Z;
+                for (size_t i = 0; i < 4; ++ i)
+                {
+                    Z(EKF_PNP::Measure::u1 + i * 2) = tracked_camera_armor.armor_angle_points.at(i * 2);
+                    Z(EKF_PNP::Measure::v1 + i * 2) = tracked_camera_armor.armor_angle_points.at(i * 2 + 1);
+                }
+
+                int best_armor_id = unit_tracker.ekf_pnp->findBestArmorId(Z);
+                int best_pair_id = best_armor_id % 2;
+                unit_tracker.ekf_pnp->updateExtrinsics(camera2odom_rotation, camera2odom_translation);
+                unit_tracker.ekf_pnp->update(EKF_PNP::Measure(best_armor_id,
+                                             camera_K,
+                                             armor_points,
+                                             distort_coefficient,
+                                             camera2odom_rotation,
+                                             camera2odom_translation), Z);
+                
+                unit_tracker.switch_count = best_armor_id;
+                unit_tracker.last_yaw = std_rad(Quaterniond2EulerAngle(tracked_camera_armor.pose.orientation).yaw);
+
+                //debug
+                {   
+                    auto model = unit_tracker.ekf_pnp->Xe();
+                    auto r = (best_pair_id == 0) ? model[EKF_PNP::Predict::R1] : model[EKF_PNP::Predict::R2];
+                    auto z = (best_pair_id == 0) ? model[EKF_PNP::Predict::Z] : model[EKF_PNP::Predict::Z] + model[EKF_PNP::Predict::pZ];
+                    debug_msg_.current_pair_id = unit_tracker.switch_count;
+                    pub_debug_msg_->publish(debug_msg_);
+                }
+
+            }
+
+        }
+        {
+            if (!unit_tracker.ekf_pnp->isnormal())
+            {
+                RCLCPP_WARN(this->get_logger(), "ekf is not normal, reset.");
+                unit_tracker.target_status = TargetStatus::LOST;
+                if(!unit_tracker.ekf_pnp)
+                {
+                    unit_tracker.ekf_pnp = std::make_shared<EKF_PNP>(chi_square_threshold, EKF_PNP::VectorX::Zero(), camera_K);
+                }
+                else
+                {
+                    unit_tracker.ekf_pnp.reset(new EKF_PNP(chi_square_threshold, EKF_PNP::VectorX::Zero(), camera_K));
+                }
+            }
         }
     }
+    autoaim_sys_interfaces::msg::TrackedSpinningUnits tracked_units_msg;
+    tracked_units_msg.header = odom_units->header;
+    for (int unit_id = 0; unit_id < 8; ++unit_id)
+    {
+        const auto& unit_tracker = unit_trackers_.at(unit_id);
+        const auto& odom_unit = odom_units->units.at(unit_id);
+        // Protect
+        if (odom_unit.armors.empty()) continue;
+
+        auto& tracked_unit_msg = tracked_units_msg.tracked_units.at(unit_id);
+        if (unit_tracker.target_status == TargetStatus::LOST) continue;
+        
+        tracked_unit_msg.header = odom_units->header;
+        tracked_unit_msg.unit_type = odom_unit.unit_type;
+        tracked_unit_msg.armor_size = unit_tracker.armor_size;
+        tracked_unit_msg.is_tracked = true;
+
+        autoaim_sys_interfaces::msg::SpinningState tracked_spinning_state_msg;
+        const auto& Xe = unit_tracker.ekf_pnp->Xe();
+        tracked_spinning_state_msg.center_x  = Xe[EKF_PNP::Predict::X];
+        tracked_spinning_state_msg.center_dx = Xe[EKF_PNP::Predict::dX];
+        tracked_spinning_state_msg.center_y  = Xe[EKF_PNP::Predict::Y];
+        tracked_spinning_state_msg.center_dy = Xe[EKF_PNP::Predict::dY];
+        tracked_spinning_state_msg.center_z  = Xe[EKF_PNP::Predict::Z];
+        tracked_spinning_state_msg.center_dz = Xe[EKF_PNP::Predict::dZ];
+        tracked_spinning_state_msg.z1        = Xe[EKF_PNP::Predict::Z];
+        tracked_spinning_state_msg.z2        = Xe[EKF_PNP::Predict::Z] + Xe[EKF_PNP::Predict::pZ];
+        tracked_spinning_state_msg.pz        = Xe[EKF_PNP::Predict::pZ];
+        tracked_spinning_state_msg.theta = std_rad(Xe[EKF_PNP::Predict::ALPHA]);
+        tracked_spinning_state_msg.dtheta = Xe[EKF_PNP::Predict::dALPHA];
+        tracked_spinning_state_msg.r1 = Xe[EKF_PNP::Predict::R1];
+        tracked_spinning_state_msg.r2 = Xe[EKF_PNP::Predict::R2];
+        tracked_unit_msg.spinning_state = tracked_spinning_state_msg;
+        tracked_unit_msg.switch_count = unit_tracker.switch_count;
+    }
+    pub_odom_tracked_units_->publish(tracked_units_msg);
 }
-}
+}//namespace rm::tracker
+
+#include "rclcpp_components/register_node_macro.hpp"
+// Register the component with class_loader.
+// This acts as a sort of entry point, allowing the component to be discoverable when its library
+// is being loaded into a running process.
+RCLCPP_COMPONENTS_REGISTER_NODE(rm::tracker::NormalSpinning_Model_pnp)

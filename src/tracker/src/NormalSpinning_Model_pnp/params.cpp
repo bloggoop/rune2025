@@ -49,7 +49,7 @@ void NormalSpinning_Model_pnp::declareParams()
   }
 }
 
-void NormalSpinning_Model::paramsUpdater()
+void NormalSpinning_Model_pnp::paramsUpdater()
 {
   debug_ = this->get_parameter("debug").as_bool();
 
@@ -58,7 +58,7 @@ void NormalSpinning_Model::paramsUpdater()
   PubOdomTrackedUnits_topicname_ = this->get_parameter("pub_odom_tracked_units_topic_name").as_string();
 }
 
-void NormalSpinning_Model::checkParams()
+void NormalSpinning_Model_pnp::checkParams()
 {
   try
   {
