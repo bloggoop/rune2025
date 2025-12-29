@@ -29,7 +29,7 @@ NormalSpinning_Model_pnp::NormalSpinning_Model_pnp(const rclcpp::NodeOptions& op
 
     recognition_units_sub_.subscribe(this, sub_recognition_units_topic);
     odom_units_sub_.subscribe(this, sub_odom_units_topic);
-    camera_info_sub_.subscribe(this, sub_camera_info_topic);
+    camera_info_sub_.subscribe(this, sub_camera_info_topic, rmw_qos_profile_sensor_data);
     camera2odom_sub_.subscribe(this, sub_camera2odom_topic);
     
     sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), recognition_units_sub_, odom_units_sub_, camera_info_sub_, camera2odom_sub_);
