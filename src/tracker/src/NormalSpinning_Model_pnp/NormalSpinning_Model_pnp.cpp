@@ -49,7 +49,7 @@ NormalSpinning_Model_pnp::NormalSpinning_Model_pnp(const rclcpp::NodeOptions& op
       10);
 
     //Init Tracker
-    const double chi_square_threshold = this->get_parameter("normal_spinning_pnp_chi_square_threshold").as_double();
+    const double chi_square_threshold = this->get_parameter("normal_spinning_model_pnp_chi_square_threshold").as_double();
     for (auto & unit_tracker: unit_trackers_)
     {
         unit_tracker.ekf_pnp = std::make_shared<EKF_PNP>(chi_square_threshold);
@@ -216,12 +216,12 @@ void NormalSpinning_Model_pnp::unitsCallback
                 unit_tracker.stamp = camera_units->header.stamp;
                 const double dt = sampling_time.count() / 1e6;
 
-                const double p_sigma_x = this->get_parameter("normal_spinning_pnp_process_sigma_x").as_double();
-                const double p_sigma_y = this->get_parameter("normal_spinning_pnp_process_sigma_y").as_double();
-                const double p_sigma_z = this->get_parameter("normal_spinning_pnp_process_sigma_z").as_double();
-                const double p_sigma_pz = this->get_parameter("normal_spinning_pnp_process_sigma_pz").as_double();
-                const double p_sigma_alpha = this->get_parameter("normal_spinning_pnp_process_sigma_alpha").as_double();
-                const double p_sigma_r = this->get_parameter("normal_spinning_pnp_process_sigma_r").as_double();
+                const double p_sigma_x = this->get_parameter("normal_spinning_model_pnp_process_sigma_x").as_double();
+                const double p_sigma_y = this->get_parameter("normal_spinning_model_pnp_process_sigma_y").as_double();
+                const double p_sigma_z = this->get_parameter("normal_spinning_model_pnp_process_sigma_z").as_double();
+                const double p_sigma_pz = this->get_parameter("normal_spinning_model_pnp_process_sigma_pz").as_double();
+                const double p_sigma_alpha = this->get_parameter("normal_spinning_model_pnp_process_sigma_alpha").as_double();
+                const double p_sigma_r = this->get_parameter("normal_spinning_model_pnp_process_sigma_r").as_double();
                 unit_tracker.ekf_pnp->updateQ(dt, {p_sigma_x, p_sigma_y, p_sigma_z, p_sigma_pz, p_sigma_alpha, p_sigma_r});
                 unit_tracker.ekf_pnp->predict(EKF_PNP::Predict(dt));
             }
