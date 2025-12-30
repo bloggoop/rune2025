@@ -31,14 +31,30 @@ private:
     using UnitsMsg = autoaim_sys_interfaces::msg::Units;
     // using ImuMsg = sensor_msgs::msg::Imu;
     using SyncPolicy =
-    message_filters::sync_policies::ApproximateTime<UnitsMsg, geometry_msgs::msg::TransformStamped>;
-    rclcpp::Subscription<autoaim_sys_interfaces::msg::Units>::SharedPtr sub_odom_units_;
-    rclcpp::Subscription<geometry_msgs::msg::TransformStamped>::SharedPtr sub_camera2odom_;
+    message_filters::sync_policies::ApproximateTime<UnitsMsg, UnitsMsg, geometry_msgs::msg::TransformStamped>;
     std::fstream csv_file_;
+
+    inline std::array<double, 3> Quaterniond2EulerAngle(const geometry_msgs::msg::Quaternion& q)
+    {
+        // Get armor yaw
+        tf2::Quaternion tf_q;
+        tf2::fromMsg(q, tf_q);
+        double roll, pitch, yaw;
+        tf2::Matrix3x3(tf_q).getRPY(roll, pitch, yaw);
+        return {roll, pitch, yaw};
+    }
+
+    // 转换为[-PI,PI] 　单位:弧度制
+    static inline double std_rad(double angle)
+    {
+        const double result = fmod(angle + M_PI, 2.0 * M_PI);
+        if (result <= 0.0) return result + M_PI;
+        return result - M_PI;
+    }
 
 public:
     message_filters::Subscriber<UnitsMsg> camera_units_sub_{};
-    // message_filters::Subscriber<ImuMsg> imu_data_sub_{};
+    message_filters::Subscriber<UnitsMsg> odom_units_sub_{};
     message_filters::Subscriber<geometry_msgs::msg::TransformStamped> camera2odom_sub_{};
     std::shared_ptr<message_filters::Synchronizer<SyncPolicy>> sync_{};
 
@@ -46,16 +62,19 @@ public:
     : Node("Data2CSV", options)
     {
         RCLCPP_INFO(get_logger(), "Data2csv Node started...");
-        this->declare_parameter<std::string>("save_path", "robotID_data_date.csv");
-        this->declare_parameter<std::string>("sub_odom_units_topic_name", "/recognition_package/autoaim/camera/units");
-        // this->declare_parameter<std::string>("sub_imu_topic_name", "/imu_stm32");
+        this->declare_parameter<std::string>("save_path", "infantry_data_20251222.csv");
+        //CSV saving path's name convention: Robot_Data_YYYYMMDD.csv
+        this->declare_parameter<std::string>("sub_camera_units_topic_name", "/recognition_package/autoaim/camera/units");
+        this->declare_parameter<std::string>("sub_odom_units_topic_name", "/autoaim/odom/units");
         this->declare_parameter<std::string>("sub_camera_2_odom_topic", "/autoaim/transform/camera2odom");
 
         std::string save_path;
+        std::string topic_name_camera_units;
         std::string topic_name_odom_units;
         std::string topic_name_camera2odom;
 
         this->get_parameter("save_path", save_path);
+        this->get_parameter("sub_camera_units_topic_name", topic_name_camera_units);
         this->get_parameter("sub_odom_units_topic_name", topic_name_odom_units);
         this->get_parameter("sub_camera_2_odom_topic", topic_name_camera2odom);
         csv_file_.open(save_path, std::ios::out | std::ios::trunc);
@@ -68,7 +87,29 @@ public:
 
         RCLCPP_INFO(get_logger(), "Start Recording datas to: %s", save_path.c_str());
 
-        csv_file_ << "timestamp, unit_idx, armor_label, translation_x, translation_y, translation_z, rotation_x, rotation_y, rotation_z, rotation_w, p1x, p1y, p2x, p2y, p3x, p3y, p4x, p4y\n";
+        csv_file_ << "timestamp,"
+                      "unit_idx,"
+                      "armor_label,"
+                      "translation_x,"
+                      "translation_y,"
+                      "translation_z,"
+                      "rotation_x,"
+                      "rotation_y,"
+                      "rotation_z,"
+                      "rotation_w,"
+                      "p1x,"
+                      "p1y,"
+                      "p2x,"
+                      "p2y,"
+                      "p3x,"
+                      "p3y,"
+                      "p4x,"
+                      "p4y,"
+                      "yaw,"
+                      "armor_X,"
+                      "armor_Y,"
+                      "armor_Z,"
+                      "\n";
         // RCLCPP_INFO(get_logger(), "1");
         // sub_odom_units_ = create_subscription<autoaim_sys_interfaces::msg::Units>(
         //     topic_name_odom_units,
@@ -78,9 +119,10 @@ public:
         //     topic_name_camera2odom,
         //     10,
         //     std::bind(&Data2CSV::topicCallBack, this, std::placeholders::_1));
-        camera_units_sub_.subscribe(this, topic_name_odom_units);
+        camera_units_sub_.subscribe(this, topic_name_camera_units);
+        odom_units_sub_.subscribe(this, topic_name_odom_units);
         camera2odom_sub_.subscribe(this, topic_name_camera2odom);
-        sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), camera_units_sub_, camera2odom_sub_);
+        sync_ = std::make_shared<message_filters::Synchronizer<SyncPolicy>>(SyncPolicy(10), camera_units_sub_, odom_units_sub_, camera2odom_sub_);
         sync_->registerCallback(&Data2CSV::topicCallBack, this);
     
         
@@ -97,6 +139,7 @@ public:
     }
 
     void topicCallBack(const autoaim_sys_interfaces::msg::Units::ConstSharedPtr& camera_units,
+                       const autoaim_sys_interfaces::msg::Units::ConstSharedPtr& odom_units,
                        const geometry_msgs::msg::TransformStamped::ConstSharedPtr& camera2odom)
     {
         if (!csv_file_.is_open())
@@ -104,8 +147,8 @@ public:
             return;
         }
 
-        auto sec = camera_units->header.stamp.sec;
-        auto nanosec = camera_units->header.stamp.nanosec;
+        long long sec = camera_units->header.stamp.sec;
+        long long nanosec = camera_units->header.stamp.nanosec;
 
             std::vector<double> camera2odom_translation = {
                 camera2odom->transform.translation.x,
@@ -131,8 +174,9 @@ public:
             };
         
             for (const auto& armor : camera_unit.armors)
+            
             {
-                csv_file_ << sec + nanosec * 1e-9 << ", "
+                csv_file_ << (long long) (sec * 1e9 + nanosec) << ", "
                           << unit_id << ", "
                           << armor.label << ", "
                           << camera2odom_translation[0] << ", "
@@ -152,15 +196,24 @@ public:
                     }
                     const auto& point = armor.armor_angle_points.at(point_id);
                     csv_file_ << point;
-                    if (point_id != armor.armor_angle_points.size() - 1)
-                    {
-                        csv_file_ << ", ";
-                    }
+                    csv_file_ << ", ";
                 }
-                csv_file_ << "\n";
+            
+                // csv_file_ << "\n";
             }
-    
+            
+            const auto& odom_unit = odom_units->units.at(unit_id).armors.at(0);
+            const auto& [roll, pitch, yaw] = Quaterniond2EulerAngle(odom_unit.pose.orientation);
+            // const auto& x = camera_armor.pose.position;
+
+            csv_file_ << std_rad(yaw);
+            csv_file_ << ", ";
+            csv_file_ << odom_unit.pose.position.x << ", "
+                      << odom_unit.pose.position.y << ", "
+                      << odom_unit.pose.position.z << ", ";
+            csv_file_ << "\n";
         }
+        
     }
 
 };
