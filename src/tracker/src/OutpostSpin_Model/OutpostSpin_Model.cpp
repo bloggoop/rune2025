@@ -85,6 +85,7 @@ void OutpostSpin_Model::unitsCallback
         (static_cast<rclcpp::Time>(camera_units->header.stamp) - unit_tracker.stamp).seconds());
       unit_tracker.target_status = TargetStatus::LOST;
       unit_tracker.last_yaw = 0;
+      unit_tracker.switch_count = 0;
       unit_tracker.ekf.reset(new EKF(chi_square_threshold));
     }
   }
@@ -141,7 +142,8 @@ void OutpostSpin_Model::unitsCallback
       const auto& o = min_dist_armor->pose.orientation;
       const double armor_alpha = Quaterniond2EulerAngle(o).yaw;
       EKF::VectorX x0;
-      x0 << p.x, 0, p.y, 0, p.z, armor_alpha, 0.0, 0.2765;
+
+      x0 << p.x, 0, p.y, 0, p.z, 0, 0, armor_alpha, 0.0, 0.2765;
       unit_tracker.last_yaw = armor_alpha;
       
       if (!unit_tracker.ekf)
@@ -157,25 +159,13 @@ void OutpostSpin_Model::unitsCallback
       unit_tracker.stamp = odom_units->header.stamp;
       unit_tracker.unit_type = odom_unit.unit_type;
       unit_tracker.armor_size = min_dist_armor->size;
+      unit_tracker.switch_count = 0;
+      unit_tracker.last_z = 0;
       unit_tracker.target_status = TargetStatus::TRACK;
     }
     
     // Kalman Filter
     {
-      // Predict
-      {
-        const auto sampling_time = (static_cast<rclcpp::Time>(odom_units->header.stamp) - unit_tracker.stamp).to_chrono<std::chrono::microseconds>();
-        unit_tracker.stamp = odom_units->header.stamp;
-        const double dt = sampling_time.count() / 1e6; // Unit: second
-
-        const double p_sigma_x = this->get_parameter("outpost_spin_model_process_sigma_x").as_double();
-        const double p_sigma_y = this->get_parameter("outpost_spin_model_process_sigma_y").as_double();
-        const double p_sigma_z = this->get_parameter("outpost_spin_model_process_sigma_z").as_double();
-        const double p_sigma_alpha = this->get_parameter("outpost_spin_model_process_sigma_alpha").as_double();
-        const double p_sigma_r = this->get_parameter("outpost_spin_model_process_sigma_r").as_double();
-        unit_tracker.ekf->updateQ(dt, {p_sigma_x, p_sigma_y, p_sigma_z, p_sigma_alpha, p_sigma_r});
-        unit_tracker.ekf->predict(EKF::Predict(dt));
-      }
       // Get Tracked Armor
       autoaim_sys_interfaces::msg::Armor tracked_odom_armor;
       autoaim_sys_interfaces::msg::Armor tracked_camera_armor;
@@ -201,17 +191,35 @@ void OutpostSpin_Model::unitsCallback
         break;
       }
 
+      // Judge Switch
+      {
+        const double alpha = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
+        const double chisquare = (alpha - unit_tracker.last_yaw) * (alpha - unit_tracker.last_yaw);
+        if (chisquare > 1.44 && unit_tracker.last_yaw > alpha)
+        {
+          unit_tracker.switch_count++;
+          unit_tracker.is_changed = true;
+        }
+        unit_tracker.chi = chisquare;
+      }
+      // Predict
+      {
+        const auto sampling_time = (static_cast<rclcpp::Time>(odom_units->header.stamp) - unit_tracker.stamp).to_chrono<std::chrono::microseconds>();
+        unit_tracker.stamp = odom_units->header.stamp;
+        const double dt = sampling_time.count() / 1e6; // Unit: second
+
+        const double p_sigma_x = this->get_parameter("outpost_spin_model_process_sigma_x").as_double();
+        const double p_sigma_y = this->get_parameter("outpost_spin_model_process_sigma_y").as_double();
+        const double p_sigma_z = this->get_parameter("outpost_spin_model_process_sigma_z").as_double();
+        const double p_sigma_pz = this->get_parameter("outpost_spin_model_process_sigma_pz").as_double();
+        const double p_sigma_alpha = this->get_parameter("outpost_spin_model_process_sigma_alpha").as_double();
+        const double p_sigma_r = this->get_parameter("outpost_spin_model_process_sigma_r").as_double();
+        unit_tracker.ekf->updateQ(dt, {p_sigma_x, p_sigma_y, p_sigma_z, p_sigma_pz, p_sigma_pz, p_sigma_alpha, p_sigma_r});
+        unit_tracker.ekf->predict(EKF::Predict(dt));
+      }
+
       debug_msg_OutpostTracker.observe_yaw = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
 
-      // Judge Switch
-      const double alpha = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
-      const double chisquare = (alpha - unit_tracker.last_yaw) * (alpha - unit_tracker.last_yaw);
-      if (chisquare > 2.25)
-      {
-        unit_tracker.switch_count++;
-      }
-      unit_tracker.last_yaw = alpha;
-      unit_tracker.chi = chisquare;
       // Measure
       {
         const auto& rot = camera2odom_transform->transform.rotation;
@@ -231,19 +239,50 @@ void OutpostSpin_Model::unitsCallback
           op.y,
           op.z,
           Quaterniond2EulerAngle(oo).yaw;
-        unit_tracker.ekf->update(EKF::Measure{}, Z);
-        // RCLCPP_INFO(this->get_logger(), "count: %d", unit_tracker.lkf->ChiSquare_err_count());
+
+        std::vector<int> possible_armor_ids = {0, 1, 2};
+        int best_armor_id = unit_tracker.ekf->findBestArmorId(Z, possible_armor_ids);
+
+        unit_tracker.ekf->update(EKF::Measure{best_armor_id}, Z);
+        unit_tracker.last_yaw = Quaterniond2EulerAngle(oo).yaw;
+        unit_tracker.last_z = op.z;      
+
         //DEBUG
         {
           debug_msg_OutpostTracker.header = odom_units->header;
-          debug_msg_OutpostTracker.observe_theta = alpha;
+          debug_msg_OutpostTracker.observe_theta = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
           auto model = unit_tracker.ekf->Xe();
           auto r = model[EKF::Predict::R];
-          auto z = model[EKF::Predict::Z];
-          auto theta = EKF::matchAlpha(model[EKF::Predict::ALPHA], std_rad(Quaterniond2EulerAngle(oo).yaw));
+          double z;
+
+          if (unit_tracker.switch_count % 3 == 1)
+          {
+            z = model[EKF::Predict::Z] + model[EKF::Predict::pZ_1];
+          }
+          else if (unit_tracker.switch_count % 3 == 2)
+          {
+            z = model[EKF::Predict::Z] + model[EKF::Predict::pZ_2];
+          }
+          else if (unit_tracker.switch_count % 3 == 0)
+          {
+            z = model[EKF::Predict::Z];
+          }
+
+          auto theta = std_rad(model[EKF::Predict::ALPHA] - (unit_tracker.switch_count % 3) * 2.0 * M_PI / 3.0);
           debug_msg_OutpostTracker.observe_x = model[EKF::Predict::X] - r * std::cos(theta);
           debug_msg_OutpostTracker.observe_y = model[EKF::Predict::Y] - r * std::sin(theta);
           debug_msg_OutpostTracker.observe_z = z;
+          debug_msg_OutpostTracker.pz_1 = model[EKF::Predict::pZ_1];
+          debug_msg_OutpostTracker.pz_2 = model[EKF::Predict::pZ_2];
+          debug_msg_OutpostTracker.observe_theta_model_0 = unit_tracker.ekf->Zp_debug[0];
+          debug_msg_OutpostTracker.observe_theta_model_1 = unit_tracker.ekf->Zp_debug[1];
+          debug_msg_OutpostTracker.observe_theta_model_2 = unit_tracker.ekf->Zp_debug[2];
+          debug_msg_OutpostTracker.xp_alpha_debug = unit_tracker.ekf->Xp_alpha_debug;
+          debug_msg_OutpostTracker.chi_square_0 = unit_tracker.ekf->last_chi_square[0];
+          debug_msg_OutpostTracker.chi_square_1 = unit_tracker.ekf->last_chi_square[1];
+          debug_msg_OutpostTracker.chi_square_2 = unit_tracker.ekf->last_chi_square[2];
+          debug_msg_OutpostTracker.id = best_armor_id;
+          debug_msg_OutpostTracker.center_z = model[EKF::Predict::Z];
           pub_debug_msg_OutpostTracker->publish(debug_msg_OutpostTracker);
         }       
       }
@@ -295,17 +334,18 @@ void OutpostSpin_Model::unitsCallback
     tracked_spinning_state_msg.center_dy = Xe[EKF::Predict::dY];
     tracked_spinning_state_msg.center_z  = Xe[EKF::Predict::Z];
     tracked_spinning_state_msg.z1        = Xe[EKF::Predict::Z];
+    tracked_spinning_state_msg.z2        = Xe[EKF::Predict::Z] + Xe[EKF::Predict::pZ_1];
+    tracked_spinning_state_msg.z3        = Xe[EKF::Predict::Z] + Xe[EKF::Predict::pZ_2];
     tracked_spinning_state_msg.theta = std_rad(Xe[EKF::Predict::ALPHA]);
     tracked_spinning_state_msg.dtheta = Xe[EKF::Predict::dALPHA];
     tracked_spinning_state_msg.r1 = Xe[EKF::Predict::R];
     tracked_spinning_state_msg.r2 = Xe[EKF::Predict::R];
     tracked_unit_msg.spinning_state = tracked_spinning_state_msg;
-    tracked_unit_msg.switch_count = unit_tracker.switch_count;
+    tracked_unit_msg.switch_count = best_armor_id;
     tracked_unit_msg.chi = unit_tracker.chi;
   } while(0);
 
   pub_odom_tracked_units_->publish(tracked_units_msg);
-  
 } 
 } // namespace rm::tracker
 

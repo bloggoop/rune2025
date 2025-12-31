@@ -297,9 +297,9 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     if (trackType == "Outpost")
     {
       armor_cnt = 3;
-      armor[0] = getArmor(result.hit_state.theta,                result.hit_state.center_z, result.hit_state.r1, result.now_state.theta);
-      armor[1] = getArmor(result.hit_state.theta + M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta + M_PI * 2 / 3);
-      armor[2] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
+      armor[0] = getArmor(result.hit_state.theta,                result.hit_state.z1, result.hit_state.r1, result.now_state.theta);
+      armor[1] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.z2, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
+      armor[2] = getArmor(result.hit_state.theta + M_PI * 2 / 3, result.hit_state.z3, result.hit_state.r1, result.now_state.theta + M_PI * 2 / 3);        
     }
 
     // TODO: 待查

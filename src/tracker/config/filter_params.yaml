@@ -31,12 +31,13 @@
   ros__parameters:
     debug: false
     outpost_spin_model_chi_square_threshold: 0.1
-    outpost_spin_model_process_sigma_x: 0.00001
-    outpost_spin_model_process_sigma_y: 0.00001
-    outpost_spin_model_process_sigma_z: 0.00001
-    outpost_spin_model_process_sigma_alpha: 0.0001
+    outpost_spin_model_process_sigma_x: 0.0001
+    outpost_spin_model_process_sigma_y: 0.0001
+    outpost_spin_model_process_sigma_z: 0.0002
+    outpost_spin_model_process_sigma_pz: 1.0e-4
+    outpost_spin_model_process_sigma_alpha: 0.05
     outpost_spin_model_process_sigma_r: 0.0001
-    outpost_spin_model_measurement_sigma_x: 0.003
-    outpost_spin_model_measurement_sigma_theta: 0.003
-    outpost_spin_model_measurement_sigma_phi: 0.003
-    outpost_spin_model_measurement_sigma_alpha: 0.003
+    outpost_spin_model_measurement_sigma_r: 0.001
+    outpost_spin_model_measurement_sigma_theta: 0.0001
+    outpost_spin_model_measurement_sigma_phi: 0.0001
+    outpost_spin_model_measurement_sigma_alpha: 0.001
