@@ -85,7 +85,7 @@ void NormalSpinning_Model_pnp::unitsCallback
     }
 
     // Update Params
-    const double chi_square_threshold = this->get_parameter("normal_spinning_model_chi_square_threshold").as_double();
+    const double chi_square_threshold = this->get_parameter("normal_spinning_model_pnp_chi_square_threshold").as_double();
     const double k_base = this->get_parameter("normal_spinning_model_pnp_measurement_k_base").as_double();
     const double k_distance = this->get_parameter("normal_spinning_model_pnp_measurement_k_distance").as_double();
     const double k_angle = this->get_parameter("normal_spinning_model_pnp_measurement_k_angle").as_double();
@@ -97,7 +97,7 @@ void NormalSpinning_Model_pnp::unitsCallback
         camera_info_->k.at(0),                   0.0, camera_info_->k.at(2),
                           0.0, camera_info_->k.at(4), camera_info_->k.at(5),
                           0.0,                   0.0,                   1.0;
-
+    // std::clog << "Camera K: \n" << camera_K << std::endl;
     //camera Distortion Coefficient
     Eigen::Vector<double, 5> distort_coefficient(camera_info_->d.size());
     for (size_t i = 0; i < camera_info_->d.size(); ++ i)
@@ -190,7 +190,7 @@ void NormalSpinning_Model_pnp::unitsCallback
             const double armor_alpha = Quaterniond2EulerAngle(orientation).yaw;
 
             EKF_PNP::VectorX x0;            
-            x0 << position.x, 0.0, position.y, 0.0, position.z, 0.0, 0.1, armor_alpha, 0.25, 0.25;
+            x0 << position.x, 0.0, position.y, 0.0, position.z, 0.0, 0.1, armor_alpha, 0.0, 0.25, 0.25;
             unit_tracker.last_yaw = armor_alpha;
             if (!unit_tracker.ekf_pnp)
             {   
@@ -257,10 +257,11 @@ void NormalSpinning_Model_pnp::unitsCallback
                 Eigen::Matrix<double, 4, 3> armor_points;
                 for (size_t i = 0; i < tracked_camera_armor.object_points.size(); ++ i)
                 {
-                    armor_points(i, 0) = tracked_camera_armor.object_points.at(i).x;
-                    armor_points(i, 1) = tracked_camera_armor.object_points.at(i).y;
-                    armor_points(i, 2) = tracked_camera_armor.object_points.at(i).z;
+                    armor_points(i, 0) = tracked_camera_armor.object_points.at(i).z / 1e3;
+                    armor_points(i, 1) = - tracked_camera_armor.object_points.at(i).x / 1e3;
+                    armor_points(i, 2) = - tracked_camera_armor.object_points.at(i).y / 1e3;
                 }
+                // std::clog << "Armor Points: \n" << armor_points << std::endl;
 
                 Eigen::Matrix<double, 4, 2> image_points;
                 for (size_t i = 0; i < 4; ++ i)
@@ -268,6 +269,7 @@ void NormalSpinning_Model_pnp::unitsCallback
                     image_points(i, 0) = tracked_camera_armor.armor_angle_points.at(i * 2);
                     image_points(i, 1) = tracked_camera_armor.armor_angle_points.at(i * 2 + 1);
                 }
+                // std::clog << "Image Points: \n" << image_points << std::endl;
 
                 unit_tracker.ekf_pnp->updateR(image_points, {rotation_camera2odom.w, rotation_camera2odom.x, rotation_camera2odom.y, rotation_camera2odom.z},
                                              {k_base, k_distance, k_angle});
@@ -278,8 +280,13 @@ void NormalSpinning_Model_pnp::unitsCallback
                     Z(EKF_PNP::Measure::u1 + i * 2) = tracked_camera_armor.armor_angle_points.at(i * 2);
                     Z(EKF_PNP::Measure::v1 + i * 2) = tracked_camera_armor.armor_angle_points.at(i * 2 + 1);
                 }
+                // std::clog << "Z: \n" << Z << std::endl;
 
-                int best_armor_id = unit_tracker.ekf_pnp->findBestArmorId(Z);
+                int best_armor_id = unit_tracker.ekf_pnp->findBestArmorId(Z, camera_K,
+                                                                         armor_points,
+                                                                         distort_coefficient,
+                                                                         camera2odom_rotation,
+                                                                         camera2odom_translation);
                 int best_pair_id = best_armor_id % 2;
                 unit_tracker.ekf_pnp->updateExtrinsics(camera2odom_rotation, camera2odom_translation);
                 unit_tracker.ekf_pnp->update(EKF_PNP::Measure(best_armor_id,
@@ -311,11 +318,11 @@ void NormalSpinning_Model_pnp::unitsCallback
                 unit_tracker.target_status = TargetStatus::LOST;
                 if(!unit_tracker.ekf_pnp)
                 {
-                    unit_tracker.ekf_pnp = std::make_shared<EKF_PNP>(chi_square_threshold, EKF_PNP::VectorX::Zero(), camera_K);
+                    unit_tracker.ekf_pnp = std::make_shared<EKF_PNP>(chi_square_threshold, EKF_PNP::VectorX::Zero());
                 }
                 else
                 {
-                    unit_tracker.ekf_pnp.reset(new EKF_PNP(chi_square_threshold, EKF_PNP::VectorX::Zero(), camera_K));
+                    unit_tracker.ekf_pnp.reset(new EKF_PNP(chi_square_threshold, EKF_PNP::VectorX::Zero()));
                 }
             }
         }

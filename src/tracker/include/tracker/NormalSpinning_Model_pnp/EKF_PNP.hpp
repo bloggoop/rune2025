@@ -157,9 +157,9 @@ public:
         T cos_pitch = T(std::cos(pitch_));
 
         rep103_2_opencv <<
-        T(0),   T(0),   T(1),
-        T(-1),  T(0),   T(0),
-        T(0),   T(-1),  T(0);
+        T(0),   T(-1),  T(0),
+        T(0),   T(0),   T(-1),
+        T(1),   T(0),   T(0);
 
         Rotation_unit_armor <<
           cos_pitch,       T(0), sin_pitch,
@@ -192,9 +192,9 @@ public:
           Eigen::Matrix<T, 3, 1> CV_point = rep103_2_opencv * camera_point;
           
           T Zpoint = CV_point.z();
-          Eigen::Matrix<T, 3, 1> image_points = camera_K_T * CV_point;
-          z0[2 * i] = image_points.x() / Zpoint;
-          z0[2 * i + 1] = image_points.y() / Zpoint;
+          Eigen::Matrix<T, 3, 1> image_points = camera_K_T * (CV_point / Zpoint);
+          z0[2 * i] = image_points.x();
+          z0[2 * i + 1] = image_points.y();
         }
     
     }
@@ -242,12 +242,8 @@ public:
     Eigen::Vector3d camera2odom_translation_;
 public:
 //TODO: Need to change the way of transmitting variabes;
-  EKF_PNP(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero(),
-          const Eigen::Matrix3d& K = Eigen::Matrix3d::Identity(),
-          const Eigen::Vector<double, 5>& dist_coeff = Eigen::Vector<double, 5>::Zero(),
-          const Eigen::Matrix<double, 4, 3>& armor_pts = Eigen::Matrix<double, 4, 3>::Zero())
-  : ChiSquare_thereshold_(ChiSquare_threshold), Xe_(X_init),
-  camera_K_(K), distort_coefficient_(dist_coeff), armor_points_(armor_pts)
+  EKF_PNP(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero())
+  : ChiSquare_thereshold_(ChiSquare_threshold), Xe_(X_init)
   { 
     //X      dX     Y      dY     Z       dZ      pZ      ALPHA dALPHA R1     R2
     Pinit_ <<
@@ -352,7 +348,7 @@ public:
   {
     const auto& [k_base, k_distance, k_angle] = measure_noise;
     MatrixZZ image_R_I = MatrixZZ::Identity();
-    MatrixZZ image_R = k_base * image_R_I;
+    MatrixZZ image_R = k_base * k_base * image_R_I;
     R_ = image_R;
     return R_;
   }
@@ -420,7 +416,11 @@ public:
     return Xe_;
   }
 
-  int findBestArmorId(const VectorZ &Z)
+  int findBestArmorId(const VectorZ &Z, Eigen::Matrix3d& camera_K,
+                      Eigen::Matrix<double, 4, 3>& armor_points,
+                      Eigen::Vector<double, 5>& distort_coefficient,
+                      Eigen::Matrix3d& camera2odom_rotation,
+                      Eigen::Vector3d& camera2odom_translation)
   {
     int best_armor_id = 0;
     std::vector<int> possible_armor_ids = {0, 1, 2, 3};
@@ -439,11 +439,11 @@ public:
 
       EKF_PNP::Measure measure(
         possible_armor_id, 
-        this->camera_K_,
-        this->armor_points_,
-        this->distort_coefficient_,
-        this->camera2odom_rotation_,
-        this->camera2odom_translation_
+        camera_K,
+        armor_points,
+        distort_coefficient,
+        camera2odom_rotation,
+        camera2odom_translation
       );
       measure(Xp_auto_jet, Zp_auto_jet);
 
