@@ -263,6 +263,22 @@ void NormalSpinning_Model_pnp::unitsCallback
                 }
                 // std::clog << "Armor Points: \n" << armor_points << std::endl;
 
+                cv::Mat cv_camera_matrix = cv::Mat(3, 3, CV_64F);
+                for (int r = 0; r < 3; ++ r)
+                {
+                    for (int c = 0; c < 3; ++ c)
+                    {
+                        cv_camera_matrix.at<double>(r, c) = camera_K(r, c);
+                    }
+                }
+
+                cv::Mat cv_distort_coeffs = cv::Mat(camera_info_->d.size(), 1, CV_64F);
+                for (size_t i = 0; i < camera_info_->d.size(); ++ i)
+                {
+                    cv_distort_coeffs.at<double>(0, i) = camera_info_->d.at(i);
+                }   
+
+        
                 Eigen::Matrix<double, 4, 2> image_points;
                 for (size_t i = 0; i < 4; ++ i)
                 {
@@ -270,18 +286,52 @@ void NormalSpinning_Model_pnp::unitsCallback
                     image_points(i, 1) = tracked_camera_armor.armor_angle_points.at(i * 2 + 1);
                 }
                 // std::clog << "Image Points: \n" << image_points << std::endl;
-
+                
+                Eigen::Matrix<double, 4, 2> undistorted_image_points;
+                {
+                    std::vector<cv::Point2f> src_points;
+                    std::vector<cv::Point2f> dst_points;
+                    for (size_t i = 0; i < 4; ++ i)
+                    {
+                        src_points.emplace_back(
+                            static_cast<float>(image_points(i, 0)),
+                            static_cast<float>(image_points(i, 1))
+                        );
+                    }
+                    cv::undistortPoints(
+                        src_points,
+                        dst_points,
+                        cv_camera_matrix,
+                        cv_distort_coeffs,
+                        cv::noArray(),
+                        cv_camera_matrix
+                    );
+                    for (size_t i = 0; i < 4; ++ i)
+                    {
+                        undistorted_image_points(i, 0) = static_cast<double>(dst_points.at(i).x);
+                        undistorted_image_points(i, 1) = static_cast<double>(dst_points.at(i).y);
+                    }
+                }
+                // std::clog << "Undistorted Image Points: \n" << und
                 unit_tracker.ekf_pnp->updateR(image_points, {rotation_camera2odom.w, rotation_camera2odom.x, rotation_camera2odom.y, rotation_camera2odom.z},
                                              {k_base, k_distance, k_angle});
                 
+                // EKF_PNP::VectorZ Z;
+                // for (size_t i = 0; i < 4; ++ i)
+                // {
+                //     Z(EKF_PNP::Measure::u1 + i * 2) = tracked_camera_armor.armor_angle_points.at(i * 2);
+                //     Z(EKF_PNP::Measure::v1 + i * 2) = tracked_camera_armor.armor_angle_points.at(i * 2 + 1);
+                // }
+                // std::clog << "Z: \n" << Z << std::endl;
+
                 EKF_PNP::VectorZ Z;
                 for (size_t i = 0; i < 4; ++ i)
                 {
-                    Z(EKF_PNP::Measure::u1 + i * 2) = tracked_camera_armor.armor_angle_points.at(i * 2);
-                    Z(EKF_PNP::Measure::v1 + i * 2) = tracked_camera_armor.armor_angle_points.at(i * 2 + 1);
+                    Z(EKF_PNP::Measure::u1 + i * 2) = undistorted_image_points(i, 0);
+                    Z(EKF_PNP::Measure::v1 + i * 2) = undistorted_image_points(i, 1);
                 }
-                // std::clog << "Z: \n" << Z << std::endl;
-
+                std::clog << "Undistorted Z: \n" << Z << std::endl;
+                
                 int best_armor_id = unit_tracker.ekf_pnp->findBestArmorId(Z, camera_K,
                                                                          armor_points,
                                                                          distort_coefficient,

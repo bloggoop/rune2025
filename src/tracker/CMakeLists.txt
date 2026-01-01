@@ -17,6 +17,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # find dependencies
 find_package(ament_cmake_auto REQUIRED)
 find_package(Ceres REQUIRED)
+find_package(OpenCV 4.5.4 REQUIRED)
 # uncomment the following section in order to fill in
 # further dependencies manually.
 # find_package(<dependency> REQUIRED)
@@ -47,7 +48,7 @@ rclcpp_components_register_node(OutpostSpin_Model
 # Normal Spinning Model PnP
 ament_auto_add_library(NormalSpinning_Model_pnp SHARED
         DIRECTORY src/NormalSpinning_Model_pnp)
-target_link_libraries(NormalSpinning_Model_pnp Ceres::ceres)
+target_link_libraries(NormalSpinning_Model_pnp Ceres::ceres  ${OpenCV_LIBS})
 rclcpp_components_register_node(NormalSpinning_Model_pnp
         PLUGIN rm::tracker::NormalSpinning_Model_pnp
         EXECUTABLE NormalSpinning_Model_pnp_module)

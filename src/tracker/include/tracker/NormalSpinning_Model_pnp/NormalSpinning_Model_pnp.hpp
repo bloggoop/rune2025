@@ -25,6 +25,8 @@
 #include <chrono>
 #include <random>
 
+//Opencv
+#include <opencv2/opencv.hpp>
 // Eigen
 #include <tf2_eigen/tf2_eigen.hpp>
 
