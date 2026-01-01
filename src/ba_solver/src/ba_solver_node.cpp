@@ -192,9 +192,14 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
         obj_pts.emplace_back(pt.x, pt.y, pt.z);
       }
       std::vector<cv::Point2f> img_pts;
-      for (size_t i = 0; i + 1 < camera_armor.armor_angle_points.size(); i += 2) 
+      // for (size_t i = 0; i + 1 < camera_armor.armor_angle_points.size(); i += 2) 
+      // {
+      // img_pts.emplace_back(camera_armor.armor_angle_points[i],camera_armor.armor_angle_points[i + 1]);
+      // }
+      // Need test
+      for (const auto& pt : camera_armor.norm_image_points)
       {
-      img_pts.emplace_back(camera_armor.armor_angle_points[i],camera_armor.armor_angle_points[i + 1]);
+        img_pts.emplace_back(-pt.y, -pt.z);
       }
 
       Eigen::Matrix3d K;
@@ -204,7 +209,7 @@ void BaSolver::unitsCallback(const autoaim_sys_interfaces::msg::Units::ConstShar
       
       if(armor_roll < 15)
       {
-      R_ros = pnp_solver_-> solveBa(camera_armor,t,R_ros,camera_to_imu_,obj_pts,img_pts,K) ;
+      R_ros = pnp_solver_-> solveBa(camera_armor,t,R_ros,camera_to_imu_,obj_pts,img_pts,Eigen::Matrix3d::Identity()); ;
       }
       cv::Mat R_again_cv(3, 3, CV_64F);
       R_again_cv = utils::eigenToCv(R_ros);
