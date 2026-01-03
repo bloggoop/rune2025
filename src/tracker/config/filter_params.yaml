@@ -51,6 +51,6 @@
     normal_spinning_model_pnp_process_sigma_pz: 0.0001
     normal_spinning_model_pnp_process_sigma_alpha: 0.05
     normal_spinning_model_pnp_process_sigma_r: 0.00001
-    normal_spinning_model_pnp_measurement_k_base: 0.001
+    normal_spinning_model_pnp_measurement_k_base: 0.002
     normal_spinning_model_pnp_measurement_k_distance: 0.001
     normal_spinning_model_pnp_measurement_k_angle: 0.001

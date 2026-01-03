@@ -330,7 +330,7 @@ void NormalSpinning_Model_pnp::unitsCallback
                     Z(EKF_PNP::Measure::u1 + i * 2) = undistorted_image_points(i, 0);
                     Z(EKF_PNP::Measure::v1 + i * 2) = undistorted_image_points(i, 1);
                 }
-                std::clog << "Undistorted Z: \n" << Z << std::endl;
+                // std::clog << "Undistorted Z: \n" << Z << std::endl;
                 
                 int best_armor_id = unit_tracker.ekf_pnp->findBestArmorId(Z, camera_K,
                                                                          armor_points,
@@ -345,6 +345,33 @@ void NormalSpinning_Model_pnp::unitsCallback
                                              distort_coefficient,
                                              camera2odom_rotation,
                                              camera2odom_translation), Z);
+
+                // auto Xe = unit_tracker.ekf_pnp->Xe();
+
+                // Eigen::Vector3d predicted_position;
+                // predicted_position << Xe[EKF_PNP::Predict::X], Xe[EKF_PNP::Predict::Y], Xe[EKF_PNP::Predict::Z];
+                
+                // Eigen::Vector3d predicted_position_camera;
+                // predicted_position_camera = camera2odom_rotation.transpose() * (predicted_position - camera2odom_translation);
+
+                // if (predicted_position_camera.x() < 0.5)
+                // {
+                //     RCLCPP_WARN(this->get_logger(), "Predicted x in Camera Frame is negative, reset EKF.", predicted_position_camera.x());
+                    
+                //     const auto& pnp_position = tracked_odom_armor.pose.position;
+
+                //     Xe[EKF_PNP::Predict::X] = pnp_position.x;
+                //     Xe[EKF_PNP::Predict::Y] = pnp_position.y;
+                //     Xe[EKF_PNP::Predict::Z] = pnp_position.z;
+
+                //     Xe[EKF_PNP::Predict::dX] = 0.0;
+                //     Xe[EKF_PNP::Predict::dY] = 0.0;
+                //     Xe[EKF_PNP::Predict::dZ] = 0.0;
+                //     Xe[EKF_PNP::Predict::dALPHA] = 0.0;
+                //     std::clog << "Reset to PnP Position: " << pnp_position.x << ", " << pnp_position.y << ", " << pnp_position.z << std::endl;
+                //     unit_tracker.ekf_pnp.reset(new EKF_PNP(chi_square_threshold, Xe));
+                   
+                // }
                 
                 unit_tracker.switch_count = best_armor_id;
                 unit_tracker.last_yaw = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);

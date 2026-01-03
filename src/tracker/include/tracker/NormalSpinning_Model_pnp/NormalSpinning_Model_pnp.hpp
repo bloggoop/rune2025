@@ -119,7 +119,7 @@ private:
     std::string SubCameraInfo_topicname_ = "/camera/front/camera_info";
     std::string SubRecognition_camera_topicname_ = "/recognition_package/autoaim/camera/units";
     std::string SubCamera2Odom_topicname_ = "/autoaim/transform/camera2odom";
-    std::string SubOdomUnits_topicname_   = "/ba/odom/units";
+    std::string SubOdomUnits_topicname_   = "/autoaim/odom/units";
 
     // Sync
     using UnitsMsg = autoaim_sys_interfaces::msg::Units;

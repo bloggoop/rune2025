@@ -404,9 +404,39 @@ public:
 
     EKF_PNP::VectorZ errZ = after_process_Z - Zp_;
   
+    VectorX delta_Xe = K_ * errZ;
+    VectorX Xe_step = Xp_ + delta_Xe;
 
-    Xe_ = Xp_ + K_ * (errZ);
+    double step = 1.0;
+    Eigen::Vector3d position_odom = Eigen::Vector3d(Xe_step[Predict::X], Xe_step[Predict::Y], Xe_step[Predict::Z]);
+    Eigen::Vector3d position_camera = camera2odom_rotation_.transpose() * (position_odom - camera2odom_translation_);
+
+    const double SAFE_X_MIN = 0.8;
+    if (position_camera[0] < SAFE_X_MIN)
+    {
+      Eigen::Vector3d position_xp_odom = Eigen::Vector3d(Xp_[Predict::X], Xp_[Predict::Y], Xp_[Predict::Z]);
+      Eigen::Vector3d position_xp_camera = camera2odom_rotation_.transpose() * (position_xp_odom - camera2odom_translation_);
+      if (position_xp_camera[0] > SAFE_X_MIN)
+      {
+        double ratio = (SAFE_X_MIN - position_xp_camera[0]) / (position_camera[0] - position_xp_camera[0]);
+        step = 1.0 - ratio;
+        step = std::clamp(step, 0.0, 1.0);
+        std::clog << "EKF step adjusted: " << step << std::endl;
+      }
+      else
+      {
+        step = 0.0;
+        std::clog << "EKF step adjusted to zero." << std::endl;
+      }
+    }
+
+    Xe_ = Xp_ + step * delta_Xe;
     P_ = (MatrixXX::Identity() - K_ * H_) * P_;
+
+    if (step < 1.0)
+    {
+      P_ = P_ * 1.1;
+    }
 
     if (!isnormal())
     {
