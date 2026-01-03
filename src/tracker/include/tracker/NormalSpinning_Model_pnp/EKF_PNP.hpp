@@ -416,6 +416,14 @@ public:
     {
       Eigen::Vector3d position_xp_odom = Eigen::Vector3d(Xp_[Predict::X], Xp_[Predict::Y], Xp_[Predict::Z]);
       Eigen::Vector3d position_xp_camera = camera2odom_rotation_.transpose() * (position_xp_odom - camera2odom_translation_);
+      std::clog << "after_process_Z " << after_process_Z.transpose() << std::endl;
+      std::clog << "errZ " << errZ.transpose() << std::endl;
+      std::clog << "Zp_ " << Zp_.transpose() << std::endl;
+      std::clog << "camera_position: " << position_camera[0] << " " << position_camera[1] << " " << position_camera[2] << std::endl;
+      std::clog << "P_" << P_ << "K" << K_ <<std::endl;
+      std::clog << "delta_Xe" << delta_Xe << std::endl;
+
+
       if (position_xp_camera[0] > SAFE_X_MIN)
       {
         double ratio = (SAFE_X_MIN - position_xp_camera[0]) / (position_camera[0] - position_xp_camera[0]);
@@ -429,14 +437,18 @@ public:
         std::clog << "EKF step adjusted to zero." << std::endl;
       }
     }
-
+    // # I_minus_KH = I - K @ getZ_Hs
+    // # P_est = I_minus_KH @ P_hat @ I_minus_KH.T + K @ R2 @ K.T
     Xe_ = Xp_ + step * delta_Xe;
-    P_ = (MatrixXX::Identity() - K_ * H_) * P_;
+    auto I_minus_KH = MatrixXX::Identity() - K_ * H_;
+    P_ = I_minus_KH * P_ * I_minus_KH.transpose() + K_ * R_ * K_.transpose();
+   
+    // P_ = (MatrixXX::Identity() - K_ * H_) * P_;
 
-    if (step < 1.0)
-    {
-      P_ = P_ * 1.1;
-    }
+    // if (step < 1.0)
+    // {
+    //   P_ = P_ * 1.1;
+    // }
 
     if (!isnormal())
     {
