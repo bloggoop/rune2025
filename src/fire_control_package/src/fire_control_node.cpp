@@ -302,43 +302,45 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       armor[2] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
     }
 
-    // TODO: 待查
-    // 该功能存在问题, 暂时注释掉
-    // if (result.hit_state.dtheta > M_PI)  // 如果转速很高, 考虑使用转向本车的装甲板
-    // {
-    //   for (int armor_id = 0; armor_id < armor_cnt; ++armor_id)
-    //   {
-    //     Eigen::Vector2d odom_2_center(result.hit_state.center_x, result.hit_state.center_y);
-    //     const Eigen::Vector2d odom_2_armor(armor[armor_id][0], armor[armor_id][1]);
-    //     Eigen::Vector2d armor_2_center = (odom_2_center - odom_2_armor).normalized();
-    //     odom_2_center.normalize();
-    //     armor_2_center.normalize();
+    /*
+      TODO: 待查, 该功能存在问题, 暂时注释掉
+      if (result.hit_state.dtheta > M_PI)  // 如果转速很高, 考虑使用转向本车的装甲板
+      {
+        for (int armor_id = 0; armor_id < armor_cnt; ++armor_id)
+        {
+          Eigen::Vector2d odom_2_center(result.hit_state.center_x, result.hit_state.center_y);
+          const Eigen::Vector2d odom_2_armor(armor[armor_id][0], armor[armor_id][1]);
+          Eigen::Vector2d armor_2_center = (odom_2_center - odom_2_armor).normalized();
+          odom_2_center.normalize();
+          armor_2_center.normalize();
 
-    //     const double dot = odom_2_center.dot(armor_2_center);
-    //     const double cross = odom_2_center[0] * armor_2_center[1] - odom_2_center[1] * armor_2_center[0];
+          const double dot = odom_2_center.dot(armor_2_center);
+          const double cross = odom_2_center[0] * armor_2_center[1] - odom_2_center[1] * armor_2_center[0];
 
-    //     if (dot < 0) continue;
+          if (dot < 0) continue;
 
-    //     const double allow_angle_range = deg2rad(55);
-    //     const double sin_allow_angle_range = std::sin(allow_angle_range);
-    //     if (result.hit_state.dtheta > 0)
-    //     {
-    //       if (-1 <= cross && cross <= sin_allow_angle_range)
-    //       {
-    //         armor_aim_idx = armor_id;
-    //         break;
-    //       }
-    //     }
-    //     else
-    //     {
-    //       if (-sin_allow_angle_range <= cross && cross <= 1)
-    //       {
-    //         armor_aim_idx = armor_id;
-    //         break;
-    //       }
-    //     }
-    //   }
-    // }
+          const double allow_angle_range = deg2rad(55);
+          const double sin_allow_angle_range = std::sin(allow_angle_range);
+          if (result.hit_state.dtheta > 0)
+          {
+            if (-1 <= cross && cross <= sin_allow_angle_range)
+            {
+              armor_aim_idx = armor_id;
+              break;
+            }
+          }
+          else
+          {
+            if (-sin_allow_angle_range <= cross && cross <= 1)
+            {
+              armor_aim_idx = armor_id;
+              break;
+            }
+          }
+        }
+      }
+    */
+    
     if (/* result.hit_state.dtheta < M_PI ||  */armor_aim_idx == -1)
     {  // 转速很慢或者匹配不到转过来的装甲板
       double min_dist = std::numeric_limits<double>::infinity();
@@ -460,8 +462,6 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
 }
 FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
 {
-  // RCLCPP_INFO(this->get_logger(), "shit1");
-  // RCLCPP_INFO(this->get_logger(), "bullet params : %lf,%lf,%lf,%lf,%lf,%lf", bullet_params.bullet_v, bullet_params.bullet_m, bullet_params.bullet_r, bullet_params.rho, bullet_params.g, bullet_params.mu);
   // Protect
   if (!rune_target_status_.is_tracked) return RuneResultUnit();
   
@@ -488,7 +488,6 @@ FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
   result.aim_pitch = calcresult_rune->theta;
   result.is_ok = true;
 
-  // RCLCPP_INFO(this->get_logger(), "shit3");
   return result;
 }
 
@@ -574,7 +573,6 @@ void FireControlNode::controlGimbalCallback()
     // 打符手动开火
     fire_command = FireCommand::CEASE_FIRE;
 
-    // send_packet.shoot_frequency = static_cast<uint8_t>(4);
     send_packet.yaw_speed = 0.0;
 
     target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
@@ -672,7 +670,7 @@ void FireControlNode::controlGimbalCallback()
 
 void FireControlNode::feelGimbalCallback()
 {
-  // Remove
+  // Remove timeout units
   if ((now() - left_camera_units_.header.stamp).seconds() > 1.0)
   {
     left_camera_units_ = autoaim_sys_interfaces::msg::Units{};
@@ -745,19 +743,16 @@ void FireControlNode::feelGimbalCallback()
     {
       units = left_camera_units_;
       yaw_offset = M_PI / 2.0;
-      // RCLCPP_INFO(get_logger(), "left");
     }
     else if (!is_units_empty(right_camera_units_))
     {
       units = right_camera_units_;
       yaw_offset = -M_PI / 2.0;
-      // RCLCPP_INFO(get_logger(), "right");
     }
     else if (!is_units_empty(back_camera_units_))
     {
       units = back_camera_units_;
       yaw_offset = M_PI;
-      // RCLCPP_INFO(get_logger(), "back");
     }
     else
     {
@@ -964,18 +959,6 @@ void FireControlNode::tracked_linear_unitsCallback(
     const auto &nows = (*tracked_units).tracked_units.at(unit_id);
     if(lasts.chi_square_count != nows.chi_square_count)
     {
-      // Read last
-      // RCLCPP_INFO(this->get_logger(), "Size1: %ld", linear_chi_change_time_.at(unit_id).size());
-      // if (!linear_chi_change_time_.at(unit_id).empty())
-      // {
-      //   const auto& last_stamp = *linear_chi_change_time_.at(unit_id).end();
-      //   // 剔除异常值
-      //   const double min_switch_time = this->get_parameter("min_switch_time").as_double();
-      //   if ((nows.header.stamp.nanosec - last_stamp.nanoseconds())*1e-9 < min_switch_time)
-      //   {
-      //     continue;
-      //   }
-      // }
       linear_chi_change_time_.at(unit_id).push_back(nows.header.stamp);
     }
   }
@@ -1016,7 +999,7 @@ FireControlNode::EulerAngle FireControlNode::Quaterniond2EulerAngle(const Eigen:
 
 FireControlNode::EulerAngle FireControlNode::getGimbalEulerAngle()
 {
-  try  // 构造相机坐标系到惯性坐标系的旋转矩阵
+  try
   {
     using std::chrono::operator""ms;
     const geometry_msgs::msg::TransformStamped odom2gimbal_transform =
@@ -1029,14 +1012,14 @@ FireControlNode::EulerAngle FireControlNode::getGimbalEulerAngle()
   catch (const tf2::TransformException & ex)
   {
     RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
-    return {0.0, -INFINITY, INFINITY};  // for safety
+    return {0.0, -INFINITY, INFINITY};
   }
   catch (...)
   {
     RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
-    return {0.0, -INFINITY, INFINITY};  // for safety
+    return {0.0, -INFINITY, INFINITY};
   }
-  return {0.0, -INFINITY, INFINITY};  // for safety
+  return {0.0, -INFINITY, INFINITY};
 }
 
 double FireControlNode::getGimbalDist(const rm_msg::TrackedUnit & tracked_unit)
@@ -1350,21 +1333,24 @@ void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResu
 
 void FireControlNode::getTargetState4SpinningModel(EulerAngle& target_gimbal, const FireControlNode::SpinResultUnit& spinning_target)
 {
-  //失败版轨迹规划，有问题的代码，先不对他进行修改
-  // double aim_armor_yaw{};
-  // if(shoot_params_.is_trajectory)
-  // {
-  //   const auto spinning_trajectory_target = get_yaw(this->now()); // TODO: 有问题
-  //   target_gimbal_orientation.pitch = spinning_trajectory_target.aim_pitch;
-  //   target_gimbal_orientation.yaw = spinning_trajectory_target.aim_yaw;
-  //   aim_armor_yaw = spinning_trajectory_target.aim_yaw;
-  // }
-  // else
-  // {
-  //   target_gimbal_orientation.pitch = spinning_target.aim_pitch;
-  //   target_gimbal_orientation.yaw = spinning_target.aim_yaw;
-  //   aim_armor_yaw = spinning_target.aim_yaw;
-  // }
+  /*
+    失败版轨迹规划，有问题的代码，先不对他进行修改
+    double aim_armor_yaw{};
+    if(shoot_params_.is_trajectory)
+    {
+      const auto spinning_trajectory_target = get_yaw(this->now()); // TODO: 有问题
+      target_gimbal_orientation.pitch = spinning_trajectory_target.aim_pitch;
+      target_gimbal_orientation.yaw = spinning_trajectory_target.aim_yaw;
+      aim_armor_yaw = spinning_trajectory_target.aim_yaw;
+    }
+    else
+    {
+      target_gimbal_orientation.pitch = spinning_target.aim_pitch;
+      target_gimbal_orientation.yaw = spinning_target.aim_yaw;
+      aim_armor_yaw = spinning_target.aim_yaw;
+    }
+  */
+  
   const double aim_center_yaw = std::atan2(
     spinning_target.aim_armor_hit_state.center_y,
     spinning_target.aim_armor_hit_state.center_x);
