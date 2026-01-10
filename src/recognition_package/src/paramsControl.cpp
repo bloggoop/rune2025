@@ -35,6 +35,7 @@ RecognitionNode::declareParams()
       {"debug",               P(false)},
       {"src",                 P(false)},
       {"rec",                 P(false)},
+      {"thr",                 P(false)},
       {"classifier_input",    P(false)},
       {"lightbar_area",       P(false)},
       {"lightbar_fit_degree", P(false)},
@@ -81,6 +82,7 @@ RecognitionNode::declareParams()
       {"pub_armors_topic_name",                 P("")},
       {"pub_debug_src_topic_name",              P("")},
       {"pub_debug_rec_topic_name",              P("")},
+      {"pub_debug_thr_topic_name",              P("")},
       {"pub_debug_classifier_input_topic_name", P("")},
       {"pub_debug_expense_topic_name",          P("")}
     };
@@ -99,6 +101,7 @@ RecognitionNode::loadParams()
   debug_                                  = get_parameter("debug.debug").as_bool();
   debug_params_.src                       = get_parameter("debug.src").as_bool();
   debug_params_.rec                       = get_parameter("debug.rec").as_bool();
+  debug_params_.thr                       = get_parameter("debug.thr").as_bool();
   debug_params_.classifier_input          = get_parameter("debug.classifier_input").as_bool();
   debug_params_.lightbar_area             = get_parameter("debug.lightbar_area").as_bool();
   debug_params_.lightbar_fit_degree       = get_parameter("debug.lightbar_fit_degree").as_bool();
@@ -199,6 +202,7 @@ RecognitionNode::loadParams()
     pub_armors_topic_name_                  = get_parameter("pub_armors_topic_name").as_string();
     pub_debug_src_topic_name_               = get_parameter("pub_debug_src_topic_name").as_string();
     pub_debug_rec_topic_name_               = get_parameter("pub_debug_rec_topic_name").as_string();
+    pub_debug_thr_topic_name_               = get_parameter("pub_debug_thr_topic_name").as_string();
     pub_debug_classifier_input_topic_name_  = get_parameter("pub_debug_classifier_input_topic_name").as_string();
     pub_debug_expense_topic_name_           = get_parameter("pub_debug_expense_topic_name").as_string();
 }

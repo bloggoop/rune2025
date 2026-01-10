@@ -106,6 +106,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
       10);
     debug_src_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_src_topic_name_);
     debug_rec_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_rec_topic_name_);
+    debug_thr_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_thr_topic_name_);
     debug_classifier_input_pub_ = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_classifier_input_topic_name_);
     RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher over.");
   }
@@ -116,6 +117,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
     pub_debug_expense_.reset();
     debug_src_image_pub_.shutdown();
     debug_rec_image_pub_.shutdown();
+    debug_thr_image_pub_.shutdown();
     debug_classifier_input_pub_.shutdown();
     RCLCPP_INFO(this->get_logger(), "Clean Debug mode subscription and publisher over.");
   }
@@ -226,6 +228,12 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   {
     debug_expense_.debug += compute_expense([&](){
       *debug_img_ = src_image_->clone();
+    });
+  }
+  if (UNLIKELY(debug_params_.thr && debug_))
+  {
+    debug_expense_.debug += compute_expense([&](){
+      debug_thr_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "mono8", *binary_img_).toImageMsg());
     });
   }
 
