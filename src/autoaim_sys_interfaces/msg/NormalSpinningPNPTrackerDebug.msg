@@ -15,3 +15,7 @@ float64 chi_square_0
 float64 chi_square_1
 float64 chi_square_2
 float64 chi_square_3
+float64 camera_k0
+float64 camera_k2
+float64 camera_k4
+float64 camera_k5

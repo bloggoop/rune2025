@@ -30,6 +30,9 @@
 // Eigen
 #include <tf2_eigen/tf2_eigen.hpp>
 
+//OPencv
+#include <opencv2/opencv.hpp>
+
 // ROS2 .h
 #include <rclcpp/rclcpp.hpp>
 #include <message_filters/subscriber.h>

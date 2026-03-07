@@ -106,6 +106,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
       10);
     debug_src_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_src_topic_name_);
     debug_rec_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_rec_topic_name_);
+    debug_thr_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_thr_topic_name_);
     debug_classifier_input_pub_ = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_classifier_input_topic_name_);
     RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher over.");
   }
@@ -116,6 +117,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
     pub_debug_expense_.reset();
     debug_src_image_pub_.shutdown();
     debug_rec_image_pub_.shutdown();
+    debug_thr_image_pub_.shutdown();
     debug_classifier_input_pub_.shutdown();
     RCLCPP_INFO(this->get_logger(), "Clean Debug mode subscription and publisher over.");
   }
@@ -179,7 +181,7 @@ void RecognitionNode::detect(
 
   debug_expense_.threshold = compute_expense([&](){
     cv::threshold(
-      *gray_img_, *binary_img_,
+      *bayer_image_, *binary_img_,
       params_.binarization_threshold_min, 255, cv::THRESH_BINARY);
   });
 
@@ -206,8 +208,12 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   debug_expense_.debug = std::chrono::microseconds::zero();
 
   // 将 ROS2 sensor_msgs::msg::Image message 转换为 cv::Mat
-  *src_image_ = cv_bridge::toCvShare(image_msg, "bgr8")->image;
+  *bayer_image_ = cv_bridge::toCvShare(image_msg, "mono8")->image;
+  auto t1 = this->now();
+  cv::cvtColor(cv_bridge::toCvCopy(image_msg, image_msg->encoding)->image, *src_image_, cv::COLOR_BayerBG2BGR); 
+  auto t2 = this->now();
 
+  // RCLCPP_INFO(get_logger(), "%lf ms", (t2-t1).seconds() * 1e3);
   // Publish Recognition image
   if (UNLIKELY(debug_params_.rec && debug_))
   {
@@ -220,6 +226,12 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   {
     debug_expense_.debug += compute_expense([&](){
       debug_src_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *src_image_).toImageMsg());
+    });
+  }
+  if (UNLIKELY(debug_params_.thr && debug_))
+  {
+    debug_expense_.debug += compute_expense([&](){
+      debug_thr_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "mono8", *binary_img_).toImageMsg());
     });
   }
   if (UNLIKELY(debug_params_.rec && debug_))
@@ -303,6 +315,19 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
     }
     armor_msg.l_angle          = armor.l_angle;
     armor_msg.r_angle          = armor.r_angle;
+
+    armor_msg.left_light_bar.center_x = armor.left_lightbar.center.x;
+    armor_msg.left_light_bar.center_y = armor.left_lightbar.center.y;
+    armor_msg.left_light_bar.angle = deg2rad(armor.left_lightbar.angle);
+    armor_msg.left_light_bar.height = armor.left_lightbar.size.height;
+    armor_msg.left_light_bar.width = armor.left_lightbar.size.width;
+
+    armor_msg.right_light_bar.center_x = armor.right_lightbar.center.x;
+    armor_msg.right_light_bar.center_y = armor.right_lightbar.center.y;
+    armor_msg.right_light_bar.angle = deg2rad(armor.right_lightbar.angle);
+    armor_msg.right_light_bar.height = armor.right_lightbar.size.height;
+    armor_msg.right_light_bar.width = armor.right_lightbar.size.width;
+
     armor_msg.label            = armor.armor_label;
     armor_msg.size             = ArmorSize::SMALL == armor.armor_size ? "Small" : "Big";
     armor_msg.pose.position.x  = t_vec_REP103.at<double>(0) / 1.0e3;

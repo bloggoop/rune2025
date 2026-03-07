@@ -216,6 +216,12 @@ public:
     double k_base;
     double k_distance;
     double k_angle;
+
+    double k_x;
+    double k_y;
+    double k_theta;
+    double k_height;
+    double k;
   };
 
   private:
@@ -232,6 +238,7 @@ public:
     MatrixXX Pinit_ = MatrixXX::Identity(); // Init_State_Covariance
     MatrixXX Q_     = MatrixXX::Identity(); // Predict_Process_Covariance
     MatrixZZ R_     = MatrixZZ::Identity(); // Measurement_Process_Covariance
+    VectorZ errZ_ = VectorZ::Zero();
     std::vector<MatrixZZ> Rs_;              // Measurement_Process_Covariances
     MatrixXZ K_     = MatrixXZ::Zero();     // Kalman_Gain
     VectorZ  Zp_    = VectorZ::Zero();      // Z_predict
@@ -241,6 +248,10 @@ public:
     Eigen::Matrix3d camera2odom_rotation_;
     Eigen::Vector3d camera2odom_translation_;
 public:
+  VectorZ getErrZ() const
+  {
+    return errZ_;
+  }
 //TODO: Need to change the way of transmitting variabes;
   EKF_PNP(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero())
   : ChiSquare_thereshold_(ChiSquare_threshold), Xe_(X_init)
@@ -344,29 +355,115 @@ public:
     return Xp_;
   }
 
-  MatrixZZ updateR(Eigen::Matrix<double, 4, 2> image_point, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
+  
+  MatrixZZ updateR(MeasureNoise measure_noise, autoaim_sys_interfaces::msg::RotatedRect &left_lightbar, autoaim_sys_interfaces::msg::RotatedRect &right_lightbar)
   {
-    const auto& [k_base, k_distance, k_angle] = measure_noise;
-    MatrixZZ image_R_I = MatrixZZ::Identity();
-    MatrixZZ image_R = k_base * k_base * image_R_I;
-    R_ = image_R;
+    const auto& [k_base, k_distance, k_angle, sigma_x, sigma_y, sigma_theta, sigma_h, sigma_k] = measure_noise;
+
+    const double left_lightbar_x = left_lightbar.center_x;
+    const double left_lightbar_y = left_lightbar.center_y;
+    const double left_lightbar_theta = left_lightbar.angle;
+    const double left_lightbar_h = left_lightbar.height;
+    const double left_lightbar_w = left_lightbar.width;
+
+    const double right_lightbar_x = right_lightbar.center_x;
+    const double right_lightbar_y = right_lightbar.center_y;
+    const double right_lightbar_theta = right_lightbar.angle;
+    const double right_lightbar_h = right_lightbar.height;  
+    const double right_lightbar_w = right_lightbar.width;
+
+    const double cos_theta_l = std::cos(left_lightbar_theta);
+    const double sin_theta_l = std::cos(left_lightbar_theta);
+    const double cos_theta_r = std::cos(left_lightbar_theta);
+    const double sin_theta_r = std::sin(left_lightbar_theta);
+    const double cos_theta_l_2 = cos_theta_l * cos_theta_l;
+    const double sin_theta_l_2 = sin_theta_l * sin_theta_l;
+    const double cos_theta_r_2 = cos_theta_r * cos_theta_r;
+    const double sin_theta_r_2 = sin_theta_r * sin_theta_r;
+
+    const double area_l_inverse = 1.0 / (left_lightbar_h * left_lightbar_w);
+    const double area_r_inverse = 1.0 / (right_lightbar_h * right_lightbar_w);
+    
+    const double h_l_2 = left_lightbar_h * left_lightbar_h;
+    const double h_r_2 = right_lightbar_h * right_lightbar_h;
+    const double sigma_theta_2 = sigma_theta * sigma_theta;
+    const double sigma_h_2 = sigma_h * sigma_h;
+    const double sigma_x_2 = sigma_x * sigma_x;
+    const double sigma_y_2 = sigma_y * sigma_y;
+
+    const double sigma_1 = h_l_2 * (sigma_theta_2 + sigma_k / area_l_inverse)  * 0.25;
+    const double sigma_2 = (sigma_h_2 + sigma_k / area_l_inverse)  * 0.25;
+    const double sigma_3 = sigma_k / area_l_inverse;
+
+    const double sigma_4 = h_r_2 * (sigma_theta_2 + sigma_k / area_r_inverse)  * 0.25;
+    const double sigma_5 = (sigma_h_2 + sigma_k / area_r_inverse)  * 0.25;
+    const double sigma_6 = sigma_k / area_r_inverse;
+
+    const double R00 = sigma_1 * cos_theta_l_2 + sigma_x_2 + sigma_2 * sin_theta_l_2 + sigma_3;
+    const double R01 = (sigma_1 - sigma_2) * sin_theta_l * cos_theta_l;
+    const double R06 = -sigma_1 * cos_theta_l_2 + sigma_x_2 - sigma_2 * sin_theta_l_2 + sigma_3;
+    const double R07 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
+    const double R10 = sigma_1 * sin_theta_l * cos_theta_l - sigma_2 * sin_theta_l * cos_theta_l;
+    const double R11 = sigma_1 * sin_theta_l_2 + sigma_y_2 + sigma_2 * cos_theta_l_2 + sigma_3;
+    const double R16 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
+    const double R17 = -sigma_1 * sin_theta_l_2 + sigma_y_2 - sigma_2 * cos_theta_l_2 + sigma_3;
+    const double R60 = -sigma_1 * cos_theta_l_2 + sigma_x_2 - sigma_2 * sin_theta_l_2 + sigma_3;
+    const double R61 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
+    const double R66 = sigma_1 * cos_theta_l_2 + sigma_x_2 + sigma_2 * sin_theta_l_2 + sigma_3;
+    const double R67 = sigma_1 * sin_theta_l * cos_theta_l - sigma_2 * sin_theta_l * cos_theta_l;
+    const double R70 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
+    const double R71 = -sigma_1 * sin_theta_l_2 + sigma_y_2 - sigma_2 * cos_theta_l_2 + sigma_3;
+    const double R76 = sigma_1 * sin_theta_l * cos_theta_l - sigma_2 * sin_theta_l * cos_theta_l;
+    const double R77 = sigma_1 * sin_theta_l_2 + sigma_y_2 + sigma_2 * cos_theta_l_2 + sigma_3;
+
+    const double R22 = sigma_4 * cos_theta_r_2 + sigma_x_2 + sigma_5 * sin_theta_r_2 + sigma_6;
+    const double R23 = (sigma_4 - sigma_5) * sin_theta_r * cos_theta_r;
+    const double R24 = -sigma_4 * cos_theta_r_2 + sigma_x_2 - sigma_5 * sin_theta_r_2 + sigma_6;
+    const double R25 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
+    const double R32 = sigma_4 * sin_theta_r * cos_theta_r - sigma_5 * sin_theta_r * cos_theta_r;
+    const double R33 = sigma_4 * sin_theta_r_2 + sigma_y_2 + sigma_5 * cos_theta_r_2 + sigma_6;
+    const double R34 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
+    const double R35 = -sigma_4 * sin_theta_r_2 + sigma_y_2 - sigma_5 * cos_theta_r_2 + sigma_6;
+    const double R42 = -sigma_4 * cos_theta_r_2 + sigma_x_2 - sigma_5 * sin_theta_r_2 + sigma_6;
+    const double R43 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
+    const double R44 = sigma_4 * cos_theta_r_2 + sigma_x_2 + sigma_5 * sin_theta_r_2 + sigma_6;
+    const double R45 = (sigma_4 - sigma_5) * sin_theta_r * cos_theta_r;
+    const double R52 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
+    const double R53 = -sigma_4 * sin_theta_r_2 + sigma_y_2 - sigma_5 * cos_theta_r_2 + sigma_6;
+    const double R54 = (sigma_4 - sigma_5) * sin_theta_r * cos_theta_r;
+    const double R55 = sigma_4 * sin_theta_r_2 + sigma_y_2 + sigma_5 * cos_theta_r_2 + sigma_6;
+
+
+    // MatrixZZ image_R_I = MatrixZZ::Identity();
+    // MatrixZZ image_R = k_base * k_base * image_R_I;
+
+    R_ <<
+        R00, R01, 0,   0,   0,   0,   R06, R07,
+        R10, R11, 0,   0,   0,   0,   R16, R17,
+        0,   0,   R22, R23, R24, R25, 0,   0,
+        0,   0,   R32, R33, R34, R35, 0,   0,
+        0,   0,   R42, R43, R44, R45, 0,   0,
+        0,   0,   R52, R53, R54, R55, 0,   0,
+        R60, R61, 0,   0,   0,   0,   R66, R67,
+        R70, R71, 0,   0,   0,   0,   R76, R77;
+
     return R_;
   }
 
-  std::vector<MatrixZZ> updateRs(std::vector<Eigen::Matrix<double, 4, 2>> image_points, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
-  {
-    const auto& [k_base, k_distance, k_angle] = measure_noise;
-    Rs_.clear();
-    std::vector<MatrixZZ> image_R_s;
-    for (const auto& image_point : image_points)
-    {
-      MatrixZZ image_R_I = MatrixZZ::Identity();
-      MatrixZZ image_R = k_base * image_R_I;
-      image_R_s.emplace_back(image_R);
-    }
-    Rs_ = image_R_s;
-    return Rs_;
-  }
+  // std::vector<MatrixZZ> updateRs(std::vector<Eigen::Matrix<double, 4, 2>> image_points, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
+  // {
+  //   const auto& [k_base, k_distance, k_angle, k_x, k_y, k_theta, k_height, k] = measure_noise;
+  //   Rs_.clear();
+  //   std::vector<MatrixZZ> image_R_s;
+  //   for (const auto& image_point : image_points)
+  //   {
+  //     MatrixZZ image_R_I = MatrixZZ::Identity();
+  //     MatrixZZ image_R = k_base * image_R_I;
+  //     image_R_s.emplace_back(image_R);
+  //   }
+  //   Rs_ = image_R_s;
+  //   return Rs_;
+  // }
 
   template<class TransformFunc>
   VectorX update(TransformFunc &&func, const VectorZ &Z)
@@ -403,7 +500,7 @@ public:
     K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
 
     EKF_PNP::VectorZ errZ = after_process_Z - Zp_;
-  
+    errZ_ = errZ;
     VectorX delta_Xe = K_ * errZ;
     VectorX Xe_step = Xp_ + delta_Xe;
 
@@ -411,32 +508,34 @@ public:
     Eigen::Vector3d position_odom = Eigen::Vector3d(Xe_step[Predict::X], Xe_step[Predict::Y], Xe_step[Predict::Z]);
     Eigen::Vector3d position_camera = camera2odom_rotation_.transpose() * (position_odom - camera2odom_translation_);
 
-    const double SAFE_X_MIN = 0.8;
-    if (position_camera[0] < SAFE_X_MIN)
-    {
-      Eigen::Vector3d position_xp_odom = Eigen::Vector3d(Xp_[Predict::X], Xp_[Predict::Y], Xp_[Predict::Z]);
-      Eigen::Vector3d position_xp_camera = camera2odom_rotation_.transpose() * (position_xp_odom - camera2odom_translation_);
-      std::clog << "after_process_Z " << after_process_Z.transpose() << std::endl;
-      std::clog << "errZ " << errZ.transpose() << std::endl;
-      std::clog << "Zp_ " << Zp_.transpose() << std::endl;
-      std::clog << "camera_position: " << position_camera[0] << " " << position_camera[1] << " " << position_camera[2] << std::endl;
-      std::clog << "P_" << P_ << "K" << K_ <<std::endl;
-      std::clog << "delta_Xe" << delta_Xe << std::endl;
+
+    // const double SAFE_X_MIN = 0.8;
+    // if (position_camera[0] < SAFE_X_MIN)
+    // {
+    //   Eigen::Vector3d position_xp_odom = Eigen::Vector3d(Xp_[Predict::X], Xp_[Predict::Y], Xp_[Predict::Z]);
+    //   Eigen::Vector3d position_xp_camera = camera2odom_rotation_.transpose() * (position_xp_odom - camera2odom_translation_);
+    //   // std::clog << "after_process_Z " << after_process_Z.transpose() << std::endl;
+    //   // std::clog << "errZ " << errZ.transpose() << std::endl;
+    //   // std::clog << "Zp_ " << Zp_.transpose() << std::endl;
+    //   // std::clog << "camera_position: " << position_camera[0] << " " << position_camera[1] << " " << position_camera[2] << std::endl;
+    //   // std::clog << "P_" << P_ << "K" << K_ <<std::endl;
+    //   // std::clog << "delta_Xe" << delta_Xe << std::endl;
 
 
-      if (position_xp_camera[0] > SAFE_X_MIN)
-      {
-        double ratio = (SAFE_X_MIN - position_xp_camera[0]) / (position_camera[0] - position_xp_camera[0]);
-        step = 1.0 - ratio;
-        step = std::clamp(step, 0.0, 1.0);
-        std::clog << "EKF step adjusted: " << step << std::endl;
-      }
-      else
-      {
-        step = 0.0;
-        std::clog << "EKF step adjusted to zero." << std::endl;
-      }
-    }
+    //   if (position_xp_camera[0] > SAFE_X_MIN)
+    //   {
+    //     double ratio = (SAFE_X_MIN - position_xp_camera[0]) / (position_camera[0] - position_xp_camera[0]);
+    //     step = 1.0 - ratio;
+    //     step = std::clamp(step, 0.0, 1.0);
+    //     // std::clog << "EKF step adjusted: " << step << std::endl;
+    //   }
+    //   else
+    //   {
+    //     step = 0.0;
+    //     // std::clog << "EKF step adjusted to zero." << std::endl;
+    //   }
+    // }
+
     // # I_minus_KH = I - K @ getZ_Hs
     // # P_est = I_minus_KH @ P_hat @ I_minus_KH.T + K @ R2 @ K.T
     Xe_ = Xp_ + step * delta_Xe;

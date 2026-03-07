@@ -31,7 +31,9 @@ RecognitionNode::getArmor(
     Armor armor;
     armor.time_stamp = this->now();
     const LightBar & l = lightbar_couple.left_lightbar;
-    const LightBar & r = lightbar_couple.right_lightbar;
+    const LightBar & r = lightbar_couple.right_lightbar;\
+    armor.left_lightbar = l;
+    armor.right_lightbar = r;
     // 计算装甲板灯条对的角点在图像上的位置
     armor.lightbar_angle_points = {
       cv::Point2f(

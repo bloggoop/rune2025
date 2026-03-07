@@ -86,9 +86,7 @@ void NormalSpinning_Model_pnp::unitsCallback
 
     // Update Params
     const double chi_square_threshold = this->get_parameter("normal_spinning_model_pnp_chi_square_threshold").as_double();
-    const double k_base = this->get_parameter("normal_spinning_model_pnp_measurement_k_base").as_double();
-    const double k_distance = this->get_parameter("normal_spinning_model_pnp_measurement_k_distance").as_double();
-    const double k_angle = this->get_parameter("normal_spinning_model_pnp_measurement_k_angle").as_double();
+
 
     const auto& rotation_camera2odom = camera2odom_transform->transform.rotation;
     //Camera Intrinsic Matrix
@@ -312,9 +310,29 @@ void NormalSpinning_Model_pnp::unitsCallback
                         undistorted_image_points(i, 1) = static_cast<double>(dst_points.at(i).y);
                     }
                 }
-                // std::clog << "Undistorted Image Points: \n" << und
-                unit_tracker.ekf_pnp->updateR(image_points, {rotation_camera2odom.w, rotation_camera2odom.x, rotation_camera2odom.y, rotation_camera2odom.z},
-                                             {k_base, k_distance, k_angle});
+
+                // std::clog << "Undistorted Image Points: \n" << undistorted_image_points << std::endl;
+
+                const double k_base = this->get_parameter("normal_spinning_model_pnp_measurement_k_base").as_double();
+                const double k_distance = this->get_parameter("normal_spinning_model_pnp_measurement_k_distance").as_double();
+                const double k_angle = this->get_parameter("normal_spinning_model_pnp_measurement_k_angle").as_double();
+    
+                const double k_x = this->get_parameter("normal_spinning_model_pnp_measurement_k_x").as_double();
+                const double k_y = this->get_parameter("normal_spinning_model_pnp_measurement_k_y").as_double();
+                const double k_theta = this->get_parameter("normal_spinning_model_pnp_measurement_k_theta").as_double();
+                const double k_height = this->get_parameter("normal_spinning_model_pnp_measurement_k_height").as_double();
+                const double k = this->get_parameter("normal_spinning_model_pnp_measurement_k").as_double();
+
+
+
+                unit_tracker.ekf_pnp->updateR({k_base, k_distance, k_angle, k_x, k_y, k_theta, k_height, k}, tracked_camera_armor.left_light_bar, tracked_camera_armor.right_light_bar);
+                
+                // std::clog << "\033[2J\033[1;1H"; 
+                // std::clog << debug_R << std::endl;
+                // std::clog << std::flush; 
+                
+
+
                 
                 // EKF_PNP::VectorZ Z;
                 // for (size_t i = 0; i < 4; ++ i)
@@ -346,6 +364,34 @@ void NormalSpinning_Model_pnp::unitsCallback
                                              camera2odom_rotation,
                                              camera2odom_translation), Z);
 
+                // auto Xe = unit_tracker.ekf_pnp->Xe();
+
+                // Eigen::Vector3d predicted_position;
+                // predicted_position << Xe[EKF_PNP::Predict::X], Xe[EKF_PNP::Predict::Y], Xe[EKF_PNP::Predict::Z];
+                
+                // Eigen::Vector3d predicted_position_camera;
+                // predicted_position_camera = camera2odom_rotation.transpose() * (predicted_position - camera2odom_translation);
+
+                // if (predicted_position_camera.x() < 0.5)
+                // {
+                //     RCLCPP_WARN(this->get_logger(), "Predicted x in Camera Frame is negative, reset EKF.", predicted_position_camera.x());
+                    
+                //     const auto& pnp_position = tracked_odom_armor.pose.position;
+
+                //     Xe[EKF_PNP::Predict::X] = pnp_position.x;
+                //     Xe[EKF_PNP::Predict::Y] = pnp_position.y;
+                //     Xe[EKF_PNP::Predict::Z] = pnp_position.z;
+
+                //     Xe[EKF_PNP::Predict::dX] = 0.0;
+                //     Xe[EKF_PNP::Predict::dY] = 0.0;
+                //     Xe[EKF_PNP::Predict::dZ] = 0.0;
+                //     Xe[EKF_PNP::Predict::dALPHA] = 0.0;
+                //     std::clog << "Reset to PnP Position: " << pnp_position.x << ", " << pnp_position.y << ", " << pnp_position.z << std::endl;
+                //     unit_tracker.ekf_pnp.reset(new EKF_PNP(chi_square_threshold, Xe));
+                   
+                // }
+                
+                // debug_msg_.m_err = unit_tracker.ekf_pnp->getErrZ().array().abs().sum() / 8;
                 // auto Xe = unit_tracker.ekf_pnp->Xe();
 
                 // Eigen::Vector3d predicted_position;
