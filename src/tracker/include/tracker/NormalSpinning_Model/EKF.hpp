@@ -411,7 +411,7 @@ public:
     // Preprocess Measure
     VectorZ after_process_z;
     {
-      const double after_process_alpha = std_rad(Z[Measure::ALPHA]);
+      const double after_process_alpha = matchAlpha(std_rad(Z[Measure::ALPHA]), Xe_[Predict::ALPHA]);
       
       after_process_z <<
         Z[Measure::X],
@@ -429,7 +429,7 @@ public:
         Xp_auto_jet[i].v[i] = 1;
       }
       // Match predict alpha to measure
-      Xp_auto_jet[Predict::ALPHA].a = Xp_[Predict::ALPHA];
+      Xp_auto_jet[Predict::ALPHA].a = matchAlpha(Xp_[Predict::ALPHA], std_rad(Z[Measure::ALPHA]));
       
       ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
       func(Xp_auto_jet, Zp_auto_jet);
@@ -536,7 +536,7 @@ public:
     // Preprocess Measure
     VectorZ after_process_z;
     {
-      const double after_process_alpha = std_rad(Z[Measure::ALPHA]);
+      const double after_process_alpha = matchAlpha(std_rad(Z[Measure::ALPHA]), Xe_[Predict::ALPHA], pair_id);
       
       after_process_z <<
         Z[Measure::X],
@@ -554,8 +554,9 @@ public:
         Xp_auto_jet[i].a = Xp_[i];
         Xp_auto_jet[i].v[i] = 1;
       }
+      
       // Match predict alpha to measure
-      Xp_auto_jet[Predict::ALPHA].a = Xp_[Predict::ALPHA];
+      Xp_auto_jet[Predict::ALPHA].a = matchAlpha(Xp_[Predict::ALPHA], std_rad(Z[Measure::ALPHA]), pair_id);
       
       ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
       func(Xp_auto_jet, Zp_auto_jet);
