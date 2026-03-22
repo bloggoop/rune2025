@@ -140,13 +140,15 @@ public:
     void operator() (const T x0[N_X], T z0[N_Z])
     { 
     
-      T R = (pair_id_) ? x0[Predict::R1] : x0[Predict::R2];
-      T Z = (pair_id_) ? x0[Predict::Z] : x0[Predict::Z] + x0[Predict::pZ];
-      
-      z0[Measure::X] = x0[Predict::X] - ceres::cos(x0[Predict::ALPHA]) * R;
-      z0[Measure::Y] = x0[Predict::Y] - ceres::sin(x0[Predict::ALPHA]) * R;
+      T R = (pair_id_) ? x0[Predict::R2] : x0[Predict::R1];
+      T Z = (pair_id_) ? x0[Predict::Z] +  x0[Predict::pZ] : x0[Predict::Z];
+    
+      T armor_angle = x0[Predict::ALPHA] + T(armor_id_) * T(M_PI_2);
+    
+      z0[Measure::X] = x0[Predict::X] - ceres::cos(armor_angle) * R;
+      z0[Measure::Y] = x0[Predict::Y] - ceres::sin(armor_angle) * R;
       z0[Measure::Z] = Z;
-      z0[Measure::ALPHA] = std_rad(x0[Predict::ALPHA] + T(armor_id_) * T(M_PI_2));
+      z0[Measure::ALPHA] = std_rad(armor_angle);
     }
 
     int pair_id_;
@@ -294,7 +296,7 @@ public:
 
   template<typename TransformFunc>
   VectorX predict(TransformFunc &&func)
-  {
+  {                                                                                                                                              
     ceres::Jet<double, N_X> Xe_auto_jet[N_X];
     for (int i = 0; i < N_X; i++)
     {
@@ -409,16 +411,18 @@ public:
   VectorX update(TransformFunc &&func, const VectorZ &Z)
   {
     // Preprocess Measure
-    VectorZ after_process_z;
-    {
-      const double after_process_alpha = matchAlpha(std_rad(Z[Measure::ALPHA]), Xe_[Predict::ALPHA]);
+    // VectorZ after_process_z;
+    // {
+    //   const double after_process_alpha = matchAlpha(
+    //     std_rad(Z[Measure::ALPHA]),
+    //     Xe_[Predict::ALPHA]);
       
-      after_process_z <<
-        Z[Measure::X],
-        Z[Measure::Y],
-        Z[Measure::Z],
-        after_process_alpha;
-    }
+    //   after_process_z <<
+    //     Z[Measure::X],
+    //     Z[Measure::Y],
+    //     Z[Measure::Z],
+    //     after_process_alpha;
+    // }
 
     // Adaptive Get Jacobian H and Zp
     {
@@ -429,7 +433,9 @@ public:
         Xp_auto_jet[i].v[i] = 1;
       }
       // Match predict alpha to measure
-      Xp_auto_jet[Predict::ALPHA].a = matchAlpha(Xp_[Predict::ALPHA], std_rad(Z[Measure::ALPHA]));
+      // Xp_auto_jet[Predict::ALPHA].a = matchAlpha(
+      //   Xp_[Predict::ALPHA],
+      //   std_rad(Z[Measure::ALPHA]));
       
       ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
       func(Xp_auto_jet, Zp_auto_jet);
@@ -438,13 +444,16 @@ public:
         Zp_[i] = Zp_auto_jet[i].a;
         H_.block(i, 0, 1, N_X) = Zp_auto_jet[i].v.transpose();
       }
-      Zp_[Measure::ALPHA] = Xp_[Predict::ALPHA];
+      // Zp_[Measure::ALPHA] = Xp_[Predict::ALPHA];
     }
 
     K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
 
-    EKF::VectorZ errZ = after_process_z - Zp_;
-    errZ[Measure::ALPHA] = std_rad(errZ[Measure::ALPHA]);
+    EKF::VectorZ errZ;
+    errZ[Measure::X]     = Z[Measure::X]     - Zp_[Measure::X];
+    errZ[Measure::Y]     = Z[Measure::Y]     - Zp_[Measure::Y];
+    errZ[Measure::Z]     = Z[Measure::Z]     - Zp_[Measure::Z];
+    errZ[Measure::ALPHA] = std_rad(Z[Measure::ALPHA] - Zp_[Measure::ALPHA]);
 
     Xe_ = Xp_ + K_ * (errZ);
     P_ = (MatrixXX::Identity() - K_ * H_) * P_;
@@ -536,7 +545,10 @@ public:
     // Preprocess Measure
     VectorZ after_process_z;
     {
-      const double after_process_alpha = matchAlpha(std_rad(Z[Measure::ALPHA]), Xe_[Predict::ALPHA], pair_id);
+      const double after_process_alpha = matchAlpha(
+        std_rad(Z[Measure::ALPHA]),
+        Xe_[Predict::ALPHA],
+        pair_id);
       
       after_process_z <<
         Z[Measure::X],
@@ -554,9 +566,11 @@ public:
         Xp_auto_jet[i].a = Xp_[i];
         Xp_auto_jet[i].v[i] = 1;
       }
-      
       // Match predict alpha to measure
-      Xp_auto_jet[Predict::ALPHA].a = matchAlpha(Xp_[Predict::ALPHA], std_rad(Z[Measure::ALPHA]), pair_id);
+      Xp_auto_jet[Predict::ALPHA].a = matchAlpha(
+        Xp_[Predict::ALPHA],
+        std_rad(Z[Measure::ALPHA]),
+        pair_id);
       
       ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
       func(Xp_auto_jet, Zp_auto_jet);
