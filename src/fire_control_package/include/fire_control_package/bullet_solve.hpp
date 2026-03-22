@@ -44,12 +44,25 @@ public:
     Second bullet_flight_time;
   };
 
+  bool isIllegal (BulletSolveParams &params)
+  {
+  return !isnormal(params.bullet_m) ||
+          !isnormal(params.bullet_r) ||
+          !isnormal(params.bullet_v);
+
+  }
+
   explicit NewBulletSolve(BulletSolveParams params)
   : params_{std::move(params)}
   {
+    if(isIllegal(params_))
+    {
+      std::clog << "The number in the BulletSolve is illegal" << std::endl;
+    }
     update_sectional_area();
     update_drag_force_k();
   }
+
   ~NewBulletSolve() = default;
 
   const auto& params() const noexcept { return params_; }
@@ -91,7 +104,8 @@ public:
   T calcPriorTheta(const Point2D& target_p)
   {
     const auto func=(target_p.y() + params_.g * target_p.x() * target_p.x() / params_.bullet_v / params_.bullet_v )/std::pow(target_p.y()*target_p.y()+target_p.x()* target_p.x(), 0.5);
-    if(func >= -1 && func <= 1){
+    if(func >= -1 && func <= 1)
+    {
       const auto a = asin(func);
       const auto fi = atan2(target_p.y(),target_p.x());
       const auto prior_theta = ( a + fi) / 2;    //修改为五空气阻力模型
@@ -107,16 +121,16 @@ public:
     State prev_state = start_iter_state;
     Second bullet_flight_time{0};
 
-    auto f = [&](const State& s) {
+    auto f = [&](const State& s)
+    {
       const auto p[[maybe_unused]] = s.template head<2>();
       const auto vp = s.template tail<2>();
       const auto v = vp.norm();
       const auto drag_force = drag_force_k_ * (v * v);
       const auto ax = -drag_force * vp.x() / (params_.bullet_m * v);
-      const auto ay = -params_.g - (drag_force * vp.y() / (params_.bullet_m * v));
-    
+      const auto ay = -params_.g*1.0 - (drag_force * vp.y() / (params_.bullet_m * v));
+  
       return State{vp.x(), vp.y(), ax, ay};
-      
     };
     constexpr T a21 = 1.0/4.0;
     constexpr T a31 = 3.0/32.0, a32 = 9.0/32.0;
@@ -134,8 +148,6 @@ public:
     
     for(int i = 0; i < calc_max; i++)
     {
-      
-
       const auto k1 = f(start_iter_state);
       const auto k2 = f(start_iter_state + dt.count() * a21 * k1);
       const auto k3 = f(start_iter_state + dt.count() * (a31 * k1 + a32 * k2));
@@ -147,74 +159,86 @@ public:
       const auto error = (y4 - y5).norm();
 
       Second best_dt;
-      if (error < 1e-10){
+      if (error < 1e-10)
+      {
         best_dt = max_dt;
       }
-      else {
+      else 
+      {
         best_dt = dt * safety_factor * std::pow (error_tolerance/error, 0.2);
         best_dt = std::clamp(best_dt, min_dt, max_dt);
       }
-      if (error <= error_tolerance){
+      if (error <= error_tolerance)
+      {
         prev_state = start_iter_state;
         start_iter_state = y5;
         bullet_flight_time += Second{dt};
         dt_log_.emplace_back(best_dt.count());
-      if constexpr (IS_DEBUG) {
-        auto& [tx, ty] = iter_data_;
-        tx.emplace_back(start_iter_state[0]);
-        ty.emplace_back(start_iter_state[1]);
-      }
+        if constexpr (IS_DEBUG) {
+          auto& [tx, ty] = iter_data_;
+          tx.emplace_back(start_iter_state[0]);
+          ty.emplace_back(start_iter_state[1]);
+        }
 
-      if (start_iter_state[0] > target_p.x())
-      {
-        
-        const T t = (target_p.x() - prev_state[0]) / (start_iter_state[0] - prev_state[0]);
-        auto j = prev_state[1] + t * (start_iter_state[1] - prev_state[1]);
-        State interpolated_state ={0, j, 0, 0};
-       
-        return {interpolated_state, bullet_flight_time - Second{dt * (1.0 - t)}};
-      }
-      
-      if (is_downward) {
+        if (start_iter_state[0] > target_p.x())
+        {
           
-        if (start_iter_state[1] > target_p.y() + deviation) {
-          return {start_iter_state, bullet_flight_time};  
+          const T t = (target_p.x() - prev_state[0]) / (start_iter_state[0] - prev_state[0]);
+          auto j = prev_state[1] + t * (start_iter_state[1] - prev_state[1]);
+          State interpolated_state ={0, j, 0, 0};
+        
+          return {interpolated_state, bullet_flight_time - Second{dt * (1.0 - t)}};
         }
-      } 
-      else {
+      
+        if (is_downward) 
+        {
+            
+          if (start_iter_state[1] > target_p.y() + deviation) 
+          {
+            return {start_iter_state, bullet_flight_time};  
+          }
+        } 
+        else 
+        {
 
-        if (start_iter_state[1] < target_p.y() - deviation) {
-          return {start_iter_state, bullet_flight_time}; 
+          if (start_iter_state[1] < target_p.y() - deviation) 
+          {
+            
+            return {start_iter_state, bullet_flight_time}; 
+            
+          }
         }
-      }
         dt = Second{best_dt};
       }
-      else{
+      else
+      {
         dt = Second{best_dt};
       }
     }
-    return {};
+    return{};
   }
 
-  std::optional<CalcResult> calcTheta(const Point2D& target_p)
+std::optional<CalcResult> calcTheta(const Point2D& target_p)
 {
   const auto dist = target_p.norm();
-  if (dist < 1.0) {
+  if (dist < 1.0) 
+  {
     const auto theta = std::atan2(target_p.y(), target_p.x());
     const auto bullet_flight_time = Second {dist / params_.bullet_v};
     return CalcResult{theta, bullet_flight_time};
   }
   const auto prior_theta = calcPriorTheta(target_p); 
+  // std::clog << "prior_theta: " << rad2deg(prior_theta) << std::endl;
   auto theta = prior_theta;
-  constexpr size_t iter_cnt_max = 30;
+  constexpr int iter_cnt_max = 30;
   
 
   T prev_y_err = std::numeric_limits<T>::max();
-  size_t oscillation_count = 0;
+  int oscillation_count = 0;
   bool direction_changed = false;
-  T last_theta_add = 0;
+  // T last_theta_add = 0;
 
-  for (size_t iter_cnt = 0; iter_cnt < iter_cnt_max; ++iter_cnt)
+  for (int iter_cnt = 0; iter_cnt < iter_cnt_max; ++iter_cnt)
   {
     State start_state{
       0, 0,
@@ -223,13 +247,16 @@ public:
 
     const auto [current_state, bullet_flight_time] = calcIter(start_state, target_p);
 
-    if constexpr (IS_DEBUG) {
+    if constexpr (IS_DEBUG)
+    {
       target_p_ = target_p;
       auto& [atx, aty] = iter_data_;
+      plt::plot(atx, aty);
     }
 
     const auto y_err = current_state[1] - target_p.y();
-    if constexpr (IS_DEBUG) {
+    if constexpr (IS_DEBUG)
+    {
       std::clog << "y err: " << y_err << ", ";
       std::clog << "iter theta: " << rad2deg(theta) << std::endl;
     }
@@ -243,44 +270,46 @@ public:
       return CalcResult{theta, bullet_flight_time};
     }
     
-    // 检查震荡
-    if (std::signbit(y_err) != std::signbit(prev_y_err) && iter_cnt > 0) {
+    // check oscillation
+    if (std::signbit(y_err) != std::signbit(prev_y_err) && iter_cnt > 0)
+    {
       direction_changed = true;
       oscillation_count++;
     }
     
-    // 如果震荡并且方向相反则调整
+    // if oscillation, adjust!
     T adjustment_factor = 60.0;
-    if (direction_changed && oscillation_count > 1) {
+    if (direction_changed && oscillation_count > 1)
+    {
       adjustment_factor = 30.0 / oscillation_count; // Gradually reduce factor
     }
-    
    
-    
     const auto theta_add = -(y_err) * deg2rad(adjustment_factor) / std::abs(target_p.x());
-
     
-    T add_limit_min = params_.bullet_m < 0.005 ? deg2rad(0.05) : deg2rad(0.01);
-    T add_limit_max = params_.bullet_m < 0.005 ? deg2rad(10.0) : deg2rad(5.0);
+    T add_limit_min = params_.bullet_m < 0.005 ? deg2rad(0.001) : deg2rad(0.001);
+    T add_limit_max = params_.bullet_m < 0.005 ? deg2rad(1.1) : deg2rad(1.1);
     //THE KEY PORINT!!! BASED ON THE EXPERIMENT
     
     auto limited_theta_add = theta_add;
 
-    if (std::abs(limited_theta_add) > add_limit_max) {
+    if (std::abs(limited_theta_add) > add_limit_max)
+    {
       limited_theta_add = std::copysign(add_limit_max, limited_theta_add);
     }
 
-    if (std::abs(limited_theta_add) < add_limit_min) {
+    if (std::abs(limited_theta_add) < add_limit_min)
+    {
       limited_theta_add = std::copysign(add_limit_min, limited_theta_add);
     }
     
     theta += limited_theta_add;
 
-    last_theta_add = limited_theta_add;
+    // last_theta_add = limited_theta_add;
 
     prev_y_err = y_err;
 
-    if (!(-PI_2 < theta && theta < PI_2)) {
+    if (!(-PI_2 < theta && theta < PI_2))
+    {
       if constexpr (IS_DEBUG) {
 
         std::clog << "Search cnt: " << iter_cnt << std::endl;
@@ -291,14 +320,19 @@ public:
       return std::nullopt;
     }
 
-    if (theta > PI_2 || std::isnan(theta)) {
-    return std::nullopt;  // 无解
-}
+    if (theta > PI_2 || std::isnan(theta))
+    {
+
+    std::cerr << "theta search out of range: " << theta << "\n";
+
+    return std::nullopt;  // NULL
+    }
 
   }
 
   return std::nullopt;
 }
+
 
   static constexpr auto deg2rad(auto deg) noexcept -> T
   {
@@ -316,7 +350,8 @@ public:
 
   void show_plot()
   {
-    if constexpr (IS_DEBUG) {
+    if constexpr (IS_DEBUG) 
+    {
       const auto& [atx, aty] = iter_data();
     }
   }
@@ -329,7 +364,7 @@ private:
 
   T sectional_area_{};
   T drag_force_k_{};
-  Second iter_dt_{0.005};
+  Second iter_dt_{0.05};
   Second min_dt {1e-6};          
   Second max_dt {0.08};              
   T error_tolerance = 1e-7;        
