@@ -251,7 +251,7 @@ std::optional<CalcResult> calcTheta(const Point2D& target_p)
     {
       target_p_ = target_p;
       auto& [atx, aty] = iter_data_;
-      plt::plot(atx, aty);
+      // plt::plot(atx, aty);
     }
 
     const auto y_err = current_state[1] - target_p.y();
