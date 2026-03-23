@@ -148,7 +148,7 @@ public:
       z0[Measure::X] = x0[Predict::X] - ceres::cos(armor_angle) * R;
       z0[Measure::Y] = x0[Predict::Y] - ceres::sin(armor_angle) * R;
       z0[Measure::Z] = Z;
-      z0[Measure::ALPHA] = std_rad(armor_angle);
+      z0[Measure::ALPHA] = armor_angle;
     }
 
     int pair_id_;
@@ -508,9 +508,7 @@ public:
       err_Z[Measure::X] = Z[Measure::X] - Zp_tmp[Measure::X];
       err_Z[Measure::Y] = Z[Measure::Y] - Zp_tmp[Measure::Y];
       err_Z[Measure::Z] = Z[Measure::Z] - Zp_tmp[Measure::Z];
-      double alpha_meas = std_rad(Z[Measure::ALPHA]);
-      double alpha_pred = std_rad(Zp_tmp[Measure::ALPHA]);
-      err_Z[Measure::ALPHA] = std_rad(alpha_meas - alpha_pred);
+      err_Z[Measure::ALPHA] = std_rad(Z[Measure::ALPHA] - Zp_tmp[Measure::ALPHA]);
 
       double x_weight = 0.8;
       double y_weight = 0.8;
