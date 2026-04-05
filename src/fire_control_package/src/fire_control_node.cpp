@@ -399,6 +399,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       else
       {
         result.aim_pitch = calcresult_spin_1 -> theta;
+        result.bullet_flight_time = calcresult_spin_1 -> bullet_flight_time.count();
       }
     }
     else
