@@ -1,12 +1,12 @@
 /*
- * File: NormalSpinning_Model_pnp.hpp
+ * File: NormalSpinning_Model_pekf.hpp
  * Created by Yu Dian on December 25, 2025.
  * Finished by Yu Dian on December 27, 2025.
  * Copyright (c) 2025 by Yu Dian (Wings of Dream), All rights reserved.
  */
 
-#ifndef TRACKER_NORMAL_SPINNING_MODEL_PNP_HPP_
-#define TRACKER_NORMAL_SPINNING_MODEL_PNP_HPP_
+#ifndef TRACKER_NORMAL_SPINNING_MODEL_PEKF_HPP_
+#define TRACKER_NORMAL_SPINNING_MODEL_PEKF_HPP_
 
 #define LIKELY(x) __builtin_expect(!!(x), 1)
 #define UNLIKELY(x) __builtin_expect(!!(x), 0)
@@ -64,13 +64,13 @@
 #include <message_filters/sync_policies/approximate_time.h>
 
 // AdaptiveEKF
-#include "tracker/NormalSpinning_Model_pnp/EKF_PNP.hpp"
+#include "tracker/NormalSpinning_Model_pekf/EKF_PEKF.hpp"
 
 namespace rm
 {
 namespace tracker
 {
-class NormalSpinning_Model_pnp : public rclcpp::Node
+class NormalSpinning_Model_pekf : public rclcpp::Node
 {
 private:
     enum class TargetStatus
@@ -86,7 +86,7 @@ private:
         std::string        unit_type;
         std::string        armor_size;
         std::string        armor_label;
-        EKF_PNPSharePtr    ekf_pnp;
+        EKF_PEKFSharePtr    ekf_pekf;
         double             last_yaw = 0;
         size_t             switch_count = 0;
         size_t             error_armor_count = 0;
@@ -116,8 +116,8 @@ private:
     bool debug_ = false;
 
     // Set topic names
-    std::string PubOdomUnits_topicname_        = "/tracker/normal_spinning_model_pnp/odom_units";
-    std::string PubOdomTrackedUnits_topicname_ = "/tracker/normal_spinning_model_pnp/odom_tracked_units";
+    std::string PubOdomUnits_topicname_        = "/tracker/normal_spinning_model_pekf/odom_units";
+    std::string PubOdomTrackedUnits_topicname_ = "/tracker/normal_spinning_model_pekf/odom_tracked_units";
 
     std::string SubCameraInfo_topicname_ = "/camera/front/camera_info";
     std::string SubRecognition_camera_topicname_ = "/recognition_package/autoaim/camera/units";
@@ -147,8 +147,8 @@ private:
     autoaim_sys_interfaces::msg::NormalSpinningTrackerDebug debug_msg_;
 
 public:
-    explicit NormalSpinning_Model_pnp(const rclcpp::NodeOptions & options);
-    ~NormalSpinning_Model_pnp() = default;
+    explicit NormalSpinning_Model_pekf(const rclcpp::NodeOptions & options);
+    ~NormalSpinning_Model_pekf() = default;
 
     void unitsCallback
     (const autoaim_sys_interfaces::msg::Units::ConstSharedPtr& camera_units, 
@@ -269,4 +269,4 @@ public:
 };
 }
 }
-#endif // TRACKER_NORMALSPINNING_MODEL_PNP_EKF_PNP_HPP_
+#endif // TRACKER_NORMALSPINNING_MODEL_PEKF_EKF_PEKF_HPP_

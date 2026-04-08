@@ -41,24 +41,24 @@
     outpost_spin_model_measurement_sigma_phi: 0.003
     outpost_spin_model_measurement_sigma_alpha: 0.003
 
-/NormalSpinning_Model_pnp:
+/NormalSpinning_Model_pekf:
   ros__parameters:
     debug: false
-    normal_spinning_model_pnp_chi_square_threshold: 0.1
-    normal_spinning_model_pnp_process_sigma_x: 0.1
-    normal_spinning_model_pnp_process_sigma_y: 0.1
-    normal_spinning_model_pnp_process_sigma_z: 0.001
-    normal_spinning_model_pnp_process_sigma_pz: 0.0001
-    normal_spinning_model_pnp_process_sigma_alpha: 0.05
-    normal_spinning_model_pnp_process_sigma_r: 0.00001
+    normal_spinning_model_pekf_chi_square_threshold: 0.1
+    normal_spinning_model_pekf_process_sigma_x: 0.1
+    normal_spinning_model_pekf_process_sigma_y: 0.1
+    normal_spinning_model_pekf_process_sigma_z: 0.001
+    normal_spinning_model_pekf_process_sigma_pz: 0.0001
+    normal_spinning_model_pekf_process_sigma_alpha: 0.05
+    normal_spinning_model_pekf_process_sigma_r: 0.00001
 
-    normal_spinning_model_pnp_measurement_k_base: 0.06
-    normal_spinning_model_pnp_measurement_k_distance: 0.0001
-    normal_spinning_model_pnp_measurement_k_angle: 0.0001
+    normal_spinning_model_pekf_measurement_k_base: 0.06
+    normal_spinning_model_pekf_measurement_k_distance: 0.0001
+    normal_spinning_model_pekf_measurement_k_angle: 0.0001
 
-    normal_spinning_model_pnp_measurement_k_x: 0.1
-    normal_spinning_model_pnp_measurement_k_y: 0.1
-    normal_spinning_model_pnp_measurement_k_theta: 0.005
-    normal_spinning_model_pnp_measurement_k_height: 0.01
-    normal_spinning_model_pnp_measurement_k: 10.0
+    normal_spinning_model_pekf_measurement_k_x: 0.1
+    normal_spinning_model_pekf_measurement_k_y: 0.1
+    normal_spinning_model_pekf_measurement_k_theta: 0.005
+    normal_spinning_model_pekf_measurement_k_height: 0.01
+    normal_spinning_model_pekf_measurement_k: 10.0
 

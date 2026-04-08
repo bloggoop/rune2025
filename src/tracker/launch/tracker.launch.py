@@ -46,8 +46,8 @@ def generate_launch_description():
                 ),
             ComposableNode(
                 package='tracker',
-                plugin='rm::tracker::NormalSpinning_Model_pnp',
-                name='NormalSpinning_Model_pnp',
+                plugin='rm::tracker::NormalSpinning_Model_pekf',
+                name='NormalSpinning_Model_pekf',
                 parameters=[filter_config, tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),

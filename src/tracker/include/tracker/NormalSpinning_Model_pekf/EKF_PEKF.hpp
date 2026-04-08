@@ -1,5 +1,5 @@
-#ifndef TRACKER_NORMALSPINNING_MODEL_PNP_EKF_PNP_HPP_
-#define TRACKER_NORMALSPINNING_MODEL_PNP_EKF_PNP_HPP_
+#ifndef TRACKER_NORMALSPINNING_MODEL_PEKF_EKF_PEKF_HPP_
+#define TRACKER_NORMALSPINNING_MODEL_PEKF_EKF_PEKF_HPP_
 
 #include <ceres/jet.h>
 #include <Eigen/Dense>
@@ -7,7 +7,7 @@ namespace rm
 {
 namespace tracker
 {
-class EKF_PNP
+class EKF_PEKF
 {
 public:
   static constexpr int N_X = 11;
@@ -253,7 +253,7 @@ public:
     return errZ_;
   }
 //TODO: Need to change the way of transmitting variabes;
-  EKF_PNP(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero())
+  EKF_PEKF(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero())
   : ChiSquare_thereshold_(ChiSquare_threshold), Xe_(X_init)
   { 
     //X      dX     Y      dY     Z       dZ      pZ      ALPHA dALPHA R1     R2
@@ -272,7 +272,7 @@ public:
     P_ = Pinit_;
     std::ranges::for_each(Rs_, [this](auto &R) { R = R_; });
   }
-  ~EKF_PNP() = default;
+  ~EKF_PEKF() = default;
 
   size_t ChiSquare_err_count() const { return ChiSquare_err_count_; }
   size_t not_normal_count() const {  return not_normal_count_;}
@@ -499,7 +499,7 @@ public:
 
     K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
 
-    EKF_PNP::VectorZ errZ = after_process_Z - Zp_;
+    EKF_PEKF::VectorZ errZ = after_process_Z - Zp_;
     errZ_ = errZ;
     VectorX delta_Xe = K_ * errZ;
     VectorX Xe_step = Xp_ + delta_Xe;
@@ -578,7 +578,7 @@ public:
 
       ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
 
-      EKF_PNP::Measure measure(
+      EKF_PEKF::Measure measure(
         possible_armor_id, 
         camera_K,
         armor_points,
@@ -670,7 +670,7 @@ public:
 
     K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
 
-    EKF_PNP::VectorZ errZ = after_process_Z - Zp_;
+    EKF_PEKF::VectorZ errZ = after_process_Z - Zp_;
 
     Xe_ = Xp_ + K_ * (errZ);
     P_ = (MatrixXX::Identity() - K_ * H_) * P_;
@@ -696,8 +696,8 @@ public:
   }
 };
 
-using EKF_PNPSharePtr = std::shared_ptr<EKF_PNP>;
+using EKF_PEKFSharePtr = std::shared_ptr<EKF_PEKF>;
 }//namespace tracker
 }//namespace rm
 
-#endif // TRACKER_NORMALSPINNING_MODEL_PNP_EKF_PNP_HPP_
+#endif // TRACKER_NORMALSPINNING_MODEL_PEKF_EKF_PEKF_HPP_

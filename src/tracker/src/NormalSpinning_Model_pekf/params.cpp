@@ -1,17 +1,17 @@
 /*
 * @Author: fulkthejulian@gmail.com
 * @Date: 2025-12-27 11:00:00
-* @FilePath: src/tracker/include/tracker/NormalSpinning_Model_pnp/params.hpp
+* @FilePath: src/tracker/include/tracker/NormalSpinning_Model_pekf/params.hpp
 * @Description: Update Params from ROS2 Parameters.
 *
 * Copyright (c) 2025 by Yu Dian (Wings of Dream), All Rights Reserved.
 */
 
-#include "tracker/NormalSpinning_Model_pnp/NormalSpinning_Model_pnp.hpp"
+#include "tracker/NormalSpinning_Model_pekf/NormalSpinning_Model_pekf.hpp"
 
 namespace rm::tracker
 {
-void NormalSpinning_Model_pnp::declareParams()
+void NormalSpinning_Model_pekf::declareParams()
 {
   try
   {
@@ -20,21 +20,21 @@ void NormalSpinning_Model_pnp::declareParams()
 
     const ParamsMap params{
       {"debug",                                           P(false)},
-      {"normal_spinning_model_pnp_chi_square_threshold",    P(0.0)},
-      {"normal_spinning_model_pnp_process_sigma_x",         P(0.0)},
-      {"normal_spinning_model_pnp_process_sigma_y",         P(0.0)},
-      {"normal_spinning_model_pnp_process_sigma_z",         P(0.0)},
-      {"normal_spinning_model_pnp_process_sigma_pz",        P(0.0)},
-      {"normal_spinning_model_pnp_process_sigma_alpha",     P(0.0)},
-      {"normal_spinning_model_pnp_process_sigma_r",         P(0.0)},
-      {"normal_spinning_model_pnp_measurement_k_base",      P(0.0)},
-      {"normal_spinning_model_pnp_measurement_k_distance",  P(0.0)},
-      {"normal_spinning_model_pnp_measurement_k_angle",     P(0.0)},
-      {"normal_spinning_model_pnp_measurement_k_x",         P(0.0)},
-      {"normal_spinning_model_pnp_measurement_k_y",         P(0.0)},
-      {"normal_spinning_model_pnp_measurement_k_theta",     P(0.0)},
-      {"normal_spinning_model_pnp_measurement_k_height",    P(0.0)},
-      {"normal_spinning_model_pnp_measurement_k",           P(0.0)},
+      {"normal_spinning_model_pekf_chi_square_threshold",    P(0.0)},
+      {"normal_spinning_model_pekf_process_sigma_x",         P(0.0)},
+      {"normal_spinning_model_pekf_process_sigma_y",         P(0.0)},
+      {"normal_spinning_model_pekf_process_sigma_z",         P(0.0)},
+      {"normal_spinning_model_pekf_process_sigma_pz",        P(0.0)},
+      {"normal_spinning_model_pekf_process_sigma_alpha",     P(0.0)},
+      {"normal_spinning_model_pekf_process_sigma_r",         P(0.0)},
+      {"normal_spinning_model_pekf_measurement_k_base",      P(0.0)},
+      {"normal_spinning_model_pekf_measurement_k_distance",  P(0.0)},
+      {"normal_spinning_model_pekf_measurement_k_angle",     P(0.0)},
+      {"normal_spinning_model_pekf_measurement_k_x",         P(0.0)},
+      {"normal_spinning_model_pekf_measurement_k_y",         P(0.0)},
+      {"normal_spinning_model_pekf_measurement_k_theta",     P(0.0)},
+      {"normal_spinning_model_pekf_measurement_k_height",    P(0.0)},
+      {"normal_spinning_model_pekf_measurement_k",           P(0.0)},
       {"pub_odom_units_topic_name",                          P("")},
       {"pub_odom_tracked_units_topic_name",                  P("")},
       {"sub_recognition_units_topic_name",                   P("")},
@@ -53,7 +53,7 @@ void NormalSpinning_Model_pnp::declareParams()
   }
 }
 
-void NormalSpinning_Model_pnp::paramsUpdater()
+void NormalSpinning_Model_pekf::paramsUpdater()
 {
   debug_ = this->get_parameter("debug").as_bool();
 
@@ -62,7 +62,7 @@ void NormalSpinning_Model_pnp::paramsUpdater()
   PubOdomTrackedUnits_topicname_ = this->get_parameter("pub_odom_tracked_units_topic_name").as_string();
 }
 
-void NormalSpinning_Model_pnp::checkParams()
+void NormalSpinning_Model_pekf::checkParams()
 {
   try
   {
