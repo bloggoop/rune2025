@@ -246,7 +246,6 @@ private:
   {
     bool src                 = false; /**< 显示原图 */
     bool rec                 = true;  /**< 显示识别图 */
-    bool thr                 = false;
     bool classifier_input    = false; /**< 显示数字识别输入 */
     bool lightbar_area       = false; /**< 显示面积筛除 */
     bool lightbar_fit_degree = false; /**< 显示拟合度筛除 */
@@ -285,7 +284,6 @@ private:
   std::string pub_armors_topic_name_                 = "/autoaim/units";
   std::string pub_debug_src_topic_name_              = "/debug/src_image";
   std::string pub_debug_rec_topic_name_              = "/debug/rec_image";
-  std::string pub_debug_thr_topic_name_              = "/debug/thr_image";
   std::string pub_debug_classifier_input_topic_name_ = "/debug/classifier_input_image";
   std::string pub_debug_expense_topic_name_          = "/debug/expense";
   NodeStatus   node_status_  = NodeStatus::ON_ACTIVATE;      /**< 节点状态 */
@@ -296,7 +294,6 @@ private:
   bool         debug_       = false;                        /**< 调试模式 */
   DebugParams  debug_params_  {};                           /**< 调试参数 */
   DebugExpense debug_expense_ {};                           /**< 开销分析 */
-  MAKE_CONST_UNIQUE   (cv::Mat,         bayer_image_);        /**< BayerBG8 */
   MAKE_CONST_UNIQUE   (cv::Mat,         src_image_);        /**< 原图 */
   MAKE_CONST_UNIQUE   (ImageChannels,   channel_imgs_);     /**< 通道图 */
   MAKE_CONST_UNIQUE   (cv::Mat,         gray_img_);         /**< 灰度图 */
@@ -317,7 +314,6 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::DebugExpense>::SharedPtr pub_debug_expense_;
   image_transport::Publisher                                              debug_src_image_pub_;
   image_transport::Publisher                                              debug_rec_image_pub_;
-  image_transport::Publisher                                              debug_thr_image_pub_;
   image_transport::Publisher                                              debug_classifier_input_pub_;
 #undef MAKE_CONST_UNIQUE
 #undef DEFINE_UNIQUE
