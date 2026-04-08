@@ -394,7 +394,7 @@ void CameraNode::captureFunc()
       // img_.header.stamp = capTime;
       // RCLCPP_INFO(this->get_logger(), "captime_ %.3f", capTime_*10/1.0e9);
       // RCLCPP_INFO(this->get_logger(), "this cap %.3f", capTime.nanoseconds()/1.0e9);
-
+      camera_info_msg_.header.stamp = calcCapTime;
       camera_info_msg_.height = img_ptr_->height = height_;
       camera_info_msg_.width  = img_ptr_->width = width_;
       img_ptr_->step                           = img_ptr_->width * 3;

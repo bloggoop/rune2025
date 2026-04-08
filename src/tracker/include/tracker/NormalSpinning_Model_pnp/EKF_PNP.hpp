@@ -281,15 +281,15 @@ public:
 
   bool isnormal()
   {
-    if (!Xe_.array().isFinite().any()) return false;
-    if (!Xp_.array().isFinite().any()) return false;
-    if (!Zp_.array().isFinite().any()) return false;
-    if (!F_.array().isFinite().any()) return false;
-    if (!H_.array().isFinite().any()) return false;
-    if (!P_.array().isFinite().any()) return false;
-    if (!Q_.array().isFinite().any()) return false;
-    if (!R_.array().isFinite().any()) return false;
-    if (!K_.array().isFinite().any()) return false;
+    if (!Xe_.array().isFinite().all()) return false;
+    if (!Xp_.array().isFinite().all()) return false;
+    if (!Zp_.array().isFinite().all()) return false;
+    if (!F_.array().isFinite().all()) return false;
+    if (!H_.array().isFinite().all()) return false;
+    if (!P_.array().isFinite().all()) return false;
+    if (!Q_.array().isFinite().all()) return false;
+    if (!R_.array().isFinite().all()) return false;
+    if (!K_.array().isFinite().all()) return false;
     return true;
   }
 
@@ -373,9 +373,9 @@ public:
     const double right_lightbar_w = right_lightbar.width;
 
     const double cos_theta_l = std::cos(left_lightbar_theta);
-    const double sin_theta_l = std::cos(left_lightbar_theta);
-    const double cos_theta_r = std::cos(left_lightbar_theta);
-    const double sin_theta_r = std::sin(left_lightbar_theta);
+    const double sin_theta_l = std::sin(left_lightbar_theta);
+    const double cos_theta_r = std::cos(right_lightbar_theta);
+    const double sin_theta_r = std::sin(right_lightbar_theta);
     const double cos_theta_l_2 = cos_theta_l * cos_theta_l;
     const double sin_theta_l_2 = sin_theta_l * sin_theta_l;
     const double cos_theta_r_2 = cos_theta_r * cos_theta_r;
@@ -391,13 +391,13 @@ public:
     const double sigma_x_2 = sigma_x * sigma_x;
     const double sigma_y_2 = sigma_y * sigma_y;
 
-    const double sigma_1 = h_l_2 * (sigma_theta_2 + sigma_k / area_l_inverse)  * 0.25;
-    const double sigma_2 = (sigma_h_2 + sigma_k / area_l_inverse)  * 0.25;
-    const double sigma_3 = sigma_k / area_l_inverse;
+    const double sigma_1 = h_l_2 * (sigma_theta_2 + sigma_k * area_l_inverse)  * 0.25;
+    const double sigma_2 = (sigma_h_2 + sigma_k * area_l_inverse)  * 0.25;
+    const double sigma_3 = sigma_k * area_l_inverse;
 
-    const double sigma_4 = h_r_2 * (sigma_theta_2 + sigma_k / area_r_inverse)  * 0.25;
-    const double sigma_5 = (sigma_h_2 + sigma_k / area_r_inverse)  * 0.25;
-    const double sigma_6 = sigma_k / area_r_inverse;
+    const double sigma_4 = h_r_2 * (sigma_theta_2 + sigma_k * area_r_inverse)  * 0.25;
+    const double sigma_5 = (sigma_h_2 + sigma_k * area_r_inverse)  * 0.25;
+    const double sigma_6 = sigma_k * area_r_inverse;
 
     const double R00 = sigma_1 * cos_theta_l_2 + sigma_x_2 + sigma_2 * sin_theta_l_2 + sigma_3;
     const double R01 = (sigma_1 - sigma_2) * sin_theta_l * cos_theta_l;
@@ -597,29 +597,30 @@ public:
         Hp_tmp.block(i, 0, 1, N_X) = Zp_auto_jet[i].v.transpose(); 
       }
       VectorZ err_Z;
-      err_Z[Measure::u1] = Z[Measure::u1] - Zp_tmp[Measure::u1];
-      err_Z[Measure::v1] = Z[Measure::v1] - Zp_tmp[Measure::v1];
-      err_Z[Measure::u2] = Z[Measure::u2] - Zp_tmp[Measure::u2];
-      err_Z[Measure::v2] = Z[Measure::v2] - Zp_tmp[Measure::v2];
-      err_Z[Measure::u3] = Z[Measure::u3] - Zp_tmp[Measure::u3];
-      err_Z[Measure::v3] = Z[Measure::v3] - Zp_tmp[Measure::v3];
-      err_Z[Measure::u4] = Z[Measure::u4] - Zp_tmp[Measure::u4];
-      err_Z[Measure::v4] = Z[Measure::v4] - Zp_tmp[Measure::v4];
+      // err_Z[Measure::u1] = Z[Measure::u1] - Zp_tmp[Measure::u1];
+      // err_Z[Measure::v1] = Z[Measure::v1] - Zp_tmp[Measure::v1];
+      // err_Z[Measure::u2] = Z[Measure::u2] - Zp_tmp[Measure::u2];
+      // err_Z[Measure::v2] = Z[Measure::v2] - Zp_tmp[Measure::v2];
+      // err_Z[Measure::u3] = Z[Measure::u3] - Zp_tmp[Measure::u3];
+      // err_Z[Measure::v3] = Z[Measure::v3] - Zp_tmp[Measure::v3];
+      // err_Z[Measure::u4] = Z[Measure::u4] - Zp_tmp[Measure::u4];
+      // err_Z[Measure::v4] = Z[Measure::v4] - Zp_tmp[Measure::v4];
       
-      double pixel_weight = 1.0;
+      err_Z = Z - Zp_tmp;
+      // double pixel_weight = 1.0;
 
-      VectorZ err_Z_weighted;
-      err_Z_weighted[Measure::u1] = err_Z[Measure::u1] * pixel_weight;
-      err_Z_weighted[Measure::v1] = err_Z[Measure::v1] * pixel_weight;
-      err_Z_weighted[Measure::u2] = err_Z[Measure::u2] * pixel_weight;
-      err_Z_weighted[Measure::v2] = err_Z[Measure::v2] * pixel_weight;
-      err_Z_weighted[Measure::u3] = err_Z[Measure::u3] * pixel_weight;
-      err_Z_weighted[Measure::v3] = err_Z[Measure::v3] * pixel_weight;
-      err_Z_weighted[Measure::u4] = err_Z[Measure::u4] * pixel_weight;
-      err_Z_weighted[Measure::v4] = err_Z[Measure::v4] * pixel_weight;
+      // VectorZ err_Z_weighted;
+      // err_Z_weighted[Measure::u1] = err_Z[Measure::u1] * pixel_weight;
+      // err_Z_weighted[Measure::v1] = err_Z[Measure::v1] * pixel_weight;
+      // err_Z_weighted[Measure::u2] = err_Z[Measure::u2] * pixel_weight;
+      // err_Z_weighted[Measure::v2] = err_Z[Measure::v2] * pixel_weight;
+      // err_Z_weighted[Measure::u3] = err_Z[Measure::u3] * pixel_weight;
+      // err_Z_weighted[Measure::v3] = err_Z[Measure::v3] * pixel_weight;
+      // err_Z_weighted[Measure::u4] = err_Z[Measure::u4] * pixel_weight;
+      // err_Z_weighted[Measure::v4] = err_Z[Measure::v4] * pixel_weight;
 
       MatrixZZ D = Hp_tmp * P_ * Hp_tmp.transpose() + R_;
-      double chi_square = err_Z_weighted.transpose() * D.inverse() * err_Z_weighted;
+      double chi_square = err_Z.transpose() * D.inverse() * err_Z;
       //debug
       // last_chi_square[possible_armor_id] = chi_square;
 
