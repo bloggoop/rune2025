@@ -326,21 +326,6 @@ void NormalSpinning_Model_pekf::unitsCallback
 
 
                 unit_tracker.ekf_pekf->updateR({k_base, k_distance, k_angle, k_x, k_y, k_theta, k_height, k}, tracked_camera_armor.left_light_bar, tracked_camera_armor.right_light_bar);
-                
-                // std::clog << "\033[2J\033[1;1H"; 
-                // std::clog << debug_R << std::endl;
-                // std::clog << std::flush; 
-                
-
-
-                
-                // EKF_PEKF::VectorZ Z;
-                // for (size_t i = 0; i < 4; ++ i)
-                // {
-                //     Z(EKF_PEKF::Measure::u1 + i * 2) = tracked_camera_armor.armor_angle_points.at(i * 2);
-                //     Z(EKF_PEKF::Measure::v1 + i * 2) = tracked_camera_armor.armor_angle_points.at(i * 2 + 1);
-                // }
-                // std::clog << "Z: \n" << Z << std::endl;
 
                 EKF_PEKF::VectorZ Z;
                 for (size_t i = 0; i < 4; ++ i)

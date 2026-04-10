@@ -202,6 +202,16 @@ def generate_launch_description():
         "pub_odom_tracked_units_topic_name": "/tracker/outpost_spinning_model/odom_tracked_units"
     }
 
+    normal_spinning_model_pekf_tracker_topic_name = {
+        "debug": False,
+        "sub_recognition_units_topic_name": tracker_model_sub_camera_units_topic_name,
+        "sub_camera_info_topic_name": "/camera/front/camera_info",
+        "sub_camera2odom_topic_name": tracker_model_sub_camera2odom_topic_name,
+        "sub_odom_units_topic_name" : tracker_model_sub_odom_units_topic_name,
+        "pub_odom_units_topic_name": "/tracker/normal_spinning_model_pekf/odom_units",
+        "pub_odom_tracked_units_topic_name": "/tracker/normal_spinning_model_pekf/odom_tracked_units"
+    }
+
 # ------------------------------------------ TF2 ----------------------------------------- #
     gimbal2camera = Node(
         package='tf2_ros',

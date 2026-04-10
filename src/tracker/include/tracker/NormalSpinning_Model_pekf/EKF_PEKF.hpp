@@ -433,10 +433,6 @@ public:
     const double R54 = (sigma_4 - sigma_5) * sin_theta_r * cos_theta_r;
     const double R55 = sigma_4 * sin_theta_r_2 + sigma_y_2 + sigma_5 * cos_theta_r_2 + sigma_6;
 
-
-    // MatrixZZ image_R_I = MatrixZZ::Identity();
-    // MatrixZZ image_R = k_base * k_base * image_R_I;
-
     R_ <<
         R00, R01, 0,   0,   0,   0,   R06, R07,
         R10, R11, 0,   0,   0,   0,   R16, R17,
@@ -449,21 +445,6 @@ public:
 
     return R_;
   }
-
-  // std::vector<MatrixZZ> updateRs(std::vector<Eigen::Matrix<double, 4, 2>> image_points, Eigen::Quaterniond camera2odom_q, MeasureNoise measure_noise)
-  // {
-  //   const auto& [k_base, k_distance, k_angle, k_x, k_y, k_theta, k_height, k] = measure_noise;
-  //   Rs_.clear();
-  //   std::vector<MatrixZZ> image_R_s;
-  //   for (const auto& image_point : image_points)
-  //   {
-  //     MatrixZZ image_R_I = MatrixZZ::Identity();
-  //     MatrixZZ image_R = k_base * image_R_I;
-  //     image_R_s.emplace_back(image_R);
-  //   }
-  //   Rs_ = image_R_s;
-  //   return Rs_;
-  // }
 
   template<class TransformFunc>
   VectorX update(TransformFunc &&func, const VectorZ &Z)
@@ -508,46 +489,9 @@ public:
     Eigen::Vector3d position_odom = Eigen::Vector3d(Xe_step[Predict::X], Xe_step[Predict::Y], Xe_step[Predict::Z]);
     Eigen::Vector3d position_camera = camera2odom_rotation_.transpose() * (position_odom - camera2odom_translation_);
 
-
-    // const double SAFE_X_MIN = 0.8;
-    // if (position_camera[0] < SAFE_X_MIN)
-    // {
-    //   Eigen::Vector3d position_xp_odom = Eigen::Vector3d(Xp_[Predict::X], Xp_[Predict::Y], Xp_[Predict::Z]);
-    //   Eigen::Vector3d position_xp_camera = camera2odom_rotation_.transpose() * (position_xp_odom - camera2odom_translation_);
-    //   // std::clog << "after_process_Z " << after_process_Z.transpose() << std::endl;
-    //   // std::clog << "errZ " << errZ.transpose() << std::endl;
-    //   // std::clog << "Zp_ " << Zp_.transpose() << std::endl;
-    //   // std::clog << "camera_position: " << position_camera[0] << " " << position_camera[1] << " " << position_camera[2] << std::endl;
-    //   // std::clog << "P_" << P_ << "K" << K_ <<std::endl;
-    //   // std::clog << "delta_Xe" << delta_Xe << std::endl;
-
-
-    //   if (position_xp_camera[0] > SAFE_X_MIN)
-    //   {
-    //     double ratio = (SAFE_X_MIN - position_xp_camera[0]) / (position_camera[0] - position_xp_camera[0]);
-    //     step = 1.0 - ratio;
-    //     step = std::clamp(step, 0.0, 1.0);
-    //     // std::clog << "EKF step adjusted: " << step << std::endl;
-    //   }
-    //   else
-    //   {
-    //     step = 0.0;
-    //     // std::clog << "EKF step adjusted to zero." << std::endl;
-    //   }
-    // }
-
-    // # I_minus_KH = I - K @ getZ_Hs
-    // # P_est = I_minus_KH @ P_hat @ I_minus_KH.T + K @ R2 @ K.T
     Xe_ = Xp_ + step * delta_Xe;
     auto I_minus_KH = MatrixXX::Identity() - K_ * H_;
     P_ = I_minus_KH * P_ * I_minus_KH.transpose() + K_ * R_ * K_.transpose();
-   
-    // P_ = (MatrixXX::Identity() - K_ * H_) * P_;
-
-    // if (step < 1.0)
-    // {
-    //   P_ = P_ * 1.1;
-    // }
 
     if (!isnormal())
     {
@@ -596,29 +540,9 @@ public:
         Zp_tmp[i] = Zp_auto_jet[i].a;
         Hp_tmp.block(i, 0, 1, N_X) = Zp_auto_jet[i].v.transpose(); 
       }
+
       VectorZ err_Z;
-      // err_Z[Measure::u1] = Z[Measure::u1] - Zp_tmp[Measure::u1];
-      // err_Z[Measure::v1] = Z[Measure::v1] - Zp_tmp[Measure::v1];
-      // err_Z[Measure::u2] = Z[Measure::u2] - Zp_tmp[Measure::u2];
-      // err_Z[Measure::v2] = Z[Measure::v2] - Zp_tmp[Measure::v2];
-      // err_Z[Measure::u3] = Z[Measure::u3] - Zp_tmp[Measure::u3];
-      // err_Z[Measure::v3] = Z[Measure::v3] - Zp_tmp[Measure::v3];
-      // err_Z[Measure::u4] = Z[Measure::u4] - Zp_tmp[Measure::u4];
-      // err_Z[Measure::v4] = Z[Measure::v4] - Zp_tmp[Measure::v4];
-      
       err_Z = Z - Zp_tmp;
-      // double pixel_weight = 1.0;
-
-      // VectorZ err_Z_weighted;
-      // err_Z_weighted[Measure::u1] = err_Z[Measure::u1] * pixel_weight;
-      // err_Z_weighted[Measure::v1] = err_Z[Measure::v1] * pixel_weight;
-      // err_Z_weighted[Measure::u2] = err_Z[Measure::u2] * pixel_weight;
-      // err_Z_weighted[Measure::v2] = err_Z[Measure::v2] * pixel_weight;
-      // err_Z_weighted[Measure::u3] = err_Z[Measure::u3] * pixel_weight;
-      // err_Z_weighted[Measure::v3] = err_Z[Measure::v3] * pixel_weight;
-      // err_Z_weighted[Measure::u4] = err_Z[Measure::u4] * pixel_weight;
-      // err_Z_weighted[Measure::v4] = err_Z[Measure::v4] * pixel_weight;
-
       MatrixZZ D = Hp_tmp * P_ * Hp_tmp.transpose() + R_;
       double chi_square = err_Z.transpose() * D.inverse() * err_Z;
       //debug
