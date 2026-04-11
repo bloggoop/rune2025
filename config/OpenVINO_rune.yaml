@@ -1,0 +1,5 @@
+rune/OpenVINO_rune:
+  ros__parameter:
+    RuneRadius: 700.0 # 能量机关半径（圆心到扇叶中心 mm）
+    RHeight: 0.1 # R型标高度,(场地高度与官方高度不同)
+    
