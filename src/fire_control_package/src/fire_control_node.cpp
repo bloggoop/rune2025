@@ -8,6 +8,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   RCLCPP_INFO(this->get_logger(), "Fire Control Node start...");
 
   RCLCPP_WARN(this->get_logger(), "ROBOT ID is %s", getEnumValueNameString<ROBOT_TYPE>().c_str());
+  last_target_time_ = this->now();
   getyawstart_time =this->now();
   
   declareParams();
@@ -465,7 +466,7 @@ FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
   // Protect
   if (!rune_target_status_.is_tracked) return RuneResultUnit();
   
-  RuneResultUnit result;
+  RuneResultUnit result;//ZI
 
   result.hit_state = rune_target_status_.target_state;
   result.observe_stamp = rune_target_status_.header.stamp;
@@ -497,6 +498,7 @@ void FireControlNode::controlGimbalCallback()
   // Publish Debug
   {
     pub_debug_msg_->publish(debug_msg_);
+    has_target_this_frame_ = false;
   }
   updateLockId();
 
@@ -514,9 +516,8 @@ void FireControlNode::controlGimbalCallback()
   // Send DownLoad
   DownloadCMD_1 send_packet;
   drivers_interfaces::msg::SerialData serial_data;
-  
+
   autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
- 
   if (autoaim_mode_ == "normal" || autoaim_mode_ == "autoaim")
   {
     rune_target_status_.is_tracked =false;
@@ -546,36 +547,41 @@ void FireControlNode::controlGimbalCallback()
   }
   else if (autoaim_mode_ == "small" || autoaim_mode_ == "big")
   {
-    // RCLCPP_INFO(this->get_logger(), "compute rune");
-    const auto rune_target = computeRuneAim();
-    // RCLCPP_INFO(this->get_logger(), "end compute rune");
-    if (!rune_target.is_ok)
-    {
-      RCLCPP_INFO(this->get_logger(), "rune target not ok");
-      sendHealthCheck();
-      return;
-    }
-
-    const double rune_yaw_offset = 0.15;
-    const double rune_pitch_offset = -0.99;
-    if (autoaim_mode_ == "big")
-    {
-      
-      target_gimbal_orientation.yaw = rune_target.aim_yaw + deg2rad(rune_yaw_offset);
-      target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset);
-
-    }
-    else 
-    {
-      target_gimbal_orientation.yaw = rune_target.aim_yaw + deg2rad(rune_yaw_offset);
-      target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset); 
-    }
-
     // 打符手动开火
     fire_command = FireCommand::CEASE_FIRE;
+    // send_packet.yaw_speed = 0.0;
 
-    // send_packet.shoot_frequency = static_cast<uint8_t>(4);
-    send_packet.yaw_speed = 0.0;
+    const double rune_yaw_offset = 0;
+    const double rune_pitch_offset = 0;
+
+    const double rune_dt = (this->now() - rune_target_status_.header.stamp).seconds();
+
+    if (rune_target_status_.is_tracked && rune_dt <= 0.3)
+    {
+      const auto rune_target = computeRuneAim();
+
+      if (rune_target.is_ok)
+      {
+        target_gimbal_orientation.yaw =
+          rune_target.aim_yaw + deg2rad(rune_yaw_offset);
+        target_gimbal_orientation.pitch =
+          rune_target.aim_pitch + deg2rad(rune_pitch_offset);
+      }
+      else
+      {
+        RCLCPP_WARN(this->get_logger(), "Rune aim computation failed.");
+      }
+    }
+    else
+    {
+      // 回中
+      send_packet.yaw= 0.0f;
+      send_packet.pitch = 0.0f;
+
+      RCLCPP_WARN_THROTTLE(
+        this->get_logger(), *this->get_clock(), 500,
+        "Rune lost, returning to center. dt=%.3f", rune_dt);
+    }
 
     target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
     target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
@@ -585,7 +591,23 @@ void FireControlNode::controlGimbalCallback()
     RCLCPP_ERROR(this->get_logger(), "Unknown Autoaim Mode");
     return;
   }
+  if (!has_target_this_frame_ && enable_lost_target_recenter_)
+  {
+    const double lost_time = (this->now() - last_target_time_).seconds();
+    if (lost_time > lost_target_recenter_time_)
+    {
+      target_gimbal_orientation.yaw = recenter_yaw_;
+      target_gimbal_orientation.pitch = recenter_pitch_;
+      fire_command = FireCommand::CEASE_FIRE;
+      send_packet.yaw_speed = 0.0f;
 
+      RCLCPP_INFO_THROTTLE(
+        this->get_logger(),
+        *this->get_clock(),
+        1000,
+        "Target lost, gimbal recentering.");
+    }
+  }
   
   {  // debug
     debug_msg_.expect_yaw = rad2deg(target_gimbal_orientation.yaw);
@@ -594,8 +616,8 @@ void FireControlNode::controlGimbalCallback()
   }
 
   if (
-    !std::isnormal(target_gimbal_orientation.yaw) ||
-    !std::isnormal(target_gimbal_orientation.pitch))
+    !std::isfinite(target_gimbal_orientation.yaw) ||
+    !std::isfinite(target_gimbal_orientation.pitch))
   {
     RCLCPP_ERROR(
       this->get_logger(),

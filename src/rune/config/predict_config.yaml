@@ -1,10 +1,10 @@
 /rune/prediction_node:
   ros__parameters:
-    bullet_v: 23.0 # 子弹速度（m/s）
+    bullet_v: 23.2 # 子弹速度（m/s）
     bullet_m: 0.0032                  #弹丸质量mass
     bullet_r: 0.0085                  #弹丸半径radius
     g: 9.8                          #重力加速度
     rho: 1.225                      #空气密度
     mu: 0.47                        #Cp阻力系数
-    time_offset: 0.25   #时间延迟，ms
+    time_offset: 0.38  #时间延迟，ms
     pre_angle_offset: 2.7 # 预测角度偏移，rad

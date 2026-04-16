@@ -27,6 +27,8 @@ namespace rune{
   public:
     std::unique_ptr<OpenVINO_rune> openvino_engine_target_; 
     std::unique_ptr<RDetecter>     r_detecter_;
+    // std::unique_ptr<OpenVINO_rune> openvino_engine_target_small;
+    // std::unique_ptr<OpenVINO_rune> openvino_engine_target_big;  
 
     /**
     * @brief 节点状态
@@ -42,8 +44,8 @@ namespace rune{
       cv::Point2f center_;    /**< Two-dimensional pixel coordinates*/
       cv::Point3f center_3D_; /**< Three-dimensional world coordinates in ros2 camera-frame*/
       rclcpp::Time time_stamp_;
-      std::array<cv::Point2f, 4> pnp_detection_points_2D_;
-      std::array<cv::Point3f, 4> pnp_detection_points_3D_;
+      std::array<cv::Point2f, NUM_KEYPOINTS> pnp_detection_points_2D_;
+      std::array<cv::Point3f, NUM_KEYPOINTS> pnp_detection_points_3D_;
 
       cv::Mat t_vec_;          /**< Translation vector*/
       cv::Mat r_vec_;          /**< Rotation vector*/
@@ -102,7 +104,8 @@ namespace rune{
 
     struct Timecost 
     {
-      std::chrono::milliseconds ImgCallback_cost;
+      int ImgCallback_cost;
+      int FPS = 0;
     };
 
     OpenVINO_node(const rclcpp::NodeOptions & options);
@@ -120,21 +123,26 @@ namespace rune{
 
     void updateNodeStatus();
 
+    void showFps();
+
     bool updateRecInfo(std::array<std::vector<PosePoints>, NUM_CLASS>& points_info);
 
     void judgeRotation(double angle);
 
   private:
     bool debug_ = true; /**< 总调试开关 */
+    bool showfps_=true; /**< 显示帧率开关 */
     std::string rune_status_str_ = "normal"; /**< 节点状态字符串 */
     bool pre_ready_ = false; /**< 预测准备状态 */
-
     // std::string R_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "models/R.onnx";
-    std::string target_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "/models/new_net_7_10.onnx";
+    // std::string target_model_path_small = ament_index_cpp::get_package_share_directory("rune") + "/models/1113nano.onnx";
+    // std::string target_model_path_big = ament_index_cpp::get_package_share_directory("rune") + "/models/best.onnx";
+    std::string target_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "/models/314.onnx";
     NodeStatus node_status_ = NodeStatus::ON_DEACTIVATE; /**< 节点状态 */
-
+    rune::PosePoints last_targets_info;
     rclcpp::TimerBase::SharedPtr time_ {nullptr};
     rclcpp::TimerBase::SharedPtr status_timer_{nullptr};
+    rclcpp::TimerBase::SharedPtr fps_timer_{nullptr};
 
     bool is_first_frame_ = true;
     rune::RuneRotationStatue rune_rotation_statue_ = RuneRotationStatue::NONE;
@@ -148,6 +156,8 @@ namespace rune{
     Eigen::Vector2f last_fanblade_0_vec_;
     int fanblade_0_class_ = 0;
     int fanblade_0_id_ = 0;
+    float xchange=10 ;
+    float ychange=10 ;
 
     double last_fanblade_0_angle_ = 0;
 

@@ -205,6 +205,11 @@ def generate_launch_description():
         'config',
         'tracker_node.yaml' 
     )
+    prediction_config= os.path.join(
+        get_package_share_directory('rune'),
+        'config',
+        'predict_config.yaml'
+    )
 # ------------------------------------------ TF2 ----------------------------------------- #
     gimbal2camera = Node(
         package='tf2_ros',
@@ -245,20 +250,20 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
 
-            ComposableNode(
-                package='bag_recorder',
-                plugin='rm::BagRecorder',
-                name='bag_recorder',
-                extra_arguments=[{'use_intra_process_comms': False}]
-                ),
+            # ComposableNode(
+            #     package='bag_recorder',
+            #     plugin='rm::BagRecorder',
+            #     name='bag_recorder',
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
 
-            ComposableNode(
-                package='transform',
-                plugin='rm::transform::Coordinate',
-                name='coordinate',
-                parameters=[transform_topic_name],
-                extra_arguments=[{'use_intra_process_comms': False}]
-                ),
+            # ComposableNode(
+            #     package='transform',
+            #     plugin='rm::transform::Coordinate',
+            #     name='coordinate',
+            #     parameters=[transform_topic_name],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
             # ComposableNode(
             #     package='ba_solver',
             #     plugin='rm::basolver::BaSolver',
@@ -274,13 +279,13 @@ def generate_launch_description():
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
 
-            ComposableNode(
-                package='ros_camera',
-                plugin='rmCamera::CameraNode',
-                name='camera_frame',
-                parameters=[camera_params_],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
+            # ComposableNode(
+            #     package='ros_camera',
+            #     plugin='rmCamera::CameraNode',
+            #     name='camera_frame',
+            #     parameters=[camera_params_],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
 
             # ComposableNode(
             #     package='camera_bridge',
@@ -290,29 +295,29 @@ def generate_launch_description():
             #     extra_arguments=[{'use_intra_process_comms': False}]
             #     ),
 
-            ComposableNode(
-                package='information_package',
-                plugin='rm::InformationNode',
-                name='information_package',
-                parameters=[information_camera_config],
-                extra_arguments=[{'use_intra_process_comms': False}]
-                ),
+            # ComposableNode(
+            #     package='information_package',
+            #     plugin='rm::InformationNode',
+            #     name='information_package',
+            #     parameters=[information_camera_config],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
 
-            ComposableNode(
-                package='drivers',
-                plugin='drivers::SerialBridge',
-                name='serial_bridge',
-                parameters=[serial_bridge_config],
-                extra_arguments=[{'use_intra_process_comms': False}],
-                ),
+            # ComposableNode(
+            #     package='drivers',
+            #     plugin='drivers::SerialBridge',
+            #     name='serial_bridge',
+            #     parameters=[serial_bridge_config],
+            #     extra_arguments=[{'use_intra_process_comms': False}],
+            #     ),
             
-            ComposableNode(
-                package='recognition_package',
-                plugin='rm::RecognitionNode',
-                name='recognition_package',
-                parameters=[HIK_Main_Recognition_config, recognition_config, reco_sub_pub_topic_name],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
+            # ComposableNode(
+            #     package='recognition_package',
+            #     plugin='rm::RecognitionNode',
+            #     name='recognition_package',
+            #     parameters=[HIK_Main_Recognition_config, recognition_config, reco_sub_pub_topic_name],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
             # ComposableNode(
             #   package = 'rune',
             #   plugin = 'rune::TestNode',
@@ -321,14 +326,14 @@ def generate_launch_description():
             #   extra_arguments=[{'use_intra_process_comms': True}]
             # ),
 
-            ComposableNode(
-              package = 'rune',
-              plugin = 'rune::OpenVINO_node',
-              name = 'OpenVINO_node',
-              namespace = 'rune',
-              parameters = [openvino_config],
-              extra_arguments=[{'use_intra_process_comms': True}]
-            ),
+            # ComposableNode(
+            #   package = 'rune',
+            #   plugin = 'rune::OpenVINO_node',
+            #   name = 'OpenVINO_node',
+            #   namespace = 'rune',
+            #   parameters = [openvino_config],
+            #   extra_arguments=[{'use_intra_process_comms': True}]
+            # ),
 
             # ComposableNode(
             #     package='rune',
@@ -339,27 +344,27 @@ def generate_launch_description():
             #     extra_arguments=[{'use_intra_process_comms': True}]
             #     ),
             
-            ComposableNode(
-                package='tracker',
-                plugin='rm::tracker::CV_Model',
-                name='CV_Model',
-                parameters=[filter_config, cv_model_tracker_topic_name],
-                extra_arguments=[{'use_intra_process_comms': False}]
-                ),
-            ComposableNode(
-                package='tracker',
-                plugin='rm::tracker::NormalSpinning_Model',
-                name='NormalSpinning_Model',
-                parameters=[filter_config, normal_spinning_model_tracker_topic_name],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
-            ComposableNode(
-                package='tracker',
-                plugin='rm::tracker::OutpostSpin_Model',
-                name='OutpostSpin_Model',
-                parameters=[filter_config, outpost_spin_model_tracker_topic_name],
-                extra_arguments=[{'use_intra_process_comms': False}]
-                ),
+            # ComposableNode(
+            #     package='tracker',
+            #     plugin='rm::tracker::CV_Model',
+            #     name='CV_Model',
+            #     parameters=[filter_config, cv_model_tracker_topic_name],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
+            # ComposableNode(
+            #     package='tracker',
+            #     plugin='rm::tracker::NormalSpinning_Model',
+            #     name='NormalSpinning_Model',
+            #     parameters=[filter_config, normal_spinning_model_tracker_topic_name],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            #     ),
+            # ComposableNode(
+            #     package='tracker',
+            #     plugin='rm::tracker::OutpostSpin_Model',
+            #     name='OutpostSpin_Model',
+            #     parameters=[filter_config, outpost_spin_model_tracker_topic_name],
+            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     ),
             # ComposableNode(
             #     package='tracker',
             #     plugin='rm::tracker::OutpostSpinning_Model',
@@ -382,6 +387,7 @@ def generate_launch_description():
                 plugin='rune::PredictionNode',
                 name='prediction_node',
                 namespace='rune',
+                parameters=[prediction_config],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 )
         ],

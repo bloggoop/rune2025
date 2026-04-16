@@ -37,6 +37,13 @@ namespace rune
       rune_bullet_params_.g        = this->get_parameter("g").as_double();
       rune_bullet_params_.rho      = this->get_parameter("rho").as_double();
       rune_bullet_params_.mu       = this->get_parameter("mu").as_double();
+
+      rune_bullet_params_.bullet_v = 23.0;
+      rune_bullet_params_.bullet_m = 0.0032;
+      rune_bullet_params_.bullet_r = 0.0085;
+      rune_bullet_params_.g        = 9.8;
+      rune_bullet_params_.rho     = 1.225;
+      rune_bullet_params_.mu      = 0.26;
     }
     catch(const std::exception& e)
     {

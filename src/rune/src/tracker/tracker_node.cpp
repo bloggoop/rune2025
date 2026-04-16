@@ -155,6 +155,7 @@ void TrackerNode::TargetCallback(
       camera2odom_quaterniond.toRotationMatrix());
     tracker_->target_status = TargetStatus::TRACK;
   }
+  
   if (debug_)
   {
     std_msgs::msg::Float64 msg;

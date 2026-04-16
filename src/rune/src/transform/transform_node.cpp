@@ -85,6 +85,7 @@ void TransformNode::fanbladeCallback(const rune_sys_interfaces::msg::Fanblade::C
   fanblade_msg.fanblade_center.x          = fanblade_center_odom[0];
   fanblade_msg.fanblade_center.y          = fanblade_center_odom[1];
   fanblade_msg.fanblade_center.z          = fanblade_center_odom[2];
+  fanblade_msg.now_angle                  = msg->now_angle;
   fanblade_msg.fanblade_angle_0           = msg->fanblade_angle_0;
   fanblade_msg.fanblade_now_id            = msg->fanblade_now_id;
   fanblade_msg.rotation                   = msg->rotation;
