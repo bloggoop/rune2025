@@ -52,7 +52,7 @@
     normal_spinning_model_pekf_process_sigma_alpha: 0.05
     normal_spinning_model_pekf_process_sigma_r: 0.00001
 
-    normal_spinning_model_pekf_measurement_k_base: 0.06
+    normal_spinning_model_pekf_measurement_k_base: 0.15
     normal_spinning_model_pekf_measurement_k_distance: 0.0001
     normal_spinning_model_pekf_measurement_k_angle: 0.0001
 

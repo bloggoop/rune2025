@@ -323,9 +323,9 @@ void NormalSpinning_Model_pekf::unitsCallback
                 const double k_height = this->get_parameter("normal_spinning_model_pekf_measurement_k_height").as_double();
                 const double k = this->get_parameter("normal_spinning_model_pekf_measurement_k").as_double();
 
+                double distance = dist3D(tracked_odom_armor.pose.position, Eigen::Vector3d{0, 0, 0});
 
-
-                unit_tracker.ekf_pekf->updateR({k_base, k_distance, k_angle, k_x, k_y, k_theta, k_height, k}, tracked_camera_armor.left_light_bar, tracked_camera_armor.right_light_bar);
+                unit_tracker.ekf_pekf->updateR({k_base, k_distance, k_angle, k_x, k_y, k_theta, k_height, k}, tracked_camera_armor.left_light_bar, tracked_camera_armor.right_light_bar, distance);
 
                 EKF_PEKF::VectorZ Z;
                 for (size_t i = 0; i < 4; ++ i)

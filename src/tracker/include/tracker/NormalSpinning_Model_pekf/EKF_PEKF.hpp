@@ -356,7 +356,10 @@ public:
   }
 
   
-  MatrixZZ updateR(MeasureNoise measure_noise, autoaim_sys_interfaces::msg::RotatedRect &left_lightbar, autoaim_sys_interfaces::msg::RotatedRect &right_lightbar)
+  MatrixZZ updateR(MeasureNoise measure_noise, 
+                   autoaim_sys_interfaces::msg::RotatedRect &left_lightbar, 
+                   autoaim_sys_interfaces::msg::RotatedRect &right_lightbar,
+                   double distance)
   {
     const auto& [k_base, k_distance, k_angle, sigma_x, sigma_y, sigma_theta, sigma_h, sigma_k] = measure_noise;
 
@@ -381,8 +384,8 @@ public:
     const double cos_theta_r_2 = cos_theta_r * cos_theta_r;
     const double sin_theta_r_2 = sin_theta_r * sin_theta_r;
 
-    const double area_l_inverse = 1.0 / (left_lightbar_h * left_lightbar_w);
-    const double area_r_inverse = 1.0 / (right_lightbar_h * right_lightbar_w);
+    const double area_l_inverse = std::max(1e-6, 1.0 / (left_lightbar_h * left_lightbar_w));
+    const double area_r_inverse = std::max(1e-6, 1.0 / (right_lightbar_h * right_lightbar_w));
     
     const double h_l_2 = left_lightbar_h * left_lightbar_h;
     const double h_r_2 = right_lightbar_h * right_lightbar_h;
@@ -433,7 +436,9 @@ public:
     const double R54 = (sigma_4 - sigma_5) * sin_theta_r * cos_theta_r;
     const double R55 = sigma_4 * sin_theta_r_2 + sigma_y_2 + sigma_5 * cos_theta_r_2 + sigma_6;
 
-    R_ <<
+    MatrixZZ R_geometry = MatrixZZ::Zero();
+
+    R_geometry <<
         R00, R01, 0,   0,   0,   0,   R06, R07,
         R10, R11, 0,   0,   0,   0,   R16, R17,
         0,   0,   R22, R23, R24, R25, 0,   0,
@@ -443,6 +448,29 @@ public:
         R60, R61, 0,   0,   0,   0,   R66, R67,
         R70, R71, 0,   0,   0,   0,   R76, R77;
 
+    const double distance_2 = distance * distance;
+    double var_u = 3.4877182281059698 * distance_2 - 40.206810035646896 * distance + 96.51599737090989;
+    double var_v = -0.08823744611187687 * distance_2 - 1.229520900919157 * distance + 23.398709480542763;
+    double cov_uv = -1.1043436174067731 * distance + 6.80068278341484;
+ 
+    var_u = std::max(var_u, 0.6);
+    var_v = std::max(var_v, 0.6);
+    const double cov_limit = 0.95 * std::sqrt(std::max(1e-9, var_u * var_v));
+    cov_uv = std::clamp(cov_uv, -cov_limit, cov_limit);
+
+    Eigen::Matrix2d floor_block = Eigen::Matrix2d::Zero();
+    floor_block(0, 0) = k_base * var_u;
+    floor_block(0, 1) = k_base * cov_uv;
+    floor_block(1, 0) = k_base * cov_uv;
+    floor_block(1, 1) = k_base * var_v;
+
+    MatrixZZ R_measurement = MatrixZZ::Zero();
+    R_measurement.block<2, 2>(0, 0) = floor_block;
+    R_measurement.block<2, 2>(2, 2) = floor_block;
+    R_measurement.block<2, 2>(4, 4) = floor_block;
+    R_measurement.block<2, 2>(6, 6) = floor_block;
+
+    R_ = R_geometry + R_measurement;
     return R_;
   }
 
