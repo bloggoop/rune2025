@@ -113,8 +113,7 @@ private:
     {"ODWInfantry", [this]() { return this->get_parameter("cv_model_four_armor_chi_square_threshold").as_double(); }},
     {"Outpost", [this]() { return this->get_parameter("cv_model_three_armor_chi_square_threshold").as_double(); }},
     {"Sentry", [this]() { return this->get_parameter("cv_model_four_armor_chi_square_threshold").as_double(); }},
-    {"BaseTop", [this]() { return this->get_parameter("cv_model_one_armor_chi_square_threshold").as_double(); }},
-    {"BaseUnder", [this]() { return this->get_parameter("cv_model_one_armor_chi_square_threshold").as_double(); }},
+    {"Base", [this]() { return this->get_parameter("cv_model_one_armor_chi_square_threshold").as_double(); }},
   };
 
   bool debug_ = false;

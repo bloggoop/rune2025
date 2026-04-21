@@ -431,7 +431,7 @@ std::string RecognitionNode::getUnitType(const std::string& armor_label, const A
     | BIG        | Five        | Impossible     |
     | BIG        | Outpost     | Impossible     |
     | BIG        | Sentry      | Impossible     |
-    | BIG        | Base        | BaseUnder      |
+    | BIG        | Base        | Impossible     |
     | SMALL      | One         | Impossible     |
     | SMALL      | Two         | Engineer       |
     | SMALL      | Three       | ODWInfantry    |
@@ -439,7 +439,7 @@ std::string RecognitionNode::getUnitType(const std::string& armor_label, const A
     | SMALL      | Five        | ODWInfantry    |
     | SMALL      | Outpost     | Outpost        |
     | SMALL      | Sentry      | Sentry         |
-    | SMALL      | Base        | BaseTop        |
+    | SMALL      | Base        | Base           |
 
   */
 
@@ -447,7 +447,6 @@ std::string RecognitionNode::getUnitType(const std::string& armor_label, const A
   {
     if (armor_label == "One") return "Hero";
     if (armor_label == "Three" || armor_label == "Four" || armor_label == "Five") return "Impossible";
-    if (armor_label == "Base") return "BaseUnder";
   }
   else
   {
@@ -455,7 +454,7 @@ std::string RecognitionNode::getUnitType(const std::string& armor_label, const A
     if (armor_label == "Outpost") return "Outpost";
     if (armor_label == "Sentry") return "Sentry";
     if (armor_label == "Three" || armor_label == "Four" || armor_label == "Five") return "ODWInfantry";
-    if (armor_label == "Base") return "BaseTop";
+    if (armor_label == "Base") return "Base";
   }
   return "Impossible";
 }
