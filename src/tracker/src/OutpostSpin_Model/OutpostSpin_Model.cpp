@@ -161,6 +161,7 @@ void OutpostSpin_Model::unitsCallback
       unit_tracker.armor_size = min_dist_armor->size;
       unit_tracker.switch_count = 0;
       unit_tracker.last_z = 0;
+      unit_tracker.best_armor_id = 0;
       unit_tracker.target_status = TargetStatus::TRACK;
     }
     
@@ -246,6 +247,7 @@ void OutpostSpin_Model::unitsCallback
         unit_tracker.ekf->update(EKF::Measure{best_armor_id}, Z);
         unit_tracker.last_yaw = Quaterniond2EulerAngle(oo).yaw;
         unit_tracker.last_z = op.z;      
+        unit_tracker.best_armor_id = best_armor_id;
 
         //DEBUG
         {
@@ -255,15 +257,15 @@ void OutpostSpin_Model::unitsCallback
           auto r = model[EKF::Predict::R];
           double z;
 
-          if (unit_tracker.switch_count % 3 == 1)
+          if (unit_tracker.best_armor_id % 3 == 1)
           {
             z = model[EKF::Predict::Z] + model[EKF::Predict::pZ_1];
           }
-          else if (unit_tracker.switch_count % 3 == 2)
+          else if (unit_tracker.best_armor_id % 3 == 2)
           {
             z = model[EKF::Predict::Z] + model[EKF::Predict::pZ_2];
           }
-          else if (unit_tracker.switch_count % 3 == 0)
+          else if (unit_tracker.best_armor_id % 3 == 0)
           {
             z = model[EKF::Predict::Z];
           }
@@ -281,7 +283,7 @@ void OutpostSpin_Model::unitsCallback
           debug_msg_OutpostTracker.chi_square_0 = unit_tracker.ekf->last_chi_square[0];
           debug_msg_OutpostTracker.chi_square_1 = unit_tracker.ekf->last_chi_square[1];
           debug_msg_OutpostTracker.chi_square_2 = unit_tracker.ekf->last_chi_square[2];
-          debug_msg_OutpostTracker.id = best_armor_id;
+          debug_msg_OutpostTracker.tracked_armor_id = unit_tracker.best_armor_id;
           debug_msg_OutpostTracker.center_z = model[EKF::Predict::Z];
           pub_debug_msg_OutpostTracker->publish(debug_msg_OutpostTracker);
         }       
@@ -315,6 +317,7 @@ void OutpostSpin_Model::unitsCallback
     constexpr int unit_id = 5; // For outpost
     const auto& unit_tracker = unit_trackers_.at(unit_id);
     const auto& odom_unit = odom_units->units.at(unit_id);
+    const double& switch_count = unit_tracker.best_armor_id;
     // Protect
     if (odom_unit.armors.empty()) break;
 
@@ -341,7 +344,7 @@ void OutpostSpin_Model::unitsCallback
     tracked_spinning_state_msg.r1 = Xe[EKF::Predict::R];
     tracked_spinning_state_msg.r2 = Xe[EKF::Predict::R];
     tracked_unit_msg.spinning_state = tracked_spinning_state_msg;
-    tracked_unit_msg.switch_count = best_armor_id;
+    tracked_unit_msg.switch_count = switch_count;
     tracked_unit_msg.chi = unit_tracker.chi;
   } while(0);
 

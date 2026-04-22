@@ -13,7 +13,7 @@ float64 chi_square_0
 float64 chi_square_1
 float64 chi_square_2
 float64 chi_square_3
-uint8 id
+uint8 tracked_armor_id
 float64 center_z
 float64 pz_1
 float64 pz_2

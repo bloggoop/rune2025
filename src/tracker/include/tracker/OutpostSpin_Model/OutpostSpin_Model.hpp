@@ -68,10 +68,6 @@ namespace tracker
 class OutpostSpin_Model : public rclcpp::Node
 {
 private: 
-  int last_best_id = 0;
-  int best_armor_id = 0;
-
-
   enum class TargetStatus
   {
     LOST,
@@ -87,10 +83,10 @@ private:
     EKFSharePtr        ekf;
     double             last_yaw = 0;
     size_t             switch_count = 0;
+    int                best_armor_id = 0;
     double             chi = 0;
     size_t             error_armor_count = 0;
     size_t             chi_square_error_count = 0;
-    int                last_id = -1;
     double             last_z = 0;
     bool               is_changed = false;
     double             last_y = 0;
