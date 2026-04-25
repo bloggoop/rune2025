@@ -246,7 +246,6 @@ private:
   {
     bool src                 = false; /**< 显示原图 */
     bool rec                 = true;  /**< 显示识别图 */
-    bool thr                 = false; /**< 显示二值图 */
     bool classifier_input    = false; /**< 显示数字识别输入 */
     bool lightbar_area       = false; /**< 显示面积筛除 */
     bool lightbar_fit_degree = false; /**< 显示拟合度筛除 */
@@ -316,7 +315,6 @@ private:
   rclcpp::Publisher<autoaim_sys_interfaces::msg::DebugExpense>::SharedPtr pub_debug_expense_;
   image_transport::Publisher                                              debug_src_image_pub_;
   image_transport::Publisher                                              debug_rec_image_pub_;
-  image_transport::Publisher                                              debug_thr_image_pub_;
   image_transport::Publisher                                              debug_classifier_input_pub_;
 #undef MAKE_CONST_UNIQUE
 #undef DEFINE_UNIQUE

@@ -106,7 +106,6 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
       10);
     debug_src_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_src_topic_name_);
     debug_rec_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_rec_topic_name_);
-
     debug_classifier_input_pub_ = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_classifier_input_topic_name_);
     RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher over.");
   }
@@ -206,13 +205,8 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
   const auto total_start_stamp = this->now();
   debug_expense_.debug = std::chrono::microseconds::zero();
 
-  // 将 ROS2 sensor_msgs::msg::Image message 转换为 cv::Mat
   *src_image_ = cv_bridge::toCvShare(image_msg, "bgr8")->image;
-  // auto t1 = this->now();
-  // cv::cvtColor(cv_bridge::toCvCopy(image_msg, image_msg->encoding)->image, *src_image_, cv::COLOR_BayerBG2BGR); 
-  // auto t2 = this->now();
 
-  // // RCLCPP_INFO(get_logger(), "%lf ms", (t2-t1).seconds() * 1e3);
   // Publish Recognition image
   if (UNLIKELY(debug_params_.rec && debug_))
   {
@@ -227,22 +221,11 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
       debug_src_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "bgr8", *src_image_).toImageMsg());
     });
   }
-  // if (UNLIKELY(debug_params_.thr && debug_))
-  // {
-  //   debug_expense_.debug += compute_expense([&](){
-  //     debug_thr_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "mono8", *binary_img_).toImageMsg());
-  //   });
-  // }
+
   if (UNLIKELY(debug_params_.rec && debug_))
   {
     debug_expense_.debug += compute_expense([&](){
       *debug_img_ = src_image_->clone();
-    });
-  }
-  if (UNLIKELY(debug_params_.thr && debug_))
-  {
-    debug_expense_.debug += compute_expense([&](){
-      debug_thr_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "mono8", *binary_img_).toImageMsg());
     });
   }
 
