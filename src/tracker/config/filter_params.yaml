@@ -45,8 +45,8 @@
   ros__parameters:
     debug: false
     normal_spinning_model_pekf_chi_square_threshold: 0.1
-    normal_spinning_model_pekf_process_sigma_x: 0.1
-    normal_spinning_model_pekf_process_sigma_y: 0.1
+    normal_spinning_model_pekf_process_sigma_x: 1.0
+    normal_spinning_model_pekf_process_sigma_y: 1.0
     normal_spinning_model_pekf_process_sigma_z: 0.001
     normal_spinning_model_pekf_process_sigma_pz: 0.0001
     normal_spinning_model_pekf_process_sigma_alpha: 0.05

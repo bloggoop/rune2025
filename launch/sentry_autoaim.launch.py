@@ -336,7 +336,14 @@ def generate_launch_description():
                 parameters=[filter_config, outpost_spin_model_tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-
+            ComposableNode(
+                package='tracker',
+                plugin='rm::tracker::NormalSpinning_Model_pekf',
+                name='NormalSpinning_Model_pekf',
+                parameters=[filter_config, normal_spinning_model_pekf_tracker_topic_name],
+                extra_arguments=[{'use_intra_process_comms': False}]
+                ),
+            
             # ComposableNode(
             #     package = 'rune',
             #     plugin = 'rune::TestNode',

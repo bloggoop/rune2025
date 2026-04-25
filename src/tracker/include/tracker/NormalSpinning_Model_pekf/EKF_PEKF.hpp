@@ -146,8 +146,8 @@ public:
         Eigen::Matrix<T, 3, 1> Translation_unit_armor;
         Eigen::Matrix<T, 3, 1> Translation_odom_unit;
 
-        T R = (pair_id_) ? x0[Predict::R1] : x0[Predict::R2];
-        T armor_pz = (pair_id_) ? T(0) : x0[Predict::pZ];
+        T R = (pair_id_) ? x0[Predict::R2] : x0[Predict::R1];
+        T armor_pz = (pair_id_) ? x0[Predict::pZ] : T(0);
         T total_yaw = std_rad(x0[Predict::ALPHA] + T(armor_id_) * T(M_PI_2));
         
         T sin_total_yaw = ceres::sin(total_yaw);
@@ -511,13 +511,46 @@ public:
     EKF_PEKF::VectorZ errZ = after_process_Z - Zp_;
     errZ_ = errZ;
     VectorX delta_Xe = K_ * errZ;
-    VectorX Xe_step = Xp_ + delta_Xe;
+    VectorX Xe_step;
 
     double step = 1.0;
     Eigen::Vector3d position_odom = Eigen::Vector3d(Xe_step[Predict::X], Xe_step[Predict::Y], Xe_step[Predict::Z]);
     Eigen::Vector3d position_camera = camera2odom_rotation_.transpose() * (position_odom - camera2odom_translation_);
-
+    
     Xe_ = Xp_ + step * delta_Xe;
+
+    if (std::sqrt(Xp_[Predict::X] * Xp_[Predict::X] +
+        Xp_[Predict::Y] * Xp_[Predict::Y] + 
+        Xp_[Predict::Z] * Xp_[Predict::Z]) <= 0.6)
+    {
+      Eigen::Vector3d Xp_normalized;
+      Xp_normalized
+       << Xp_[Predict::X], Xp_[Predict::Y], Xp_[Predict::Z];
+      Xp_normalized.normalize();
+
+      const auto Xp_protected = 0.6 * Xp_normalized;
+      
+      Xp_[Predict::X] = Xp_protected[0];
+      Xp_[Predict::Y] = Xp_protected[1];
+      Xp_[Predict::Z] = Xp_protected[2];
+    }
+
+    if (std::sqrt(position_odom[0] * position_odom[0] +
+        position_odom[1] * position_odom[1] + 
+        position_odom[2] * position_odom[2]) <= 0.6)
+    {
+      Eigen::Vector3d Xp_normalized;
+      Xp_normalized
+       << position_odom[0], position_odom[1], position_odom[2];
+      Xp_normalized.normalize();
+
+      const auto Xp_protected = 0.6 * Xp_normalized;
+      
+      Xp_[Predict::X] = Xp_protected[0];
+      Xp_[Predict::Y] = Xp_protected[1];
+      Xp_[Predict::Z] = Xp_protected[2];
+    }
+
     auto I_minus_KH = MatrixXX::Identity() - K_ * H_;
     P_ = I_minus_KH * P_ * I_minus_KH.transpose() + K_ * R_ * K_.transpose();
 
