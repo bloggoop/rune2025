@@ -81,6 +81,7 @@ RecognitionNode::declareParams()
       {"pub_armors_topic_name",                 P("")},
       {"pub_debug_src_topic_name",              P("")},
       {"pub_debug_rec_topic_name",              P("")},
+      {"pub_debug_thr_topic_name",              P("")},
       {"pub_debug_classifier_input_topic_name", P("")},
       {"pub_debug_expense_topic_name",          P("")}
     };
@@ -199,6 +200,7 @@ RecognitionNode::loadParams()
     pub_armors_topic_name_                  = get_parameter("pub_armors_topic_name").as_string();
     pub_debug_src_topic_name_               = get_parameter("pub_debug_src_topic_name").as_string();
     pub_debug_rec_topic_name_               = get_parameter("pub_debug_rec_topic_name").as_string();
+    pub_debug_thr_topic_name_               = get_parameter("pub_debug_thr_topic_name").as_string();
     pub_debug_classifier_input_topic_name_  = get_parameter("pub_debug_classifier_input_topic_name").as_string();
     pub_debug_expense_topic_name_           = get_parameter("pub_debug_expense_topic_name").as_string();
 }

@@ -166,8 +166,8 @@ def generate_launch_description():
     }
 
     
-    tracker_model_sub_camera_units_topic_name = "/ba/camera/units"
-    tracker_model_sub_odom_units_topic_name = "/ba/odom/units"
+    tracker_model_sub_camera_units_topic_name = "/recognition_package/autoaim/camera/units"
+    tracker_model_sub_odom_units_topic_name = "/autoaim/odom/units"
     tracker_model_sub_camera2odom_topic_name = "/autoaim/transform/camera2odom"
     
     cv_model_tracker_topic_name = {
@@ -200,6 +200,16 @@ def generate_launch_description():
         "sub_camera2odom_topic_name": tracker_model_sub_camera2odom_topic_name,
         "pub_odom_units_topic_name": "/tracker/outpost_spinning_model/odom_units",
         "pub_odom_tracked_units_topic_name": "/tracker/outpost_spinning_model/odom_tracked_units"
+    }
+
+    normal_spinning_model_pekf_tracker_topic_name = {
+        "debug": False,
+        "sub_recognition_units_topic_name": tracker_model_sub_camera_units_topic_name,
+        "sub_camera_info_topic_name": "/camera/front/camera_info",
+        "sub_camera2odom_topic_name": tracker_model_sub_camera2odom_topic_name,
+        "sub_odom_units_topic_name" : tracker_model_sub_odom_units_topic_name,
+        "pub_odom_units_topic_name": "/tracker/normal_spinning_model_pekf/odom_units",
+        "pub_odom_tracked_units_topic_name": "/tracker/normal_spinning_model_pekf/odom_tracked_units"
     }
 
 # ------------------------------------------ TF2 ----------------------------------------- #
@@ -249,13 +259,13 @@ def generate_launch_description():
                 parameters=[transform_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-            ComposableNode(
-                package='ba_solver',
-                plugin='rm::basolver::BaSolver',
-                name='ba_solver',
-                parameters=[],
-                extra_arguments=[{'use_intra_process_comms': True}]
-            ),
+            # ComposableNode(
+            #     package='ba_solver',
+            #     plugin='rm::basolver::BaSolver',
+            #     name='ba_solver',
+            #     parameters=[],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            # ),
 
             ComposableNode(
                 package='ros_camera',
@@ -326,7 +336,14 @@ def generate_launch_description():
                 parameters=[filter_config, outpost_spin_model_tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-
+            ComposableNode(
+                package='tracker',
+                plugin='rm::tracker::NormalSpinning_Model_pekf',
+                name='NormalSpinning_Model_pekf',
+                parameters=[filter_config, normal_spinning_model_pekf_tracker_topic_name],
+                extra_arguments=[{'use_intra_process_comms': False}]
+                ),
+            
             # ComposableNode(
             #     package = 'rune',
             #     plugin = 'rune::TestNode',

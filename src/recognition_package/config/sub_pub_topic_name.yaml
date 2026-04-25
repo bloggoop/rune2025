@@ -2,5 +2,6 @@
   ros__parameters:
     pub_debug_src_topic_name:              "/debug/src_image"              # 发布原图话题名
     pub_debug_rec_topic_name:              "/debug/rec_image"              # 发布识别图话题名
+    pub_debug_thr_topic_name:              "/debug/thr_image"              # 发布二值图话题名
     pub_debug_classifier_input_topic_name: "/debug/classifier_input_image" # 发布数字识别输入图像话题名
     pub_debug_expense_topic_name:          "/debug/expense"                # 发布执行时间表话题名

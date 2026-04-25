@@ -72,7 +72,7 @@
 #include "fire_control_package/bullet_old_solve.hpp"
 
 //trajectory
-#include "fire_control_package/TrajectoryPlanning.hpp"
+#include "fire_control_package/archive/TrajectoryPlanning.hpp"
 
 namespace rm
 {
@@ -342,7 +342,7 @@ private:
   void get_yaw_queue(int unit_id);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
 
-  inline void load_spin_units(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& tracked_units);
+  void load_spin_units(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& tracked_units);
 
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
   void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
