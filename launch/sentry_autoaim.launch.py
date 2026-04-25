@@ -166,8 +166,8 @@ def generate_launch_description():
     }
 
     
-    tracker_model_sub_camera_units_topic_name = "/ba/camera/units"
-    tracker_model_sub_odom_units_topic_name = "/ba/odom/units"
+    tracker_model_sub_camera_units_topic_name = "/recognition_package/autoaim/camera/units"
+    tracker_model_sub_odom_units_topic_name = "/autoaim/odom/units"
     tracker_model_sub_camera2odom_topic_name = "/autoaim/transform/camera2odom"
     
     cv_model_tracker_topic_name = {
@@ -259,13 +259,13 @@ def generate_launch_description():
                 parameters=[transform_topic_name],
                 extra_arguments=[{'use_intra_process_comms': False}]
                 ),
-            ComposableNode(
-                package='ba_solver',
-                plugin='rm::basolver::BaSolver',
-                name='ba_solver',
-                parameters=[],
-                extra_arguments=[{'use_intra_process_comms': True}]
-            ),
+            # ComposableNode(
+            #     package='ba_solver',
+            #     plugin='rm::basolver::BaSolver',
+            #     name='ba_solver',
+            #     parameters=[],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
+            # ),
 
             ComposableNode(
                 package='ros_camera',
