@@ -106,7 +106,7 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
       10);
     debug_src_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_src_topic_name_);
     debug_rec_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_rec_topic_name_);
-    // debug_thr_image_pub_        = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_thr_topic_name_);
+
     debug_classifier_input_pub_ = image_transport::create_publisher(this, std::string{this->get_name()} + pub_debug_classifier_input_topic_name_);
     RCLCPP_INFO(this->get_logger(), "Create Debug mode subscription and publisher over.");
   }
@@ -117,7 +117,6 @@ RecognitionNode::RecognitionNode(const rclcpp::NodeOptions & options)
     pub_debug_expense_.reset();
     debug_src_image_pub_.shutdown();
     debug_rec_image_pub_.shutdown();
-    // debug_thr_image_pub_.shutdown();
     debug_classifier_input_pub_.shutdown();
     RCLCPP_INFO(this->get_logger(), "Clean Debug mode subscription and publisher over.");
   }
@@ -240,6 +239,12 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
       *debug_img_ = src_image_->clone();
     });
   }
+  if (UNLIKELY(debug_params_.thr && debug_))
+  {
+    debug_expense_.debug += compute_expense([&](){
+      debug_thr_image_pub_.publish(cv_bridge::CvImage(image_msg->header, "mono8", *binary_img_).toImageMsg());
+    });
+  }
 
   if (UNLIKELY(src_image_->empty()))
   {
@@ -305,7 +310,42 @@ void RecognitionNode::imageCallback(const sensor_msgs::msg::Image::ConstSharedPt
       armor_msg.armor_angle_points[i * 2]     = static_cast<float>(armor.lightbar_angle_points[i].x);
       armor_msg.armor_angle_points[i * 2 + 1] = static_cast<float>(armor.lightbar_angle_points[i].y);
     }
-    
+
+
+    armor_msg.image_points.resize(4);
+    for (size_t i = 0; i < 4; ++i)
+    {
+      // TODO: use rep103 for all, but now use OpenCV for compatibility
+      armor_msg.image_points.at(i).x = armor.lightbar_angle_points[i].x;
+      armor_msg.image_points.at(i).y = armor.lightbar_angle_points[i].y;
+      armor_msg.image_points.at(i).z = 0.0;
+    }
+
+    std::array<cv::Point2f, 4> undistort_lightbar_angle_points{};
+    cv::undistortPoints(
+      armor.lightbar_angle_points,
+      undistort_lightbar_angle_points,
+      camera_info_.camera_matrix,
+      camera_info_.dist_coeffs);
+
+    armor_msg.norm_image_points.resize(4);
+    for (size_t i = 0; i < 4; ++i)
+    {
+      // Convert OpenCV to REP103 standard norm image points
+      armor_msg.norm_image_points[i].x = 1.0;
+      armor_msg.norm_image_points[i].y = -undistort_lightbar_angle_points[i].x;
+      armor_msg.norm_image_points[i].z = -undistort_lightbar_angle_points[i].y;
+    }
+
+    armor_msg.std_object_points.resize(4);
+    for (size_t i = 0; i < 4; ++i) 
+    {
+      // Convert OpenCV to REP103 standard object points
+      armor_msg.std_object_points[i].x =  armor.object_points[i].z / 1e3;
+      armor_msg.std_object_points[i].y = -armor.object_points[i].x / 1e3;
+      armor_msg.std_object_points[i].z = -armor.object_points[i].y / 1e3;
+    }
+
     armor_msg.object_points.resize(4);
     for (size_t i = 0; i < 4; ++i) 
     {
@@ -413,7 +453,7 @@ std::string RecognitionNode::getUnitType(const std::string& armor_label, const A
     | BIG        | Five        | Impossible     |
     | BIG        | Outpost     | Impossible     |
     | BIG        | Sentry      | Impossible     |
-    | BIG        | Base        | BaseUnder      |
+    | BIG        | Base        | Impossible     |
     | SMALL      | One         | Impossible     |
     | SMALL      | Two         | Engineer       |
     | SMALL      | Three       | ODWInfantry    |
@@ -421,7 +461,7 @@ std::string RecognitionNode::getUnitType(const std::string& armor_label, const A
     | SMALL      | Five        | ODWInfantry    |
     | SMALL      | Outpost     | Outpost        |
     | SMALL      | Sentry      | Sentry         |
-    | SMALL      | Base        | BaseTop        |
+    | SMALL      | Base        | Base           |
 
   */
 
@@ -429,7 +469,6 @@ std::string RecognitionNode::getUnitType(const std::string& armor_label, const A
   {
     if (armor_label == "One") return "Hero";
     if (armor_label == "Three" || armor_label == "Four" || armor_label == "Five") return "Impossible";
-    if (armor_label == "Base") return "BaseUnder";
   }
   else
   {
@@ -437,7 +476,7 @@ std::string RecognitionNode::getUnitType(const std::string& armor_label, const A
     if (armor_label == "Outpost") return "Outpost";
     if (armor_label == "Sentry") return "Sentry";
     if (armor_label == "Three" || armor_label == "Four" || armor_label == "Five") return "ODWInfantry";
-    if (armor_label == "Base") return "BaseTop";
+    if (armor_label == "Base") return "Base";
   }
   return "Impossible";
 }

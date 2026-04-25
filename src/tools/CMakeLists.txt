@@ -20,9 +20,18 @@ ament_auto_find_build_dependencies()
 
 ament_auto_add_library(model2measure SHARED
         DIRECTORY src/model2measure)
+
+ament_auto_add_library(data2csv SHARED
+        DIRECTORY src/data2csv)
+
+
 rclcpp_components_register_node(model2measure
         PLUGIN rm::tools::Model2Measure
         EXECUTABLE Model2Measure_module)
+
+rclcpp_components_register_node(data2csv
+        PLUGIN rm::tools::Data2CSV
+        EXECUTABLE Data2CSV_module)
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
