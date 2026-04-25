@@ -511,21 +511,15 @@ public:
     EKF_PEKF::VectorZ errZ = after_process_Z - Zp_;
     errZ_ = errZ;
     VectorX delta_Xe = K_ * errZ;
-    VectorX Xe_step;
-
-    double step = 1.0;
-    Eigen::Vector3d position_odom = Eigen::Vector3d(Xe_step[Predict::X], Xe_step[Predict::Y], Xe_step[Predict::Z]);
-    Eigen::Vector3d position_camera = camera2odom_rotation_.transpose() * (position_odom - camera2odom_translation_);
     
-    Xe_ = Xp_ + step * delta_Xe;
+    
 
-    if (std::sqrt(Xp_[Predict::X] * Xp_[Predict::X] +
-        Xp_[Predict::Y] * Xp_[Predict::Y] + 
-        Xp_[Predict::Z] * Xp_[Predict::Z]) <= 0.6)
+    Eigen::Vector3d Xp_normalized;
+    Xp_normalized
+      << Xp_[Predict::X], Xp_[Predict::Y], Xp_[Predict::Z];
+
+    if (Xp_normalized.norm() <= 0.6)
     {
-      Eigen::Vector3d Xp_normalized;
-      Xp_normalized
-       << Xp_[Predict::X], Xp_[Predict::Y], Xp_[Predict::Z];
       Xp_normalized.normalize();
 
       const auto Xp_protected = 0.6 * Xp_normalized;
@@ -535,20 +529,21 @@ public:
       Xp_[Predict::Z] = Xp_protected[2];
     }
 
-    if (std::sqrt(position_odom[0] * position_odom[0] +
-        position_odom[1] * position_odom[1] + 
-        position_odom[2] * position_odom[2]) <= 0.6)
-    {
-      Eigen::Vector3d Xp_normalized;
-      Xp_normalized
-       << position_odom[0], position_odom[1], position_odom[2];
-      Xp_normalized.normalize();
+    Xe_ = Xp_ + delta_Xe;
 
-      const auto Xp_protected = 0.6 * Xp_normalized;
-      
-      Xp_[Predict::X] = Xp_protected[0];
-      Xp_[Predict::Y] = Xp_protected[1];
-      Xp_[Predict::Z] = Xp_protected[2];
+    Eigen::Vector3d Xe_normalized;
+    Xe_normalized
+      << Xe_[Predict::X], Xe_[Predict::Y], Xe_[Predict::Z];
+
+    if (Xe_normalized.norm() <= 0.6)
+    {
+      Xe_normalized.normalize();
+
+      const auto Xe_protected = 0.6 * Xe_normalized;
+
+      Xe_[Predict::X] = Xe_protected[0];
+      Xe_[Predict::Y] = Xe_protected[1];
+      Xe_[Predict::Z] = Xe_protected[2];
     }
 
     auto I_minus_KH = MatrixXX::Identity() - K_ * H_;

@@ -273,7 +273,7 @@ void NormalSpinning_Model_pekf::unitsCallback
                 cv::Mat cv_distort_coeffs = cv::Mat(camera_info_->d.size(), 1, CV_64F);
                 for (size_t i = 0; i < camera_info_->d.size(); ++ i)
                 {
-                    cv_distort_coeffs.at<double>(0, i) = camera_info_->d.at(i);
+                    cv_distort_coeffs.at<double>(i, 0) = camera_info_->d.at(i);
                 }   
 
         
