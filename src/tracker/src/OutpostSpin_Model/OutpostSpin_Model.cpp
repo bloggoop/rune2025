@@ -167,6 +167,21 @@ void OutpostSpin_Model::unitsCallback
     
     // Kalman Filter
     {
+      // Predict
+      {
+        const auto sampling_time = (static_cast<rclcpp::Time>(odom_units->header.stamp) - unit_tracker.stamp).to_chrono<std::chrono::microseconds>();
+        unit_tracker.stamp = odom_units->header.stamp;
+        const double dt = sampling_time.count() / 1e6; // Unit: second
+
+        const double p_sigma_x = this->get_parameter("outpost_spin_model_process_sigma_x").as_double();
+        const double p_sigma_y = this->get_parameter("outpost_spin_model_process_sigma_y").as_double();
+        const double p_sigma_z = this->get_parameter("outpost_spin_model_process_sigma_z").as_double();
+        const double p_sigma_pz = this->get_parameter("outpost_spin_model_process_sigma_pz").as_double();
+        const double p_sigma_alpha = this->get_parameter("outpost_spin_model_process_sigma_alpha").as_double();
+        const double p_sigma_r = this->get_parameter("outpost_spin_model_process_sigma_r").as_double();
+        unit_tracker.ekf->updateQ(dt, {p_sigma_x, p_sigma_y, p_sigma_z, p_sigma_pz, p_sigma_pz, p_sigma_alpha, p_sigma_r});
+        unit_tracker.ekf->predict(EKF::Predict(dt));
+      }
       // Get Tracked Armor
       autoaim_sys_interfaces::msg::Armor tracked_odom_armor;
       autoaim_sys_interfaces::msg::Armor tracked_camera_armor;
@@ -203,23 +218,6 @@ void OutpostSpin_Model::unitsCallback
         }
         unit_tracker.chi = chisquare;
       }
-      // Predict
-      {
-        const auto sampling_time = (static_cast<rclcpp::Time>(odom_units->header.stamp) - unit_tracker.stamp).to_chrono<std::chrono::microseconds>();
-        unit_tracker.stamp = odom_units->header.stamp;
-        const double dt = sampling_time.count() / 1e6; // Unit: second
-
-        const double p_sigma_x = this->get_parameter("outpost_spin_model_process_sigma_x").as_double();
-        const double p_sigma_y = this->get_parameter("outpost_spin_model_process_sigma_y").as_double();
-        const double p_sigma_z = this->get_parameter("outpost_spin_model_process_sigma_z").as_double();
-        const double p_sigma_pz = this->get_parameter("outpost_spin_model_process_sigma_pz").as_double();
-        const double p_sigma_alpha = this->get_parameter("outpost_spin_model_process_sigma_alpha").as_double();
-        const double p_sigma_r = this->get_parameter("outpost_spin_model_process_sigma_r").as_double();
-        unit_tracker.ekf->updateQ(dt, {p_sigma_x, p_sigma_y, p_sigma_z, p_sigma_pz, p_sigma_pz, p_sigma_alpha, p_sigma_r});
-        unit_tracker.ekf->predict(EKF::Predict(dt));
-      }
-
-      debug_msg_OutpostTracker.observe_yaw = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
 
       // Measure
       {
@@ -253,6 +251,7 @@ void OutpostSpin_Model::unitsCallback
         {
           debug_msg_OutpostTracker.header = odom_units->header;
           debug_msg_OutpostTracker.observe_theta = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
+          debug_msg_OutpostTracker.observe_yaw = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
           auto model = unit_tracker.ekf->Xe();
           auto r = model[EKF::Predict::R];
           double z;
