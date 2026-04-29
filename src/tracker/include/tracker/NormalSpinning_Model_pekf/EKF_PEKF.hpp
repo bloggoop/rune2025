@@ -23,6 +23,10 @@ public:
   using VectorX = Eigen::Matrix<double, N_X, 1>;
   using VectorZ = Eigen::Matrix<double, N_Z, 1>;
   // transition to [-PI, PI] in radian
+
+  static constexpr int IEKF_MAX_ITER = 5;
+  static constexpr double IEKF_CONVERGE_THRESHOLD = 1e-4;
+  
   template <typename T>
   static inline T std_rad(T angle)
   {
@@ -247,6 +251,27 @@ public:
     Eigen::Matrix<double, 4, 3> armor_points_;
     Eigen::Matrix3d camera2odom_rotation_;
     Eigen::Vector3d camera2odom_translation_;
+
+    template<typename TransformFunc>
+    void linearize_measurement(TransformFunc &&func, const VectorX &Xi,
+                               VectorZ &Zp_out, MatrixZX &H_out)
+    {
+      ceres::Jet<double, N_X> Xi_jet[N_X];
+      for (int i = 0; i < N_X; i++)
+      {
+        Xi_jet[i].a = Xi[i];
+        Xi_jet[i].v[i] = 1;
+      }
+      
+      ceres::Jet<double, N_X> Zp_jet[N_Z];
+      func(Xi_jet, Zp_jet);
+
+      for (int i = 0; i < N_Z; i++)
+      {
+        Zp_out[i] = Zp_jet[i].a;
+        H_out.block(i, 0, 1, N_X) = Zp_jet[i].v.transpose();
+      }
+    }
 public:
   VectorZ getErrZ() const
   {
@@ -489,65 +514,58 @@ public:
       Z[Measure::u4],
       Z[Measure::v4];
     // Adaptive Get Jacobian H and Zp
+    VectorX Xi = Xp_;
+    MatrixXX P_pred = P_;  // save predicted covariance (constant across iterations)
+
+    VectorZ Zp_i;
+    MatrixZX H_i;
+
+    for (int iter = 0; iter < IEKF_MAX_ITER; ++iter)
     {
-      ceres::Jet<double, N_X> Xp_auto_jet[N_X];
-      for (int i = 0; i < N_X; i++)
+      // Linearize h(x) at current iterate Xi
+      linearize_measurement(func, Xi, Zp_i, H_i);
+
+      // Kalman gain at this linearization point
+      MatrixZZ S_i = H_i * P_pred * H_i.transpose() + R_;
+      MatrixXZ K_i = P_pred * H_i.transpose() * S_i.inverse();
+
+      // IEKF correction formula:
+      //   Xi_new = Xp + K_i * [ (Z - h(Xi)) - H_i * (Xp - Xi) ]
+      //          = Xp + K_i * [ innovation + H_i * (Xi - Xp) ]
+      //
+      // This is equivalent to a Gauss-Newton step on the MAP cost:
+      //   J(x) = ||x - Xp||^2_{P^-1} + ||Z - h(x)||^2_{R^-1}
+      VectorZ innovation = after_process_Z - Zp_i;
+      VectorX Xi_new = Xp_ + K_i * (innovation + H_i * (Xi - Xp_));
+
+      // Check convergence: if state change is small enough, stop early
+      double delta_norm = (Xi_new - Xi).norm();
+      Xi = Xi_new;
+
+      if (delta_norm < IEKF_CONVERGE_THRESHOLD)
       {
-        Xp_auto_jet[i].a = Xp_[i];
-        Xp_auto_jet[i].v[i] = 1;
-      }
-      
-      ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
-      func(Xp_auto_jet, Zp_auto_jet);
-      for (int i = 0; i < N_Z; i++)
-      {
-        Zp_[i] = Zp_auto_jet[i].a;
-        H_.block(i, 0, 1, N_X) = Zp_auto_jet[i].v.transpose();
+        break;
       }
     }
 
-    K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
+    // Final linearization at converged point for consistent P update
+    linearize_measurement(func, Xi, Zp_i, H_i);
 
-    EKF_PEKF::VectorZ errZ = after_process_Z - Zp_;
-    errZ_ = errZ;
-    VectorX delta_Xe = K_ * errZ;
-    
-    
+    // Store final values for external access
+    Zp_ = Zp_i;
+    H_ = H_i;
+    errZ_ = after_process_Z - Zp_;
 
-    Eigen::Vector3d Xp_normalized;
-    Xp_normalized
-      << Xp_[Predict::X], Xp_[Predict::Y], Xp_[Predict::Z];
+    // Kalman gain at final linearization
+    MatrixZZ S_final = H_ * P_pred * H_.transpose() + R_;
+    K_ = P_pred * H_.transpose() * S_final.inverse();
 
-    if (Xp_normalized.norm() <= 0.6)
-    {
-      Xp_normalized.normalize();
-
-      const auto Xp_protected = 0.6 * Xp_normalized;
-      
-      Xp_[Predict::X] = Xp_protected[0];
-      Xp_[Predict::Y] = Xp_protected[1];
-      Xp_[Predict::Z] = Xp_protected[2];
-    }
-
-    Xe_ = Xp_ + delta_Xe;
-
-    Eigen::Vector3d Xe_normalized;
-    Xe_normalized
-      << Xe_[Predict::X], Xe_[Predict::Y], Xe_[Predict::Z];
-
-    if (Xe_normalized.norm() <= 0.6)
-    {
-      Xe_normalized.normalize();
-
-      const auto Xe_protected = 0.6 * Xe_normalized;
-
-      Xe_[Predict::X] = Xe_protected[0];
-      Xe_[Predict::Y] = Xe_protected[1];
-      Xe_[Predict::Z] = Xe_protected[2];
-    }
-
+    // Joseph form covariance update (numerically stable)
     auto I_minus_KH = MatrixXX::Identity() - K_ * H_;
-    P_ = I_minus_KH * P_ * I_minus_KH.transpose() + K_ * R_ * K_.transpose();
+    P_ = I_minus_KH * P_pred * I_minus_KH.transpose() + K_ * R_ * K_.transpose();
+
+    // Apply state
+    Xe_ = Xi;
 
     if (!isnormal())
     {
