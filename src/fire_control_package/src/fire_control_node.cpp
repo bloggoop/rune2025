@@ -444,6 +444,11 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
   {
     result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
   }
+  
+  if (trackType == "Outpost")
+  {
+    result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
+  }
 
   // 计算该装甲板朝向与射击路线的角度
   Eigen::Vector2d tarVec(result.aim_armor_hit_state.center_x, result.aim_armor_hit_state.center_y);
