@@ -24,9 +24,9 @@ public:
   using VectorZ = Eigen::Matrix<double, N_Z, 1>;
   // transition to [-PI, PI] in radian
 
-  static constexpr int IEKF_MAX_ITER = 5;
+  static constexpr int IEKF_MAX_ITER = 10;
   static constexpr double IEKF_CONVERGE_THRESHOLD = 1e-4;
-  
+
   template <typename T>
   static inline T std_rad(T angle)
   {
@@ -243,6 +243,7 @@ public:
     MatrixXX Q_     = MatrixXX::Identity(); // Predict_Process_Covariance
     MatrixZZ R_     = MatrixZZ::Identity(); // Measurement_Process_Covariance
     VectorZ errZ_ = VectorZ::Zero();
+    // double stateErr_ = 0;
     std::vector<MatrixZZ> Rs_;              // Measurement_Process_Covariances
     MatrixXZ K_     = MatrixXZ::Zero();     // Kalman_Gain
     VectorZ  Zp_    = VectorZ::Zero();      // Z_predict
@@ -277,6 +278,11 @@ public:
   {
     return errZ_;
   }
+
+  // double getStateErr() const
+  // {
+  //   return stateErr_;
+  // }
 //TODO: Need to change the way of transmitting variabes;
   EKF_PEKF(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero())
   : ChiSquare_thereshold_(ChiSquare_threshold), Xe_(X_init)
@@ -499,10 +505,28 @@ public:
     return R_;
   }
 
+  VectorX updateVirtual(const VectorX &X_virtual)
+  {
+    const MatrixXX H = MatrixXX::Identity();
+    const MatrixXX R_tiny = MatrixXX::Identity() * 1e-4;
+
+    auto err = X_virtual - Xe_;
+    auto K = P_ * H.transpose() * (H * P_ * H.transpose() + R_tiny).inverse();
+    P_ = (H - K * H.transpose()) * P_;
+    Xe_ = Xe_ + K * err;
+
+    if (!isnormal())
+    {
+      reset();
+      ++not_normal_count_;
+    }
+
+    return Xe_;
+  }
+
   template<class TransformFunc>
   VectorX update(TransformFunc &&func, const VectorZ &Z)
   {
-
     VectorZ after_process_Z;
     after_process_Z <<
       Z[Measure::u1],
@@ -513,13 +537,14 @@ public:
       Z[Measure::v3],
       Z[Measure::u4],
       Z[Measure::v4];
-    // Adaptive Get Jacobian H and Zp
+
     VectorX Xi = Xp_;
     MatrixXX P_pred = P_;  // save predicted covariance (constant across iterations)
 
     VectorZ Zp_i;
     MatrixZX H_i;
 
+    int nums = 0;
     for (int iter = 0; iter < IEKF_MAX_ITER; ++iter)
     {
       // Linearize h(x) at current iterate Xi
@@ -532,40 +557,37 @@ public:
       // IEKF correction formula:
       //   Xi_new = Xp + K_i * [ (Z - h(Xi)) - H_i * (Xp - Xi) ]
       //          = Xp + K_i * [ innovation + H_i * (Xi - Xp) ]
-      //
       // This is equivalent to a Gauss-Newton step on the MAP cost:
       //   J(x) = ||x - Xp||^2_{P^-1} + ||Z - h(x)||^2_{R^-1}
+
       VectorZ innovation = after_process_Z - Zp_i;
       VectorX Xi_new = Xp_ + K_i * (innovation + H_i * (Xi - Xp_));
 
-      // Check convergence: if state change is small enough, stop early
       double delta_norm = (Xi_new - Xi).norm();
       Xi = Xi_new;
-
+      
       if (delta_norm < IEKF_CONVERGE_THRESHOLD)
       {
         break;
       }
     }
 
-    // Final linearization at converged point for consistent P update
     linearize_measurement(func, Xi, Zp_i, H_i);
-
-    // Store final values for external access
+    Xe_ = Xi;
     Zp_ = Zp_i;
     H_ = H_i;
-    errZ_ = after_process_Z - Zp_;
 
-    // Kalman gain at final linearization
+    EKF_PEKF::VectorZ errZ = after_process_Z - Zp_;
+    errZ_ = errZ;
+
     MatrixZZ S_final = H_ * P_pred * H_.transpose() + R_;
     K_ = P_pred * H_.transpose() * S_final.inverse();
+    VectorX delta_Xe = K_ * errZ;
 
-    // Joseph form covariance update (numerically stable)
+    // Xi = Xp_ + delta_Xe;
+
     auto I_minus_KH = MatrixXX::Identity() - K_ * H_;
-    P_ = I_minus_KH * P_pred * I_minus_KH.transpose() + K_ * R_ * K_.transpose();
-
-    // Apply state
-    Xe_ = Xi;
+    P_ = I_minus_KH * P_ * I_minus_KH.transpose() + K_ * R_ * K_.transpose();
 
     if (!isnormal())
     {
