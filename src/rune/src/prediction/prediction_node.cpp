@@ -12,6 +12,7 @@ PredictionNode::PredictionNode(const rclcpp::NodeOptions & options)
 : rclcpp::Node("PredictionNode", options)
 {
   declareParams();
+  checkParams();
   RCLCPP_WARN(this->get_logger(), "Rune-PredictionNode start ...");
   RCLCPP_WARN(this->get_logger(), "Fanblades-Buffer queue length: %d", QUEUE_LENGTH);
 
@@ -125,6 +126,8 @@ void PredictionNode::fanbladeCallback(
     return;
   }
 
+
+
   /* ---------------------------------- Deal with Angle and time ---------------------------------- */
   rune_rotation_statue_ = fanblade_msg->rotation == 1u ? RuneRotationStatue::CW : RuneRotationStatue::CCW;
   fanblade_id_          = fanblade_msg->fanblade_now_id;
@@ -150,9 +153,11 @@ void PredictionNode::fanbladeCallback(
     fanblade_msg->t_vec[1],
     fanblade_msg->t_vec[2]
   };
-
+  const Eigen::Matrix<double, 3, 3> OpenCV_2_REP103 {{ 0, 0, 1},
+                                                    {-1, 0, 0},
+                                                    { 0,-1, 0}};
   Eigen::Vector3d fanblade_center_odom =
-    OpenCV_2_REP103_Eigen.transpose() *
+    OpenCV_2_REP103.transpose() *
     world2camera_rotation.transpose() *
     (camera_point_mm - t_wc);
   
@@ -196,7 +201,6 @@ void PredictionNode::fanbladeCallback(
   }
 
   if (rune_statue_str_ == "big") {
-    checkAngle();
     fanblade_id_ = fanblade_msg->fanblade_now_id;
 
     double angle_tmp = angle_ ;
@@ -246,21 +250,21 @@ void PredictionNode::fanbladeCallback(
 
   predictor_ceres_->update((*angle_buffer_), (*time_buffer_));
 
-  // const auto horizontal_dist = std::sqrt(
-  //   fanblade_center_odom.x() * fanblade_center_odom.x() +
-  //   fanblade_center_odom.y() * fanblade_center_odom.y());
+  const auto horizontal_dist = std::sqrt(
+    fanblade_center_odom.x() * fanblade_center_odom.x() +
+    fanblade_center_odom.y() * fanblade_center_odom.y());
 
-  // const auto target_Rune_p =
-  //   rm::NewBulletSolve<double, true, true>::Point2D{
-  //     horizontal_dist,
-  //     fanblade_center_odom.z()
-  //   };
+  const auto target_Rune_p =
+    rm::NewBulletSolve<double, true, true>::Point2D{
+      horizontal_dist,
+      fanblade_center_odom.z()
+    };
 
-  // const auto calcresult_Rune = rune_bullet_solve_->calcTheta(target_Rune_p);
-  // bullet_fly_time_ = calcresult_Rune->bullet_flight_time.count();
-  // bullet_fly_time_ = bullet_fly_time_ + predict_params_->time_offset_;
-  // RCLCPP_INFO(this->get_logger(),"flytime= %1f",bullet_fly_time_);
-  // double pitch = calcresult_Rune->theta;
+  const auto calcresult_Rune = rune_bullet_solve_->calcTheta(target_Rune_p);
+  bullet_fly_time_ = calcresult_Rune->bullet_flight_time.count();
+  bullet_fly_time_ = bullet_fly_time_ + predict_params_->time_offset_;
+  RCLCPP_INFO(this->get_logger(),"flytime= %1f",bullet_fly_time_);
+  double pitch = calcresult_Rune->theta;
 
   try
   {
@@ -274,6 +278,7 @@ void PredictionNode::fanbladeCallback(
       }
     }
     else if (rune_statue_str_ == "small") {
+      // RCLCPP_INFO(this->get_logger(),"%lf",bullet_fly_time);
       pre_angle_ = predictor_ceres_->smallPredict(bullet_fly_time_);
     }
 
@@ -349,9 +354,9 @@ void PredictionNode::fanbladeCallback(
     target_pose_worldframe_.z
   };
 
-  const Eigen::Matrix<double, 3, 3> OpenCV_2_REP103 {{ 0, 0, 1},
-                                                     {-1, 0, 0},
-                                                     { 0,-1, 0}};
+  // const Eigen::Matrix<double, 3, 3> OpenCV_2_REP103 {{ 0, 0, 1},
+  //                                                    {-1, 0, 0},
+  //                                                    { 0,-1, 0}};
 
   world_point = OpenCV_2_REP103 * world_point;
 

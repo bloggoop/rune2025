@@ -8,7 +8,7 @@ namespace rune
       // predict_params_->rune_radius_ = this-><double>("RuneRadius", predict_params_->RuneRadius);
       predict_params_->time_offset_  = this->declare_parameter<double>("time_offset", predict_params_->time_offset_);
       
-      predict_params_->pre_angle_offset_ = this->declare_parameter<double>("PreAngleOffset", predict_params_->pre_angle_offset_);
+      predict_params_->pre_angle_offset_ = this->declare_parameter<double>("pre_angle_offset", predict_params_->pre_angle_offset_);
       rune_bullet_params_. bullet_v = this->declare_parameter<double>("bullet_v", rune_bullet_params_.bullet_v);
       rune_bullet_params_. bullet_m = this->declare_parameter<double>("bullet_m", rune_bullet_params_.bullet_m);
       rune_bullet_params_. bullet_r = this->declare_parameter<double>("bullet_r", rune_bullet_params_.bullet_r);
@@ -29,7 +29,7 @@ namespace rune
     {
       // predict_params_->rune_radius_ = this->get_parameter("RuneRadius").as_double();
       predict_params_->time_offset_ = this->get_parameter("time_offset").as_double();
-      predict_params_->pre_angle_offset_ = this->get_parameter("PreAngleOffset").as_double();
+      predict_params_->pre_angle_offset_ = this->get_parameter("pre_angle_offset").as_double();
 
       rune_bullet_params_.bullet_v = this->get_parameter("bullet_v").as_double();
       rune_bullet_params_.bullet_m = this->get_parameter("bullet_m").as_double();
@@ -50,6 +50,31 @@ namespace rune
       RCLCPP_ERROR(this->get_logger(),"OpenVINO updateParams error: %s", e.what());
     }
   }
+
+  void PredictionNode::checkParams()
+  {
+    try
+    {
+      const auto params_name = list_parameters({}, 1).names;
+      if (params_name.empty())
+      {
+        RCLCPP_ERROR(get_logger(), "No Parameters Loaded.");
+        exit(101);
+      }
+
+      const auto show_params = get_parameters(params_name);
+
+      for (const auto& param : show_params)
+      {
+        RCLCPP_INFO(get_logger(), "%s = %s", param.get_name().c_str(), param.value_to_string().c_str());
+      }
+    }
+    catch(const rclcpp::exceptions::ParameterNotDeclaredException& e)
+    {
+      RCLCPP_ERROR(get_logger(), "Load Params error: %s", e.what());
+      exit(101);
+    }
+}
 }
 
 

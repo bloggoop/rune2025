@@ -69,6 +69,8 @@ namespace rune
 
     void updateParams();
 
+    void checkParams();
+
     void getNodeStatus();
 
     void fanbladeCallback(const rune_sys_interfaces::msg::Fanblade::ConstSharedPtr & fanblade_msg);

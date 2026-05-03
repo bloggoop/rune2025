@@ -297,15 +297,10 @@ private:
   // invincible state
   std::array<bool, 6> is_invincible;
   bool has_target_this_frame_ = false;
-  rclcpp::Time last_target_time_{};
-
-  bool enable_lost_target_recenter_ = true;
-  double lost_target_recenter_time_ = 0.2;
-  double recenter_yaw_ = 0.0;
-  double recenter_pitch_ = 0.0;
-
-  bool enable_rune_auto_fire_ = true;
-
+  rclcpp::Time last_rune_fire_time_;
+  rclcpp::Time last_rune_track_time_;
+  rclcpp::Time rune_track_start_time_;
+  
   TrackerModelType model_type = TrackerModelType::CV_MODEL;
 
   ShootEvaluationParams shoot_params_;
