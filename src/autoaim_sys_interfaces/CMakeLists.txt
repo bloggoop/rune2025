@@ -1,9 +1,18 @@
 cmake_minimum_required(VERSION 3.8)
 project(autoaim_sys_interfaces)
 
+set(CMAKE_BUILD_TYPE "Release")
+set(CMAKE_CXX_FLAGS_RELEASE "-O3")
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
+
+## Export compile commands for clangd
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # find dependencies
 find_package(ament_cmake_auto REQUIRED)
@@ -12,27 +21,10 @@ find_package(ament_cmake_auto REQUIRED)
 # find_package(<dependency> REQUIRED)
 ament_auto_find_build_dependencies()
 
+file(GLOB_RECURSE MSG_FILES RELATIVE ${CMAKE_CURRENT_SOURCE_DIR} "msg/*.msg")
+
 rosidl_generate_interfaces(${PROJECT_NAME}
-  "msg/TargetState.msg"
-  "msg/Armor.msg"
-  "msg/DebugExpense.msg"
-  "msg/SerialData.msg"
-  "msg/Unit.msg"
-  "msg/Units.msg"
-  "msg/TrackedArmor.msg"
-  "msg/SpinningState.msg"
-  "msg/TrackedUnit.msg"
-  "msg/TrackedUnits.msg"
-  "msg/TrackedSpinningUnit.msg"
-  "msg/TrackedSpinningUnits.msg"
-  "msg/TrackedRune.msg"
-  "msg/FireControlDebug.msg"
-  "msg/InformationDebug.msg"
-  "msg/CvTrackerDebug.msg"
-  "msg/NormalSpinningTrackerDebug.msg"
-  "msg/OutpostSpinningTrackerDebug.msg"
-  "msg/TransformDebug.msg"
-  "msg/InvincibleState.msg"
+  ${MSG_FILES}
   DEPENDENCIES geometry_msgs # Add packages that above messages depend on, in this case geometry_msgs for Sphere.msg
 )
 

@@ -302,9 +302,9 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     if (trackType == "Outpost")
     {
       armor_cnt = 3;
-      armor[0] = getArmor(result.hit_state.theta,                result.hit_state.center_z, result.hit_state.r1, result.now_state.theta);
-      armor[1] = getArmor(result.hit_state.theta + M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta + M_PI * 2 / 3);
-      armor[2] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.center_z, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
+      armor[0] = getArmor(result.hit_state.theta,                result.hit_state.z1, result.hit_state.r1, result.now_state.theta);
+      armor[1] = getArmor(result.hit_state.theta - M_PI * 2 / 3, result.hit_state.z2, result.hit_state.r1, result.now_state.theta - M_PI * 2 / 3);
+      armor[2] = getArmor(result.hit_state.theta + M_PI * 2 / 3, result.hit_state.z3, result.hit_state.r1, result.now_state.theta + M_PI * 2 / 3);
     }
 
     /*
@@ -404,6 +404,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       else
       {
         result.aim_pitch = calcresult_spin_1 -> theta;
+        result.bullet_flight_time = calcresult_spin_1 -> bullet_flight_time.count();
       }
     }
     else
@@ -445,6 +446,11 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     getGimbalYaw(aim_position, result);
   }
   else 
+  {
+    result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
+  }
+  
+  if (trackType == "Outpost")
   {
     result.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
   }
@@ -600,27 +606,18 @@ void FireControlNode::controlGimbalCallback()
     rune_track_start_time_ = this->now();
     fire_command = FireCommand::CEASE_FIRE;
 
-    // const double no_track_time =
-    //   (this->now() - last_rune_track_time_).seconds();
+    send_packet.yaw_speed = 0.0;
 
-    // const bool yaw_is_small =
-    //   std::abs(now_gimbal_orientation.yaw) < deg2rad(10.0);
-
-    // if (no_track_time > 0.1 && yaw_is_small)
-    // {
-    //   target_gimbal_orientation.yaw = 20.0;
-
-    //   RCLCPP_WARN_THROTTLE(
-    //     this->get_logger(), *this->get_clock(), 500,
-    //     "Rune lost >0.1s and yaw is small, yaw return to center.");
-    // }//6m实测不需要回中
+    target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+    target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
   }
-}
-    else
-    {
-      RCLCPP_ERROR(this->get_logger(), "Unknown Autoaim Mode");
-      return;
-    }
+  }
+  else
+  {
+    RCLCPP_ERROR(this->get_logger(), "Unknown Autoaim Mode");
+    return;
+  }
+
   
   {  // debug
     debug_msg_.expect_yaw = rad2deg(target_gimbal_orientation.yaw);

@@ -18,6 +18,8 @@ def generate_launch_description():
         "sub_camera_units_topic_name": "/autoaim/camera/units",
         "sub_odom_units_topic_name": "/autoaim/odom/units",
         "sub_camera2odom_topic_name": "/autoaim/transform/camera2odom",
+        "sub_recognitions_topic_name": "/recognition_package/autoaim/camera/units",
+        "sub_camera_info_topic_name": "/camera/front/camera_info",
         "pub_odom_units_topic_name": "/tracker/cv_model/odom_units",
         "pub_odom_tracked_units_topic_name": "/tracker/cv_model/odom_tracked_units"
     }
@@ -44,8 +46,8 @@ def generate_launch_description():
                 ),
             ComposableNode(
                 package='tracker',
-                plugin='rm::tracker::OutpostSpinning_Model',
-                name='OutpostSpinning_Model',
+                plugin='rm::tracker::NormalSpinning_Model_pekf',
+                name='NormalSpinning_Model_pekf',
                 parameters=[filter_config, tracker_topic_name],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 ),
