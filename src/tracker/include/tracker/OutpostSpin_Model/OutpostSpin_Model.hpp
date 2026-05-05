@@ -67,7 +67,7 @@ namespace tracker
 {
 class OutpostSpin_Model : public rclcpp::Node
 {
-private:
+private: 
   enum class TargetStatus
   {
     LOST,
@@ -83,9 +83,13 @@ private:
     EKFSharePtr        ekf;
     double             last_yaw = 0;
     size_t             switch_count = 0;
+    int                best_armor_id = 0;
     double             chi = 0;
     size_t             error_armor_count = 0;
     size_t             chi_square_error_count = 0;
+    double             last_z = 0;
+    bool               is_changed = false;
+    double             last_y = 0;
   };
 
   std::array<UnitTracker, 8> unit_trackers_;
@@ -134,9 +138,10 @@ private:
   // Publisher
   rclcpp::Publisher<autoaim_sys_interfaces::msg::Units>::SharedPtr        pub_odom_units_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>::SharedPtr pub_odom_tracked_units_;
-
+  // Debug Publisher
   rclcpp::Publisher<autoaim_sys_interfaces::msg::OutpostSpinningTrackerDebug>::SharedPtr pub_debug_msg_OutpostTracker;
   autoaim_sys_interfaces::msg::OutpostSpinningTrackerDebug debug_msg_OutpostTracker;
+  
 public:
   explicit OutpostSpin_Model(const rclcpp::NodeOptions& options);
   ~OutpostSpin_Model() = default;
