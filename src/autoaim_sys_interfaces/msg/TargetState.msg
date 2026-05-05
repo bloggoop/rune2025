@@ -4,3 +4,8 @@ float64 y
 float64 dy
 float64 z
 float64 dz
+float64 err_x
+float64 err_y
+float64 x_real
+float64 y_real
+float64 errz_average

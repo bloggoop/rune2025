@@ -16,12 +16,18 @@ public:
   //Number of points;
   static constexpr int N_Z = 2 * N_pts;
   //Measurement Vector;
+  static constexpr int N_ZV = 3;
+  //Virtual Measurement Vector;
   using MatrixXX = Eigen::Matrix<double, N_X, N_X>;
   using MatrixZX = Eigen::Matrix<double, N_Z, N_X>;
   using MatrixXZ = Eigen::Matrix<double, N_X, N_Z>;
   using MatrixZZ = Eigen::Matrix<double, N_Z, N_Z>;
   using VectorX = Eigen::Matrix<double, N_X, 1>;
   using VectorZ = Eigen::Matrix<double, N_Z, 1>;
+  using MatrixZVX = Eigen::Matrix<double, N_ZV, N_X>;
+  using MatrixXZV = Eigen::Matrix<double, N_X, N_ZV>;
+  using VectorZV = Eigen::Matrix<double, N_ZV, 1>;
+  using MatrixZVZV = Eigen::Matrix<double, N_ZV, N_ZV>;
   // transition to [-PI, PI] in radian
 
   static constexpr int IEKF_MAX_ITER = 10;
@@ -117,11 +123,11 @@ public:
 
     double pitch_ = 15 / 180 * M_PI;
 
-    explicit Measure(int armor_id,  Eigen::Matrix3d &camera_K,
-                     Eigen::Matrix<double, 4, 3> &armor_points,
-                     Eigen::Vector<double, 5> &distorted_coefficient, 
-                     Eigen::Matrix3d &camera2odom_rotation, 
-                     Eigen::Vector3d &camera2odom_translation)
+    explicit Measure(int armor_id, const Eigen::Matrix3d &camera_K,
+                     const Eigen::Matrix<double, 4, 3> &armor_points,
+                     const Eigen::Vector<double, 5> &distorted_coefficient, 
+                     const Eigen::Matrix3d &camera2odom_rotation, 
+                     const Eigen::Vector3d &camera2odom_translation)
                      : armor_id_(armor_id), camera_K_(camera_K),
                      armor_points_(armor_points), distort_coefficient_(distorted_coefficient),
                      camera2odom_rotation_(camera2odom_rotation),
@@ -228,6 +234,13 @@ public:
     double k;
   };
 
+  struct VirtualMeasure
+  {
+    static constexpr size_t pZ = 0;
+    static constexpr size_t R1 = 1;
+    static constexpr size_t R2 = 2;
+  };
+
   private:
     double ChiSquare_thereshold_{};
     size_t ChiSquare_err_count_{};
@@ -242,6 +255,9 @@ public:
     MatrixXX Pinit_ = MatrixXX::Identity(); // Init_State_Covariance
     MatrixXX Q_     = MatrixXX::Identity(); // Predict_Process_Covariance
     MatrixZZ R_     = MatrixZZ::Identity(); // Measurement_Process_Covariance
+    MatrixZVX H_virtual_ = MatrixZVX::Identity();   // Virtual_Measurement_Jacobian
+    MatrixZVZV R_virtual_ = MatrixZVZV::Identity(); // Virtual_Measurement_Process_Covariance
+    MatrixXZV K_virtual_ = MatrixXZV::Identity();     // Virtual_Measurement_Kalman_Gain
     VectorZ errZ_ = VectorZ::Zero();
     // double stateErr_ = 0;
     std::vector<MatrixZZ> Rs_;              // Measurement_Process_Covariances
@@ -273,6 +289,7 @@ public:
         H_out.block(i, 0, 1, N_X) = Zp_jet[i].v.transpose();
       }
     }
+
 public:
   VectorZ getErrZ() const
   {
@@ -415,8 +432,8 @@ public:
     const double cos_theta_r_2 = cos_theta_r * cos_theta_r;
     const double sin_theta_r_2 = sin_theta_r * sin_theta_r;
 
-    const double area_l_inverse = std::max(1e-6, 1.0 / (left_lightbar_h * left_lightbar_w));
-    const double area_r_inverse = std::max(1e-6, 1.0 / (right_lightbar_h * right_lightbar_w));
+    const double area_l_inverse = std::max(1e-6, 1.0 / (std::sqrt(left_lightbar_h * left_lightbar_w)));
+    const double area_r_inverse = std::max(1e-6, 1.0 / (std::sqrt(right_lightbar_h * right_lightbar_w)));
     
     const double h_l_2 = left_lightbar_h * left_lightbar_h;
     const double h_r_2 = right_lightbar_h * right_lightbar_h;
@@ -694,6 +711,34 @@ public:
 
     Xe_ = Xp_ + K_ * (errZ);
     P_ = (MatrixXX::Identity() - K_ * H_) * P_;
+
+    if (!isnormal())
+    {
+      reset();
+      ++not_normal_count_;
+    }
+    return Xe_;
+  }
+
+  VectorX updateVirtualMeasure(const VectorZV& Zv, const MatrixZVZV& Rv)
+  {
+    H_virtual_ = MatrixZVX::Zero();
+    H_virtual_(VirtualMeasure::pZ, Predict::pZ) = 1.0;
+    H_virtual_(VirtualMeasure::R1, Predict::R1) = 1.0;
+    H_virtual_(VirtualMeasure::R2, Predict::R2) = 1.0;
+    R_virtual_= Rv;
+
+    const auto D = H_virtual_ * P_ * H_virtual_.transpose() + R_virtual_;
+    K_virtual_ = P_ * H_virtual_.transpose() * D.inverse();
+
+    VectorZV errZv;
+    errZv[VirtualMeasure::pZ] = Zv[VirtualMeasure::pZ] - Xe_[Predict::pZ];
+    errZv[VirtualMeasure::R1] = Zv[VirtualMeasure::R1] - Xe_[Predict::R1];
+    errZv[VirtualMeasure::R2] = Zv[VirtualMeasure::R2] - Xe_[Predict::R2];
+
+    Xe_ = Xe_ + K_virtual_ * errZv;
+    
+    P_ = (MatrixXX::Identity() - K_virtual_ * H_virtual_) * P_;
 
     if (!isnormal())
     {
