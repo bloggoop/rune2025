@@ -2,5 +2,5 @@
   ros__parameters:
     autoaim_expo: 1700.0
     autoaim_gain: 16.0
-    rune_expo: 1800.0
+    rune_expo: 600.0
     rune_gain: 6.0
