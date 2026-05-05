@@ -696,7 +696,6 @@ void FireControlNode::controlGimbalCallback()
 
   serial_data.cmd = 1;
   serial_data.data.resize(sizeof(send_packet));
-  send_packet.yaw_I=0.0f;
   std::copy(
     reinterpret_cast<uint8_t *>(&send_packet),
     reinterpret_cast<uint8_t *>(&send_packet) + sizeof(send_packet), serial_data.data.begin());
@@ -845,7 +844,6 @@ void FireControlNode::sendHealthCheck()
   }
   serial_data.cmd = 1;
   serial_data.data.resize(sizeof(send_packet));
-  send_packet.yaw_I=0.0f;
   std::copy(
     reinterpret_cast<uint8_t *>(&send_packet),
     reinterpret_cast<uint8_t *>(&send_packet) + sizeof(send_packet), serial_data.data.begin());
