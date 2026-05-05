@@ -2,21 +2,6 @@
 #include "OpenVINO/OpenVINO_rune.hpp"
 
 namespace rune {
-
-  // OpenVINO_rune::OpenVINO_rune(std::string red_model_path, std::string blue_model_path, bool isRed, cv::Size target_size, float iou_threshlod)
-  //   : red_model_path_(red_model_path), blue_model_path_(blue_model_path), isRed_(isRed), target_size_(target_size), iou_threshlod_(iou_threshlod)
-  // {
-  //   ov::Core core;
-  //   if (isRed) {
-  //     model_ = core.read_model(red_model_path_);
-  //   }
-  //   else {
-  //     model_ = core.read_model(blue_model_path_);
-  //   }
-  //   compiled_model_ = std::make_shared<ov::CompiledModel>(core.compile_model(model_, "CPU"));
-  //   infer_request_ = std::make_shared<ov::InferRequest>(compiled_model_->create_infer_request());
-  // }//old
-
   OpenVINO_rune::OpenVINO_rune(std::string model_path, cv::Size target_size, float conf_threshlod, float iou_threshlod)
     : model_path_(model_path), target_size_(target_size), conf_threshlod_(conf_threshlod), iou_threshlod_(iou_threshlod)
   {
@@ -81,33 +66,9 @@ namespace rune {
   
       int class_num = NetClass::TARGET;
 
-      // RCLCPP_INFO(rclcpp::get_logger("OpenVINO_rune:"),"value:%f" ,points_info[i][j].keypoints[1]);
+
       PosePoints points;
-      // PosePoints last_points;
-      // 存入关键点信息和置信度到PosePoints结构体
       points.prob = score;
-
-      // 判断数据是否充足
-      // do {
-      //   if (points_info.at(0).empty() ||
-      //       points_info.at(0)[0].keypoints.size() < 2 ||
-      //       last_points.keypoints.size() < 2)
-      //   {
-      //       // 数据不足，跳过
-      //       // std::cout << "flag1" << std::endl;
-      //       break;
-      //   }
-
-      //   // 当前和上一次的点差
-      //   float d0 = cv::norm(points_info.at(0)[0].keypoints[1] - last_points.keypoints[0]);
-      //   float d1 = cv::norm(points_info.at(0)[0].keypoints[1] - last_points.keypoints[1]);
-      //   if (d0 <= xchange && d1 <= ychange){
-      //       points.prob -= 0.1;  // 降低置信度
-      //       RCLCPP_INFO(rclcpp::get_logger("OpenVINO_rune:"),"Reduced confidence to:%f" ,points.prob);
-      //   }
-      //   }while(0);
-
-      //std::cout << "value1: " << points_info.at(0)[0].keypoints[1] << " value2: " << last_points.keypoints[0] << " value3: " << points_info.at(0)[0].keypoints[1] << " value4:" << last_points.keypoints[1] << std::endl;
       std::vector<cv::Point2f> keypoints;
 
       // row=5
@@ -130,14 +91,8 @@ namespace rune {
       points.pose_class = class_num;
 
       points_info[class_num].emplace_back(points);
-      // last_points =points;
-      // for (int j = 0; j < output_buffer.rows; j++) {
-      //   std::cout << output_buffer.at<float>(j, i) << " ";
-      // }
-      // std::cout <<"class_num: "<<points.pose_class <<std::endl;
     }
 
-    // 不能用points_info.size()，它恒等于 NUM_CLASS，不会是0 ======
     if (points_info[NetClass::TARGET].empty()) return false;
     else return true;
   }
@@ -155,9 +110,6 @@ namespace rune {
     if(points_info[NetClass::TARGET].size() == 0) {
       return {};
     }
-    // RCLCPP_WARN(rclcpp::get_logger("OpenVINO_rune"),
-    //         "[NMS] running new nms, TARGET in=%zu iou=%.3f",
-    //         points_info[NetClass::TARGET].size(), iou_threshlod_);
     std::array<std::vector<PosePoints>, NUM_CLASS> result;
   
     for(int i = 0; i < NUM_CLASS; i++) {
@@ -166,12 +118,6 @@ namespace rune {
                     return a.prob > b.prob;
                   });
         
-        // //如果是TARGET类别，直接返回第一个元素就行
-        // if(i == NetClass::TARGET) {
-        //   result[i].push_back(points_info[i][0]);
-        //   continue;
-        // }
-        // TARGET 类别也做 NMS（不再强制只保留第一个）
         if (i == NetClass::TARGET) {
           std::vector<PosePoints> class_result;
           for (int j = 0; j < static_cast<int>(points_info[i].size()); ++j) {
@@ -224,15 +170,6 @@ namespace rune {
           }
         }
       }
-      // if(result[i].pose_class == static_cast<int>(NetClass::TARGET)) {
-      //   for(int j = i+1; j < result.size(); j++) {
-      //     double iou = calculate_iou(result[i].box, result[j].box);
-      //     if(iou > iou_threshlod_) {
-      //       result.erase(result.begin() + j);
-      //       break;
-      //     }
-      //   }
-      // }
     }
 
     return result;
@@ -416,109 +353,7 @@ namespace rune {
     return false;
   }
 
-  // void OpenVINO_rune::updateAngle(double angle) {
-  
-  //   double now_angle = angle;
 
-  //   if(last_angle_ == 0.0) {
-  //     fanblade_angle_0_ = angle;
-  //     fanblade_id_ = 0;
-  //     last_angle_ = angle;
-  //     // last_time_ = std::chrono::high_resolution_clock::now();
-  //     return;
-  //   }
-
-  //   auto now_time = std::chrono::high_resolution_clock::now();
-  //   auto duration = std::chrono::duration_cast<std::chrono::milliseconds>(now_time - last_time_).count();
-  //   if(std::abs(now_angle - last_angle_) / (duration *0.015) > 0.25 || std::abs(now_angle - last_angle_) > 0.35) {
-  //     RCLCPP_INFO(rclcpp::get_logger("OpenVINO_rune"), "jump angle, now_angle: %f, last_angle: %f, dif_angle: %f, duration: %d, threshold: %f, fanblade_angle_0: %f, fanblade_id: %d" , now_angle, last_angle_, std::abs(now_angle - last_angle_), duration, std::abs(now_angle - last_angle_) / (duration *0.015), fanblade_angle_0_, fanblade_id_);
-  //     if(error_angle_count_ == 0) {
-  //       last_angle_before_saltation_ = last_angle_;
-  //     }
-  //     error_angle_count_++;
-  //     last_angle_ = now_angle;
-  //     return;
-  //   }
-  //   else if (error_angle_count_ > 0 && std::abs(now_angle - last_angle_) < 0.35) {
-  //     //代表已经切换到下一个叶片
-  //     error_angle_count_ = 0;
-  //     dif_angle_ = now_angle - last_angle_before_saltation_;
-
-  //     normAngle(dif_angle_);
-  //     RCLCPP_INFO(rclcpp::get_logger("OpenVINO_rune"), "Switch id, now_angle: %f, last_angle: %f, dif_angle: %f, last_angle_before_saltation_: %f, fanblade_angle_0: %f, fanblade_id: %d", now_angle, last_angle_, dif_angle_, last_angle_before_saltation_, fanblade_angle_0_, fanblade_id_);
-      
-  //     int angle_remain = std::abs(static_cast<int>(dif_angle_ / M_PI*180) % 72);
-    
-  //     if(dif_angle_ > 0.9) {
-  //       //判断切换的是哪个叶片
-  //       int min_id_best = 0;
-  //       int min_id_second = 0;
-  //       double min_angle = 2 * M_PI;
-  //       double min_angle_second = 2 * M_PI;
-  //       for(int i = 0; i < 5; i++) {
-  //         double angle_rotated = angle - i * 72.0 * M_PI / 180.0;
-  //         normAngle(angle_rotated);
-  //         double dif_angle_fanblade_0_abs = std::abs(angle_rotated - fanblade_angle_0_);
-  //         double dif_angle_fanblade_norm  = angle_rotated - fanblade_angle_0_;
-  //         normAngle(dif_angle_fanblade_norm);
-          
-  //         if(dif_angle_fanblade_0_abs < min_angle) {
-  //           min_angle = dif_angle_fanblade_0_abs;
-  //           min_id_second = min_id_best;
-  //           min_id_best = i;
-  //         }
-  //         else if(dif_angle_fanblade_0_abs > min_angle && dif_angle_fanblade_0_abs < min_angle_second) {
-  //           min_angle_second = dif_angle_fanblade_0_abs;
-  //           min_id_second = i;
-  //         }
-  //         else if (dif_angle_fanblade_0_abs > 5.5 && dif_angle_fanblade_norm < min_angle) {
-  //           min_angle = dif_angle_fanblade_0_abs;
-  //           min_id_second = min_id_best;
-  //           min_id_best = i;
-  //         }
-  //         else if (dif_angle_fanblade_0_abs > 5.5 && dif_angle_fanblade_norm > min_angle && dif_angle_fanblade_0_abs < min_angle_second)  {
-  //           min_angle_second = dif_angle_fanblade_0_abs;
-  //           min_id_second = min_id_best;
-  //         }
-  //       }
-
-  //       double fanblade_angle_0_tmp = angle - min_id_best * 72.0 * M_PI / 180.0;
-  //       normAngle(fanblade_angle_0_tmp);
-  //       RCLCPP_INFO(rclcpp::get_logger("OpenVINO_rune"), "min_id_best: %d, min_id_second: %d, fanblade_angle_0_tmp: %f, fanblade_angle_0_: %f", min_id_best, min_id_second, fanblade_angle_0_tmp, fanblade_angle_0_);
-  //       rune_rotation_ = RuneRotationStatue::CCW;
-  //       if(rune_rotation_ == RuneRotationStatue::CCW && fanblade_angle_0_tmp < fanblade_angle_0_) {
-  //         double fanblade_angle_0_diff = fanblade_angle_0_tmp - fanblade_angle_0_;
-  //         if(fanblade_angle_0_diff < 0) {
-  //           RCLCPP_INFO(rclcpp::get_logger("OpenVINO_rune"), "CCW,fanblade_angle_0_tmp: %f, fanblade_angle_0_: %f", fanblade_angle_0_tmp, fanblade_angle_0_);
-  //           fanblade_id_ = min_id_best - 1;
-  //         }
-  //       }
-  //       else if(rune_rotation_ == RuneRotationStatue::CW && fanblade_angle_0_tmp > fanblade_angle_0_) {
-  //         double fanblade_angle_0_diff = fanblade_angle_0_tmp - fanblade_angle_0_;
-  //         if(fanblade_angle_0_diff > 0) {
-  //           RCLCPP_INFO(rclcpp::get_logger("OpenVINO_rune"), "CW, fanblade_angle_0_tmp: %f, fanblade_angle_0_: %f", fanblade_angle_0_tmp, fanblade_angle_0_);
-  //           fanblade_id_ = min_id_second + 1;
-  //         }
-  //       }
-  //       else {
-  //         fanblade_id_ = min_id_best;
-  //       }
-
-  //       RCLCPP_INFO(rclcpp::get_logger("OpenVINO_rune"), "after switch fanblade_id_ = %d", fanblade_id_);
-  //     }
-  //   }
-  //   else {
-  //     fanblade_angle_0_ = angle - 72.0 * M_PI / 180.0 * fanblade_id_;
-  //     normAngle(fanblade_angle_0_);
-
-  //     last_angle_ = now_angle;
-  //     last_time_ = std::chrono::high_resolution_clock::now();
-  //   }
-  // }
-  // void OpenVINO_rune::normAngle(double& angle) {
-  //   angle = fmod(angle, 2* M_PI);
-  //   if(angle < 0) angle += 2 * M_PI;
-  // }
   float OpenVINO_rune::CrossMultplication(Eigen::Vector2f v1,Eigen::Vector2f v2) {
     return v1.x()*v2.y() - v1.y()*v2.x();
   }
