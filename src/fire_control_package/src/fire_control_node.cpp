@@ -8,7 +8,12 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   RCLCPP_INFO(this->get_logger(), "Fire Control Node start...");
 
   RCLCPP_WARN(this->get_logger(), "ROBOT ID is %s", getEnumValueNameString<ROBOT_TYPE>().c_str());
-  getyawstart_time =this->now();
+  const rclcpp::Time now_time = this->get_clock()->now();
+
+  getyawstart_time = now_time;
+  last_rune_fire_time_ = now_time - rclcpp::Duration::from_seconds(10.0);
+  last_rune_track_time_ = now_time;
+  rune_track_start_time_ = this->now();
   
   declareParams();
   updateParams();
@@ -515,7 +520,7 @@ void FireControlNode::controlGimbalCallback()
     debug_msg_.gimbal_pitch = rad2deg(now_gimbal_orientation.pitch);
   }
   EulerAngle target_gimbal_orientation = now_gimbal_orientation; // 云台的目标姿态
-
+  
   // Send DownLoad
   DownloadCMD_1 send_packet;
   drivers_interfaces::msg::SerialData serial_data;
@@ -551,38 +556,61 @@ void FireControlNode::controlGimbalCallback()
   }
   else if (autoaim_mode_ == "small" || autoaim_mode_ == "big")
   {
-    // RCLCPP_INFO(this->get_logger(), "compute rune");
-    const auto rune_target = computeRuneAim();
-    // RCLCPP_INFO(this->get_logger(), "end compute rune");
-    if (!rune_target.is_ok)
-    {
-      RCLCPP_INFO(this->get_logger(), "rune target not ok");
-      sendHealthCheck();
-      return;
-    }
+    fire_command = FireCommand::CEASE_FIRE;
 
-    const double rune_yaw_offset = 0.15;
-    const double rune_pitch_offset = -0.99;
-    if (autoaim_mode_ == "big")
-    {
-      
-      target_gimbal_orientation.yaw = rune_target.aim_yaw + deg2rad(rune_yaw_offset);
-      target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset);
+    const double rune_yaw_offset = 0.0;
+    const double rune_pitch_offset = 0.0;
 
-    }
-    else 
+    if (rune_target_status_.is_tracked)
     {
-      target_gimbal_orientation.yaw = rune_target.aim_yaw + deg2rad(rune_yaw_offset);
-      target_gimbal_orientation.pitch = rune_target.aim_pitch + deg2rad(rune_pitch_offset); 
-    }
+      const auto rune_target = computeRuneAim();
 
-    // 打符手动开火
+      if (rune_target.is_ok)
+      {
+        target_gimbal_orientation.yaw =
+          rune_target.aim_yaw + deg2rad(rune_yaw_offset);
+        target_gimbal_orientation.pitch =
+          rune_target.aim_pitch + deg2rad(rune_pitch_offset);
+
+        target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+        target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+
+        const bool is_gimbal_orientation_in_allowable_range =
+          isGimbalOrientationInAllowableRange(
+            target_gimbal_orientation,
+            now_gimbal_orientation,
+            EulerAngle{0.0, deg2rad(1.5), deg2rad(1.5)}
+          );
+
+        const bool can_fire_again =
+          (this->now() - last_rune_fire_time_).seconds() >= 0.8;//save bullet
+
+        const bool track_over =
+          (this->now() - rune_track_start_time_).seconds() >= 0.15;
+
+        if (is_gimbal_orientation_in_allowable_range && can_fire_again && track_over)
+        {
+          fire_command = FireCommand::OPEN_FIRE;
+          last_rune_fire_time_ = this->now();
+        }
+      }
+      else
+      {
+        RCLCPP_WARN_THROTTLE(
+          this->get_logger(), *this->get_clock(), 500,
+          "Rune aim computation failed.");
+      }
+    }
+    else
+    {
+    rune_track_start_time_ = this->now();
     fire_command = FireCommand::CEASE_FIRE;
 
     send_packet.yaw_speed = 0.0;
 
     target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
     target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+  }
   }
   else
   {
@@ -598,8 +626,8 @@ void FireControlNode::controlGimbalCallback()
   }
 
   if (
-    !std::isnormal(target_gimbal_orientation.yaw) ||
-    !std::isnormal(target_gimbal_orientation.pitch))
+    !std::isfinite(target_gimbal_orientation.yaw) ||
+    !std::isfinite(target_gimbal_orientation.pitch))
   {
     RCLCPP_ERROR(
       this->get_logger(),
@@ -671,6 +699,7 @@ void FireControlNode::controlGimbalCallback()
   std::copy(
     reinterpret_cast<uint8_t *>(&send_packet),
     reinterpret_cast<uint8_t *>(&send_packet) + sizeof(send_packet), serial_data.data.begin());
+  
   send_serial_data_->publish(serial_data);
 }
 

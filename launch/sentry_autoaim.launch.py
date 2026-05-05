@@ -45,11 +45,20 @@ def generate_launch_description():
     #     get_package_share_directory('rune'), 'config', 'control_node.yaml'
     # )
     rune_tracker_config = os.path.join(
-        get_package_share_directory('rune'), 'config', 'tracker_node.yaml'
+        get_package_share_directory('rune'),
+        'config',
+        'tracker_node.yaml'
     )
     openvino_config = os.path.join(
-        get_package_share_directory('rune'), 'config', 'OpenVINO_rune.yaml')
-    
+        get_package_share_directory('rune'),
+        'config',
+        'OpenVINO_rune.yaml'
+    )
+    prediction_config= os.path.join(
+        get_package_share_directory('rune'),
+        'config',
+        'predict_config.yaml'
+    )
 # ------------------------------------------ topic config ----------------------------------------- #
     transform_topic_name = {
         "sub_camera_units_topic_name": "/recognition_package/autoaim/camera/units",
@@ -267,21 +276,21 @@ def generate_launch_description():
             #     extra_arguments=[{'use_intra_process_comms': True}]
             # ),
 
-            ComposableNode(
-                package='ros_camera',
-                plugin='rmCamera::CameraNode',
-                name='camera_frame',
-                parameters=[camera_params_],
-                extra_arguments=[{'use_intra_process_comms': True}]
-                ),
-
             # ComposableNode(
-            #     package='camera_bridge',
-            #     plugin='CameraBridge::HIK',
+            #     package='ros_camera',
+            #     plugin='rmCamera::CameraNode',
             #     name='camera_frame',
-            #     parameters=[HIK_Main_config],
-            #     extra_arguments=[{'use_intra_process_comms': False}]
+            #     parameters=[camera_params_],
+            #     extra_arguments=[{'use_intra_process_comms': True}]
             #     ),
+
+            ComposableNode(
+                package='camera_bridge',
+                plugin='CameraBridge::HIK',
+                name='camera_frame',
+                parameters=[HIK_Main_config],
+                extra_arguments=[{'use_intra_process_comms': False}]
+                ),
 
             ComposableNode(
                 package='information_package',
@@ -384,6 +393,7 @@ def generate_launch_description():
                 plugin='rune::PredictionNode',
                 name='prediction_node',
                 namespace='rune',
+                parameters=[prediction_config],
                 extra_arguments=[{'use_intra_process_comms': True}]
                 )
         ],

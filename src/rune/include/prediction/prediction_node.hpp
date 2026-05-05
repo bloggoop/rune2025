@@ -9,7 +9,8 @@
 #include <tf2_ros/create_timer_ros.h>
 #include <tf2_ros/message_filter.h>
 #include <tf2_ros/transform_listener.h>
-
+#include <geometry_msgs/msg/point_stamped.hpp>
+#include <mutex>
 #include <Eigen/Eigen>
 #include <algorithm>
 #include <array>
@@ -40,11 +41,12 @@
 #include "plane_solve.hpp"
 #include "rune_sys_interfaces/msg/fanblade.hpp"
 #include "rune_sys_interfaces/msg/target.hpp"
+#include "autoaim_sys_interfaces/msg/tracked_rune.hpp"
 
 namespace rune
 {
   constexpr int QUEUE_LENGTH = 15;
-  constexpr int BUFFER_LENGTH = 195;
+  constexpr int BUFFER_LENGTH = 90;
   constexpr int DW = 10;
 
   /**
@@ -67,23 +69,37 @@ namespace rune
 
     void updateParams();
 
+    void checkParams();
+
     void getNodeStatus();
 
     void fanbladeCallback(const rune_sys_interfaces::msg::Fanblade::ConstSharedPtr & fanblade_msg);
 
+    void trackedRuneCallback(const autoaim_sys_interfaces::msg::TrackedRune::ConstSharedPtr msg);
+
+    void rCenterOdomCallback(const geometry_msgs::msg::PointStamped::ConstSharedPtr msg);
+
+
   private:
     bool debug_ = true;
     bool debug_record_data_ = true;
-
+    bool outofvision_ = false;
     std::string rune_statue_str_;
     std::string last_rune_state_str_ = "normal"; 
     RuneStatue rune_statue_;
     RuneRotationStatue rune_rotation_statue_;
+    std::mutex pw_mtx_;
+    Eigen::Vector3d latest_pw_odom_{0.0, 0.0, 0.0};
+    bool has_pw_odom_ = false;//odom
+    rclcpp::Subscription<geometry_msgs::msg::PointStamped>::SharedPtr sub_r_center_odom_;
 
+    Eigen::Vector3d latest_r_center_odom_{0.0, 0.0, 0.0};
+    bool has_r_center_odom_ = false;
+    std::mutex r_center_odom_mtx_;
     struct PreParams {
       double rune_radius_ = 700.0;   /**< 能量机关半径（mm）*/
-      double time_offset_ = 0.3;      /**< 时间偏移*/
-      double pre_angle_offset_ = 2.7 / 180.0 * M_PI;  /**< 预测角度偏移*/
+      double time_offset_ = 0.0;      /**< 时间偏移*/
+      double pre_angle_offset_ =0.0 / 180.0 * M_PI;  /**< 预测角度偏移*/
     };
 
     double bullet_fly_time_ = 0.0;       /**< 预测时间（子弹飞行时间）*/
@@ -91,12 +107,21 @@ namespace rune
     int frame_count_ = 0;                /**< 帧计数*/
     int buffer_count_ = 0;               /**< 填充次数计数 */
     
-    int fanblade_id_ = 0;
+    int fanblade_id_ = -1;
+    int last_fanblade_id_ = -1;
     bool pre_init_ = false;
     int deque_count_threshold_;
     int jump_transformation_count_ = 0;
 
     bool pre_ready_ = false;
+    bool shoot_ready_ = true;
+    bool is_switch_ = false;
+    double last_switch_time_ = 0.0;
+
+    bool allow_shoot_ = false;
+    double last_shoot_time_ = 0.0;
+    double shoot_delay_time_ = 0.0;
+
     double angle_ = 0.0;      /**< 修正后的角度 rad*/
     double begin_time_ = 0.0; /**< 开始时间 ms*/
     double now_time_ = 0.0;   /**< 当前的时间 ms*/
@@ -107,7 +132,7 @@ namespace rune
     double last_angle_ = 0.0; /**< 上一帧扇叶的角度 rad*/
     double pre_angle_ = 0;    /**< 预测角度增量 rad*/
 
-    int last_id_;
+    // int last_id_;
     // double last_angle_;
     std::vector<double> fanblade_angle_buffer_;
     std::deque<int>    delete_ids_;
@@ -128,7 +153,7 @@ namespace rune
     std::shared_ptr<TimeBuffer> time_buffer_ = std::make_shared<TimeBuffer>(BUFFER_LENGTH, 0.0);
 
     rm::NewBulletSolve<double>::BulletSolveParams rune_bullet_params_ = rm::NewBulletSolve<double>::BulletSolveParams();
-    std::shared_ptr<rm::NewBulletSolve<double>> rune_bullet_solve_;
+    std::shared_ptr<rm::NewBulletSolve<double, true, false>> rune_bullet_solve_;
 
     std::shared_ptr<PreParams> predict_params_ = std::make_shared<PreParams>(); 
     std::unique_ptr<rune::PredictorCeres<BUFFER_LENGTH>> predictor_ceres_ =
@@ -138,6 +163,7 @@ namespace rune
 
     const std::string fanblade_sub_topic_name_ = "/rune/transform/odom/fanblade";
     const std::string target_pub_topic_name_ = "/rune/target";
+    const std::string allow_shoot_pub_name_ = "/rune/allow_shoot";
     const std::string pre_ready_pub_name_    = "/rune/pre_ready";     
     const std::string angle_debug_pub_topic_name_ = "/rune/debug/angle";
     const std::string omega_debug_pub_topic_name_ = "/rune/debug/omega";
@@ -149,9 +175,11 @@ namespace rune
     rclcpp::TimerBase::SharedPtr status_timer_{nullptr};
 
     rclcpp::Subscription<rune_sys_interfaces::msg::Fanblade>::SharedPtr sub_fanblade_{nullptr};
-
+    rclcpp::Subscription<autoaim_sys_interfaces::msg::TrackedRune>::SharedPtr sub_tracked_rune_;
     rclcpp::Publisher<rune_sys_interfaces::msg::Target>::SharedPtr pub_target_{nullptr};
     rclcpp::Publisher<std_msgs::msg::Bool>::SharedPtr pub_pre_ready_{nullptr};
+    rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_allow_shoot_{nullptr};
+
     rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_angle_{nullptr};
     rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_omega_{nullptr};
     rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr pub_debug_pre_x_{nullptr};
@@ -173,13 +201,60 @@ namespace rune
     std::shared_ptr<rclcpp::Publisher<std_msgs::msg::Float64>> plane_vec_z_{nullptr};
 
     /**
+     * @brief 判断是否发弹
+     */
+    void checkShoot() {
+      if(last_fanblade_id_ == -1) {
+        last_fanblade_id_  = fanblade_id_;
+        last_switch_time_  = now_time_ - begin_time_;
+        shoot_delay_time_  = bullet_fly_time_ + 0.3;
+        is_switch_         = true;
+        return;
+      }
+
+      // RCLCPP_INFO(this->get_logger(), "last_fanblade_id: %d, now_fanblade_id: %d", last_fanblade_id_, fanblade_id_);
+      double now_time = now_time_ - begin_time_;
+
+      if(last_fanblade_id_ != fanblade_id_) {
+        last_switch_time_ = now_time;
+        last_shoot_time_  = now_time;
+        last_fanblade_id_ = fanblade_id_;
+        is_switch_ = true;
+      }
+
+      if(is_switch_) {
+        double during_switch_time = now_time - last_switch_time_;
+        if(during_switch_time > 0.4) {
+          RCLCPP_INFO(this->get_logger(), "switch shoot! last_fanblade_id: %d, now_fanblade_id: %d, last_time: %d, now_time: %d", last_fanblade_id_, fanblade_id_);
+          is_switch_ = false;
+          last_switch_time_ = now_time;
+          last_shoot_time_  = now_time;
+          shoot_delay_time_  = bullet_fly_time_ + 0.5;
+          allow_shoot_ = true;
+        }
+        return;
+      }
+
+      double during_shoot_time = now_time - last_shoot_time_;
+      if(during_shoot_time > shoot_delay_time_) {
+        RCLCPP_INFO(this->get_logger(), "shoot! last_time: %d, now_time: %d", last_shoot_time_, now_time);
+        shoot_delay_time_ = bullet_fly_time_ + 0.5;
+        last_shoot_time_ = now_time;
+        allow_shoot_ = true;
+        return;
+      }
+
+      allow_shoot_ = false;
+    }
+
+    /**
      * @brief The fan blade pose is inferred from the predicted Angle
      * 
      * @param target_pose target pose
      * @param angle Prediction Angle increment
      */
-    void inferencePose(cv::Point3f & target_pose, const double dif_angle);
 
+    void inferencePose(cv::Point3f & target_pose,const double dif_angle);
     /**
      * @brief The pose in the given coordinate system is transformed to the odom coordinate system
      * 
@@ -194,6 +269,7 @@ namespace rune
 
     void reset()
     {
+      last_fanblade_id_ = -1;
       buffer_count_ = 0;
       jump_transformation_count_ = 0;
       pre_init_ = false;
@@ -217,12 +293,12 @@ namespace rune
     /**
      * @brief 检查角度是否跳变,记录跳变次数
      */
-    void checkAngle() {
-      if(std::abs(angle_ - last_angle_) > 5) {
-        RCLCPP_INFO(this->get_logger(), "check angle , last_angle: %f, angle_: %f", last_angle_, angle_);
-        jump_transformation_count_++;
-      }
-    }
+    // void checkAngle() {
+    //   if(std::abs(angle_ - last_angle_) > 5) {
+    //     RCLCPP_INFO(this->get_logger(), "check angle , last_angle: %f, angle_: %f", last_angle_, angle_);
+    //     jump_transformation_count_++;
+    //   }
+    // }
 
     /**
      * @brief 处理数据，剔除异常值
@@ -230,7 +306,7 @@ namespace rune
     void gengerateDelDataIds() {
       for (int i = 0; i < BUFFER_LENGTH; i++) {
         if(i == 0) {
-          last_id_ = 0;
+          last_fanblade_id_ = 0;
           last_angle_ = angle_buffer_->at(i);
         }
 
@@ -246,12 +322,12 @@ namespace rune
 
         if (angle_diff_abs < 0.01){
           if (!delete_ids_.empty() && delete_ids_.back() != i) {
-                delete_ids_.push_back(last_id_);
+                delete_ids_.push_back(last_fanblade_id_);
                 delete_ids_.push_back(i);
             }
           delete_ids_.push_back(i);
         }
-        last_id_ = i;
+        last_fanblade_id_ = i;
       }
     }
 

@@ -296,7 +296,11 @@ private:
   bool allow_attack_engineer_ = false;
   // invincible state
   std::array<bool, 6> is_invincible;
-
+  bool has_target_this_frame_ = false;
+  rclcpp::Time last_rune_fire_time_;
+  rclcpp::Time last_rune_track_time_;
+  rclcpp::Time rune_track_start_time_;
+  
   TrackerModelType model_type = TrackerModelType::CV_MODEL;
 
   ShootEvaluationParams shoot_params_;

@@ -114,7 +114,7 @@ void Predictor<queue_length, dw>::calcGN()
     double fix_omega = omega_ + 3 * dw_;
     if (!std::isnormal(fix_omega))
     {
-      std::clog << "fix-omega isnt normal, use omega_init_ instead.";
+      std::clog << "fix-omega isnt normal,  use omega_init_ instead.";
       fix_omega = omega_init_;
     }
     omega_ = fix_omega;
