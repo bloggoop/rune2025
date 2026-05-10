@@ -21,6 +21,9 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   
   bullet_solve_ = std::make_shared<BulletSolveType>(bullet_params);
 
+  yaw_planner_ = std::make_unique<Planner>(plan_params_.yaw_ddot_limit, plan_params_.plan_dt, plan_params_.plan_horizon);
+  pitch_planner_ = std::make_unique<Planner>(plan_params_.pitch_ddot_limit, plan_params_.plan_dt, plan_params_.plan_horizon);
+
   sub_tracker_units_ =
     this->create_subscription<rm_msg::TrackedUnits>(
       "/tracker/cv_model/odom_tracked_units",
@@ -532,6 +535,7 @@ void FireControlNode::controlGimbalCallback()
 
     const auto linear_target = computeLinearAim();
     auto spinning_target = computeSpinningAim();
+    auto spinning_target_MPC = computePlanSpinningAim();
     // 判断使用的Tracker模型
     switch(chooseTrackerModel(linear_target, spinning_target))
     { 
@@ -965,6 +969,11 @@ void FireControlNode::tracked_spinning_unitsCallback(
       spinning_target_status_.tracked_units.at(unit_id) = tracked_units->tracked_units.at(unit_id);
     }
   }
+
+  if (shoot_params_.is_use_trajectory_plan)
+  {
+    doPlan(spinning_target_status_);
+  }
 }
 
 void FireControlNode::tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units)
@@ -1032,12 +1041,12 @@ FireControlNode::EulerAngle FireControlNode::getGimbalEulerAngle()
   }
   catch (const tf2::TransformException & ex)
   {
-    RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Failure: %s.", ex.what());
     return {0.0, -INFINITY, INFINITY};
   }
   catch (...)
   {
-    RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
+    RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 1000, "TF2 Transform Error.");
     return {0.0, -INFINITY, INFINITY};
   }
   return {0.0, -INFINITY, INFINITY};
@@ -1062,11 +1071,11 @@ double FireControlNode::getGimbalDist(const rm_msg::TrackedUnit & tracked_unit)
   }
   catch (const tf2::TransformException & ex)
   {
-    RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Failure: %s.", ex.what());
   }
   catch (...)
   {
-    RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
+    RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 1000, "TF2 Transform Error.");
   }
   const auto & p = gimbal_frame_pose.pose.position;
   const double dist = std::sqrt(p.y * p.y + p.z * p.z);
@@ -1091,11 +1100,11 @@ double FireControlNode::getGimbalForwardDist(const rm_msg::TrackedUnit & tracked
   }
   catch (const tf2::TransformException & ex)
   {
-    RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Failure: %s.", ex.what());
   }
   catch (...)
   {
-    RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
+    RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 1000, "TF2 Transform Error.");
   }
   return gimbal_frame_pose.pose.position.x;
 }

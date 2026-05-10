@@ -51,10 +51,8 @@ FireControlNode::updateParams()
   shoot_params_.is_use_trajectory_plan     = this->get_parameter("is_use_trajectory_plan").as_bool();
   plan_params_.yaw_ddot_limit             = this->get_parameter("yaw_ddot_limit").as_double();
   plan_params_.pitch_ddot_limit           = this->get_parameter("pitch_ddot_limit").as_double();
-  plan_params_.yaw_plan_horizon           = this->get_parameter("yaw_plan_horizon").as_int();
-  plan_params_.yaw_plan_dt                = this->get_parameter("yaw_plan_dt").as_double();
-  plan_params_.pitch_plan_horizon         = this->get_parameter("pitch_plan_horizon").as_int();
-  plan_params_.pitch_plan_dt              = this->get_parameter("pitch_plan_dt").as_double();
+  plan_params_.plan_horizon               = this->get_parameter("plan_horizon").as_int();
+  plan_params_.plan_dt                    = this->get_parameter("plan_dt").as_double();
   plan_params_.open_fire_cost            = this->get_parameter("open_fire_cost").as_double();
   plan_params_.cease_fire_cost           = this->get_parameter("cease_fire_cost").as_double();
 }

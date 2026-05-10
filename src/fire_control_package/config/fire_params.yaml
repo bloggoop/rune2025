@@ -27,11 +27,9 @@
     ## Plan
     is_use_trajectory_plan: true
     yaw_ddot_limit: 110.0
-    pitch_ddot_limit: 50.0
-    yaw_plan_horizon: 60
-    yaw_plan_dt: 0.005
-    pitch_plan_horizon: 60
-    pitch_plan_dt: 0.005
+    pitch_ddot_limit: 100.0
+    plan_horizon: 60
+    plan_dt: 0.005
     open_fire_cost: 0.05
     cease_fire_cost: 0.05
 
