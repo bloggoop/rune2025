@@ -212,6 +212,9 @@ FireControlNode::SpinResultUnit FireControlNode::computePlanSpinningAim()
   debug_msg_.plan_pitch_ddot = gimbal_point.pitch_ddot;
   debug_msg_.open_fire = gimbal_point.open_fire;
 
+  debug_msg_.plan_yaw_error = gimbal_point.origin_yaw - gimbal_point.yaw;
+  debug_msg_.plan_pitch_error = gimbal_point.origin_pitch - gimbal_point.pitch;
+
   // I
   double lxx = 0.017464;
   double kI = 0.741; // N.m/A

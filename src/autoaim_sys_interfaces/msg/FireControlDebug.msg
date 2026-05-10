@@ -22,4 +22,6 @@ float64 plan_pitch
 float64 plan_pitch_dot
 float64 plan_pitch_ddot
 float64 plan_pitch_current
+float64 plan_yaw_error
+float64 plan_pitch_error
 float64 open_fire
