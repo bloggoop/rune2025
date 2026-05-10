@@ -966,19 +966,6 @@ void FireControlNode::tracked_spinning_unitsCallback(
       spinning_target_status_.tracked_units.at(unit_id) = tracked_units->tracked_units.at(unit_id);
     }
   }
-  
-  if (shoot_params_.is_trajectory)
-  {
-    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000, "Trajectory Planning had error, please stop use");
-    try
-    {
-      load_spin_units(tracked_units);
-    }
-    catch(const std::exception& e)
-    {
-      RCLCPP_ERROR(get_logger(), "TP Load Spin Units Error: %s", e.what());
-    }
-  }
 }
 
 void FireControlNode::tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units)
@@ -1368,24 +1355,6 @@ void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResu
 
 void FireControlNode::getTargetState4SpinningModel(EulerAngle& target_gimbal, const FireControlNode::SpinResultUnit& spinning_target)
 {
-  /*
-    失败版轨迹规划，有问题的代码，先不对他进行修改
-    double aim_armor_yaw{};
-    if(shoot_params_.is_trajectory)
-    {
-      const auto spinning_trajectory_target = get_yaw(this->now()); // TODO: 有问题
-      target_gimbal_orientation.pitch = spinning_trajectory_target.aim_pitch;
-      target_gimbal_orientation.yaw = spinning_trajectory_target.aim_yaw;
-      aim_armor_yaw = spinning_trajectory_target.aim_yaw;
-    }
-    else
-    {
-      target_gimbal_orientation.pitch = spinning_target.aim_pitch;
-      target_gimbal_orientation.yaw = spinning_target.aim_yaw;
-      aim_armor_yaw = spinning_target.aim_yaw;
-    }
-  */
-  
   const double aim_center_yaw = std::atan2(
     spinning_target.aim_armor_hit_state.center_y,
     spinning_target.aim_armor_hit_state.center_x);

@@ -71,8 +71,6 @@
 #include "fire_control_package/bullet_solve.hpp"
 #include "fire_control_package/bullet_old_solve.hpp"
 
-//trajectory
-#include "fire_control_package/archive/TrajectoryPlanning.hpp"
 
 namespace rm
 {
@@ -206,8 +204,6 @@ class FireControlNode : public rclcpp::Node
     double serial_delay_time = 0.001;
     // 云台跟随目标, 还是瞄中间, 只用于反陀螺
     bool gimbal_follow_target = true;
-    //是否开启轨迹规划
-    bool is_trajectory = true;
     //在伪状态机中选择打四块还是打两块
     bool ranged_gimbal_follow_target = false;
     //云台是否需要等待
@@ -343,10 +339,7 @@ private:
   NewBulletSolve::BulletSolveParams bullet_params;
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
-  void get_yaw_queue(int unit_id);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);
-
-  void load_spin_units(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& tracked_units);
 
   void tracked_outpost_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& outpost_spinning_units);
   void tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units);
