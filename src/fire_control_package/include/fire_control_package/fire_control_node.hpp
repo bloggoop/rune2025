@@ -231,6 +231,8 @@ class FireControlNode : public rclcpp::Node
     double fire_time = 0.06;
     //关火准备时间
     double stop_fire_time = 0.06;
+    // 轨迹规划
+    bool is_use_trajectory_plan = false;
 
     double max_tracker_dist = 7.0;
     double hight_shoot_dist = 5.0;
@@ -240,6 +242,19 @@ class FireControlNode : public rclcpp::Node
     double speed_four_or_two_down = 3.0*M_PI;
     double speed_threshold_up = 2.094;
     double speed_threshold_down = 1.047;
+  };
+
+  struct PlanParams
+  {
+    // 云台最大角加速度
+    double yaw_ddot_limit = 110.0;
+    double pitch_ddot_limit = 50.0;
+    int yaw_plan_horizon = 60;
+    double yaw_plan_dt = 0.005;
+    int pitch_plan_horizon = 60;
+    double pitch_plan_dt = 0.005;
+    double open_fire_cost = 0.05;
+    double cease_fire_cost = 0.05;
   };
 
   enum class FireCommand
@@ -302,6 +317,7 @@ private:
 
   ShootEvaluationParams shoot_params_;
   ShootFrequency shoot_freq_;
+  PlanParams plan_params_;
 
   rclcpp::CallbackGroup::SharedPtr send_serial_group_ =
     create_callback_group(rclcpp::CallbackGroupType::Reentrant);

@@ -24,6 +24,17 @@
     speed_four_or_two_down: 5.0  #3.0 * pi
     speed_threshold_up: 2.094       # 模型切换的速度阈值,弧度制
     speed_threshold_down: 1.047
+    ## Plan
+    is_use_trajectory_plan: true
+    yaw_ddot_limit: 110.0
+    pitch_ddot_limit: 50.0
+    yaw_plan_horizon: 60
+    yaw_plan_dt: 0.005
+    pitch_plan_horizon: 60
+    pitch_plan_dt: 0.005
+    open_fire_cost: 0.05
+    cease_fire_cost: 0.05
+
     ## 哨兵火控专用参数
     max_tracker_dist: 7.0           # 最大追踪距离
     hight_shoot_dist: 5.0           # 高射距离

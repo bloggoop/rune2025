@@ -47,6 +47,16 @@ FireControlNode::updateParams()
   shoot_params_.speed_threshold_up         = this->get_parameter("speed_threshold_up").as_double();
   shoot_params_.speed_threshold_down       = this->get_parameter("speed_threshold_down").as_double();
   bullet_solve_ = std::make_shared<BulletSolveType>(bullet_params);
+  
+  shoot_params_.is_use_trajectory_plan     = this->get_parameter("is_use_trajectory_plan").as_bool();
+  plan_params_.yaw_ddot_limit             = this->get_parameter("yaw_ddot_limit").as_double();
+  plan_params_.pitch_ddot_limit           = this->get_parameter("pitch_ddot_limit").as_double();
+  plan_params_.yaw_plan_horizon           = this->get_parameter("yaw_plan_horizon").as_int();
+  plan_params_.yaw_plan_dt                = this->get_parameter("yaw_plan_dt").as_double();
+  plan_params_.pitch_plan_horizon         = this->get_parameter("pitch_plan_horizon").as_int();
+  plan_params_.pitch_plan_dt              = this->get_parameter("pitch_plan_dt").as_double();
+  plan_params_.open_fire_cost            = this->get_parameter("open_fire_cost").as_double();
+  plan_params_.cease_fire_cost           = this->get_parameter("cease_fire_cost").as_double();
 }
 
 void
@@ -96,7 +106,14 @@ FireControlNode::declareParams()
       {"speed_four_or_two_up",       P(3.1*M_PI)},
       {"speed_four_or_two_down",     P(3.0*M_PI)},
       {"speed_threshold_up",         P(2.094)},
-      {"speed_threshold_down",       P(1.047)}
+      {"speed_threshold_down",       P(1.047)},
+      {"is_use_trajectory_plan",     P(true)},
+      {"yaw_ddot_limit",             P(110.0)},
+      {"pitch_ddot_limit",           P(50.0)},
+      {"plan_horizon",               P(60)},
+      {"plan_dt",                    P(0.005)},
+      {"open_fire_cost",             P(0.05)},
+      {"cease_fire_cost",            P(0.05)}
     };
 
     declare_parameters("", params);
