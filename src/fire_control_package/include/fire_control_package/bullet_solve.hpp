@@ -14,13 +14,12 @@
 #include <tuple>
 
 
-// namespace plt = matplotlibcpp;
 namespace rm{
 template <typename T>
 concept FloatingPoint = std::is_floating_point_v<T>;
 
-template <FloatingPoint T, bool IS_USE_RKF45 = true, bool IS_DEBUG = false>
-class NewBulletSolve
+template <FloatingPoint T>
+class BulletSolve
 {
 public:
   using Second = std::chrono::duration<T, std::ratio<1>>;
@@ -52,7 +51,7 @@ public:
 
   }
 
-  explicit NewBulletSolve(BulletSolveParams params)
+  explicit BulletSolve(BulletSolveParams params)
   : params_{std::move(params)}
   {
     if(isIllegal(params_))
@@ -63,7 +62,7 @@ public:
     update_drag_force_k();
   }
 
-  ~NewBulletSolve() = default;
+  ~BulletSolve() = default;
 
   const auto& params() const noexcept { return params_; }
 
@@ -100,6 +99,53 @@ public:
   {
     params_.bullet_v = bullet_v;
   }
+
+  T solveFlyTime(T x, T bullet_v, T pitch)
+  {
+    const T bullet_v_x = bullet_v * std::cos(pitch);
+    T bullet_fly_time = (std::exp(bullet_model_k_ * x) - 1) / (bullet_model_k_ * bullet_v_x);
+    if (1.0 < bullet_fly_time) bullet_fly_time = 1;
+    if (!std::isnormal(bullet_fly_time)) bullet_fly_time = 0.0;
+
+    return bullet_fly_time;
+  }
+
+  T bulletCompensation(T x, T y, T vy, T bullet_v, T& bullet_fly_time)
+  {
+    T out_x = x;
+    T out_y = y;
+
+    for (int i = 0; i < 20; ++i)
+    {
+      T pitch = std::atan2(out_y, out_x);
+      bullet_fly_time = solveFlyTime(x, bullet_v, pitch);
+
+      if (1e-4 > std::abs(bullet_fly_time))
+      {
+        bullet_fly_time = 0;
+        return std::atan2(y, x);
+      }
+
+      // WHX old Model
+      {
+        T dy{};
+        if (0.6 < y)
+        {
+          dy = y + vy*bullet_fly_time + height_gain_*(y - 0.6) - (bullet_v*std::sin(pitch)*bullet_fly_time - 4.9*bullet_fly_time*bullet_fly_time);
+        }
+        else
+        {
+          dy = y + vy*bullet_fly_time - (bullet_v*std::sin(pitch)*bullet_fly_time - 4.9*bullet_fly_time*bullet_fly_time);
+        }
+
+        out_y += dy * gain_;
+
+        if (0.005 > std::abs(dy)) break;
+      }
+    }
+    return std::atan2(out_y, out_x);
+  }
+
 
   T calcPriorTheta(const Point2D& target_p)
   {
@@ -173,16 +219,9 @@ public:
         prev_state = start_iter_state;
         start_iter_state = y5;
         bullet_flight_time += Second{dt};
-        dt_log_.emplace_back(best_dt.count());
-        if constexpr (IS_DEBUG) {
-          auto& [tx, ty] = iter_data_;
-          tx.emplace_back(start_iter_state[0]);
-          ty.emplace_back(start_iter_state[1]);
-        }
 
         if (start_iter_state[0] > target_p.x())
         {
-          
           const T t = (target_p.x() - prev_state[0]) / (start_iter_state[0] - prev_state[0]);
           auto j = prev_state[1] + t * (start_iter_state[1] - prev_state[1]);
           State interpolated_state ={0, j, 0, 0};
@@ -192,21 +231,11 @@ public:
       
         if (is_downward) 
         {
-            
-          if (start_iter_state[1] > target_p.y() + deviation) 
-          {
-            return {start_iter_state, bullet_flight_time};  
-          }
+          if (start_iter_state[1] > target_p.y() + deviation) return {start_iter_state, bullet_flight_time};
         } 
         else 
         {
-
-          if (start_iter_state[1] < target_p.y() - deviation) 
-          {
-            
-            return {start_iter_state, bullet_flight_time}; 
-            
-          }
+          if (start_iter_state[1] < target_p.y() - deviation) return {start_iter_state, bullet_flight_time}; 
         }
         dt = Second{best_dt};
       }
@@ -228,7 +257,6 @@ std::optional<CalcResult> calcTheta(const Point2D& target_p)
     return CalcResult{theta, bullet_flight_time};
   }
   const auto prior_theta = calcPriorTheta(target_p); 
-  // std::clog << "prior_theta: " << rad2deg(prior_theta) << std::endl;
   auto theta = prior_theta;
   constexpr int iter_cnt_max = 30;
   
@@ -236,7 +264,6 @@ std::optional<CalcResult> calcTheta(const Point2D& target_p)
   T prev_y_err = std::numeric_limits<T>::max();
   int oscillation_count = 0;
   bool direction_changed = false;
-  // T last_theta_add = 0;
 
   for (int iter_cnt = 0; iter_cnt < iter_cnt_max; ++iter_cnt)
   {
@@ -247,28 +274,10 @@ std::optional<CalcResult> calcTheta(const Point2D& target_p)
 
     const auto [current_state, bullet_flight_time] = calcIter(start_state, target_p);
 
-    if constexpr (IS_DEBUG)
-    {
-      target_p_ = target_p;
-      auto& [atx, aty] = iter_data_;
-      // plt::plot(atx, aty);
-    }
-
     const auto y_err = current_state[1] - target_p.y();
-    if constexpr (IS_DEBUG)
-    {
-      std::clog << "y err: " << y_err << ", ";
-      std::clog << "iter theta: " << rad2deg(theta) << std::endl;
-    }
     
     const T tolerance = 0.005;
-    if (std::abs(y_err) < tolerance)
-    {
-      if constexpr (IS_DEBUG) {
-        std::clog << "Search cnt: " << iter_cnt << std::endl;       
-      }
-      return CalcResult{theta, bullet_flight_time};
-    }
+    if (std::abs(y_err) < tolerance) return CalcResult{theta, bullet_flight_time};
     
     // check oscillation
     if (std::signbit(y_err) != std::signbit(prev_y_err) && iter_cnt > 0)
@@ -308,26 +317,9 @@ std::optional<CalcResult> calcTheta(const Point2D& target_p)
 
     prev_y_err = y_err;
 
-    if (!(-PI_2 < theta && theta < PI_2))
-    {
-      if constexpr (IS_DEBUG) {
+    if (!(-PI_2 < theta && theta < PI_2)) return std::nullopt;
 
-        std::clog << "Search cnt: " << iter_cnt << std::endl;
-
-        std::cerr << "theta search out of range: " << rad2deg(theta) << std::endl;
-
-      }
-      return std::nullopt;
-    }
-
-    if (theta > PI_2 || std::isnan(theta))
-    {
-
-    std::cerr << "theta search out of range: " << theta << "\n";
-
-    return std::nullopt;  // NULL
-    }
-
+    if (theta > PI_2 || std::isnan(theta)) return std::nullopt;  // NULL
   }
 
   return std::nullopt;
@@ -348,14 +340,6 @@ std::optional<CalcResult> calcTheta(const Point2D& target_p)
 
   auto iter_data() const noexcept { return iter_data_; }
 
-  void show_plot()
-  {
-    if constexpr (IS_DEBUG) 
-    {
-      const auto& [atx, aty] = iter_data();
-    }
-  }
-
 private:
   BulletSolveParams params_;
   static constexpr T HALF = static_cast<T>(0.5);
@@ -365,11 +349,14 @@ private:
   T sectional_area_{};
   T drag_force_k_{};
   Second iter_dt_{0.05};
-  Second min_dt {1e-6};          
-  Second max_dt {0.08};              
-  T error_tolerance = 1e-7;        
-  T safety_factor = 0.9;        
-  std::vector<T> dt_log_;  // 记录每步的动态步长
+  Second min_dt {1e-6}; 
+  Second max_dt {0.08};
+  T error_tolerance = 1e-7;
+  T safety_factor = 0.9;
+
+  const T bullet_model_k_ = static_cast<T>(0.026);
+  const T height_gain_ = static_cast<T>(0.1);
+  const T gain_ = static_cast<T>(0.6);
 
   // Debug
   std::tuple<std::vector<T>, std::vector<T>> iter_data_{};

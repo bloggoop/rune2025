@@ -69,7 +69,6 @@
 
 // Bullet Solve
 #include "fire_control_package/bullet_solve.hpp"
-#include "fire_control_package/bullet_old_solve.hpp"
 
 // Trajectory
 #include "tinympc/tiny_api.hpp"
@@ -333,12 +332,10 @@ private:
   rm_msg::Units                           left_camera_units_;
   rm_msg::Units                           right_camera_units_;
   rm_msg::Units                           back_camera_units_;
-  std::shared_ptr<BulletSolve>            bullet_solve_;
+  using BulletSolveType = BulletSolve<double>;
+  std::shared_ptr<BulletSolveType>        bullet_solve_;
+  BulletSolveType::BulletSolveParams      bullet_params;
 
-  using NewBulletSolve = rm::NewBulletSolve<double, true, false>;
-  using NewBulletSolvePointer = std::shared_ptr<NewBulletSolve>;
-  NewBulletSolvePointer new_bullet_solve_;
-  NewBulletSolve::BulletSolveParams bullet_params;
 
   void tracked_linear_unitsCallback(const rm_msg::TrackedUnits::ConstSharedPtr& units);
   void tracked_spinning_unitsCallback(const rm_msg::TrackedSpinningUnits::ConstSharedPtr& spinning_units);

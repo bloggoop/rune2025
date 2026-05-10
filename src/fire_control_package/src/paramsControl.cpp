@@ -46,7 +46,7 @@ FireControlNode::updateParams()
   shoot_params_.speed_four_or_two_down     = this->get_parameter("speed_four_or_two_down").as_double();
   shoot_params_.speed_threshold_up         = this->get_parameter("speed_threshold_up").as_double();
   shoot_params_.speed_threshold_down       = this->get_parameter("speed_threshold_down").as_double();
-  new_bullet_solve_ = std::make_shared<rm::NewBulletSolve<double, true, false>>(bullet_params);
+  bullet_solve_ = std::make_shared<BulletSolveType>(bullet_params);
 }
 
 void

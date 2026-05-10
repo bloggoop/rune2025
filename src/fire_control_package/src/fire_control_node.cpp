@@ -19,8 +19,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   updateParams();
   checkParams();
   
-  new_bullet_solve_ = std::make_shared<rm::NewBulletSolve<double, true, false>>(bullet_params);
-  bullet_solve_ = std::make_shared<BulletSolve>();
+  bullet_solve_ = std::make_shared<BulletSolveType>(bullet_params);
 
   sub_tracker_units_ =
     this->create_subscription<rm_msg::TrackedUnits>(
@@ -155,8 +154,8 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
     const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
     if(shoot_params_.is_new_or_old)
     {
-      const auto target_p = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_dist, s.z };
-      auto calcresult = new_bullet_solve_->calcTheta(target_p);
+      const auto target_p = BulletSolveType::Point2D{ horizontal_dist, s.z };
+      auto calcresult = bullet_solve_->calcTheta(target_p);
       if(not calcresult)
       {
         result.aim_pitch = bullet_solve_->bulletCompensation(
@@ -174,12 +173,12 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
     }
     else
     {
-    result.aim_pitch = bullet_solve_->bulletCompensation(
-      horizontal_dist,
-      s.z,
-      0,
-      shoot_params_.bullet_speed,
-      result.bullet_flight_time);
+      result.aim_pitch = bullet_solve_->bulletCompensation(
+        horizontal_dist,
+        s.z,
+        0,
+        shoot_params_.bullet_speed,
+        result.bullet_flight_time);
     }
   }
   
@@ -230,8 +229,8 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       fire_state.center_y * fire_state.center_y);
     if(shoot_params_.is_new_or_old)
     {
-      const auto target_p_ = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_center_dist, fire_state.z1 };
-      auto calcresult_spin = new_bullet_solve_->calcTheta(target_p_);
+      const auto target_p_ = BulletSolveType::Point2D{ horizontal_center_dist, fire_state.z1 };
+      auto calcresult_spin = bullet_solve_->calcTheta(target_p_);
       if(not calcresult_spin)
       {
         bullet_solve_->bulletCompensation(
@@ -248,12 +247,12 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     }
     else
     {
-    bullet_solve_->bulletCompensation(
-      horizontal_center_dist,
-      fire_state.z1,
-      0,
-      shoot_params_.bullet_speed,
-      result.bullet_flight_time);
+      bullet_solve_->bulletCompensation(
+        horizontal_center_dist,
+        fire_state.z1,
+        0,
+        shoot_params_.bullet_speed,
+        result.bullet_flight_time);
     }
   }
   {  // 选择装甲板
@@ -394,8 +393,8 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
     if(shoot_params_.is_new_or_old)
     {
-      const auto target_p_1 = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_dist, aim_position.z() };
-      auto calcresult_spin_1 = new_bullet_solve_ -> calcTheta(target_p_1);
+      const auto target_p_1 = BulletSolveType::Point2D{ horizontal_dist, aim_position.z() };
+      auto calcresult_spin_1 = bullet_solve_ -> calcTheta(target_p_1);
       if(not calcresult_spin_1)
       {
         result.aim_pitch = bullet_solve_->bulletCompensation(
@@ -491,8 +490,8 @@ FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
     debug_msg_.rune_distance = horizontal_dist;
   }
   RCLCPP_INFO(this->get_logger(), "%lf, %lf", horizontal_dist, s.z);
-  const auto target_p_rune = NewBulletSolve::Point2D{horizontal_dist, s.z};
-  const auto calcresult_rune = new_bullet_solve_->calcTheta(target_p_rune);
+  const auto target_p_rune = BulletSolveType::Point2D{horizontal_dist, s.z};
+  const auto calcresult_rune = bullet_solve_->calcTheta(target_p_rune);
   if (!calcresult_rune) {
     RCLCPP_INFO(this->get_logger(), "calc err");
   }
