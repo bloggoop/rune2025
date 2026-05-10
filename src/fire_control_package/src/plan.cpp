@@ -32,13 +32,15 @@ void FireControlNode::doUnitPlan(const autoaim_sys_interfaces::msg::TrackedSpinn
   Eigen::Matrix<int, 1, Eigen::Dynamic> is_in_fire_ranges = Eigen::Matrix<int, 1, Eigen::Dynamic>::Zero(1, horizon);
   Eigen::Matrix<int, 1, Eigen::Dynamic> armor_ids = Eigen::Matrix<int, 1, Eigen::Dynamic>::Zero(1, horizon);
 
+  const int armor_count = (trackType == "Outpost") ? 3 : 4;
+
   for (int time_offset_i = -half_horizon + 1; time_offset_i <= half_horizon; ++time_offset_i)
   {
     const double now_2_plan = time_offset_i * dt;
     const auto plan_state = updateSpinStatus(result.now_state, now_2_plan);
     const auto plan_stamp = result.now_stamp + rclcpp::Duration::from_seconds(time_offset_i * dt);
 
-    const auto armor_info = getArmorInfo(plan_stamp, plan_state, 0);
+    const auto armor_info = getArmorInfo(plan_stamp, plan_state, 0, armor_count);
 
     const size_t ref_traj_cnt = time_offset_i + half_horizon - 1;
     ref_traj(0, ref_traj_cnt) = armor_info.aim_yaw;
@@ -225,7 +227,7 @@ FireControlNode::SpinResultUnit FireControlNode::computePlanSpinningAim()
   return result;
 }
 
-FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip)
+FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip, int armor_count = 4)
 {
   double bullet_flight_time = 0;
   {  // 粗预测
@@ -362,16 +364,18 @@ FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& pla
     double min_diff_angle = std::numeric_limits<double>::infinity();
 
     // RCLCPP_INFO(this->get_logger(), "time_offset_i: %d, center_aim_yaw: %lf", time_offset_i, center_aim_yaw);
-
-    for (size_t armor_id = 0; armor_id <= 3; ++armor_id)
+    for (size_t armor_id = 0; armor_id <= armor_count - 1; ++armor_id)
     {
-      if (use_skip == 1)
+      if (armor_count == 4)
       {
-        if (armor_id == 1 || armor_id == 3) continue;
-      }
-      if (use_skip == 2)
-      {
-        if (armor_id != 0) continue;
+        if (use_skip == 1)
+        {
+          if (armor_id == 1 || armor_id == 3) continue;
+        }
+        if (use_skip == 2)
+        {
+          if (armor_id != 0) continue;
+        }
       }
 
       const auto& ainfo = armors_info.at(armor_id);

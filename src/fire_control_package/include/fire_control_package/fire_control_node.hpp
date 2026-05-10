@@ -470,7 +470,7 @@ private:
 
   void doPlan(const rm_msg::TrackedSpinningUnits& spinning_units);
   void doUnitPlan(const rm_msg::TrackedSpinningUnit& spinning_unit, std::vector<GimbalTrajPoint>& traj_points, std::vector<GimbalTrajPoint>& last_traj_points);
-  ArmorInfo getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip);
+  ArmorInfo getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip, int armor_count);
   SpinResultUnit computePlanSpinningAim();
   GimbalTrajPoint interpolateTrajPoint(const rclcpp::Time& query_time, std::size_t traj_index) const
   {
