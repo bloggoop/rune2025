@@ -239,10 +239,14 @@ class FireControlNode : public rclcpp::Node
     
     double relativeAngle;
     double aim_yaw;
+    double aim_yaw_dot;
+    double aim_yaw_ddot;
+    double aim_yaw_motor_current;
     double aim_pitch;
+    double aim_pitch_dot;
+    double aim_pitch_ddot;
+    double aim_pitch_motor_current;
     bool open_fire_in_plan;
-    double speed;
-    double yaw_I;
     double bullet_flight_time;
   };
 
@@ -472,6 +476,7 @@ private:
   void doUnitPlan(const rm_msg::TrackedSpinningUnit& spinning_unit, std::vector<GimbalTrajPoint>& traj_points, std::vector<GimbalTrajPoint>& last_traj_points);
   ArmorInfo getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip, int armor_count);
   SpinResultUnit computePlanSpinningAim();
+  void updateTargetFromSpinningModel_MPC(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command);
   GimbalTrajPoint interpolateTrajPoint(const rclcpp::Time& query_time, std::size_t traj_index) const
   {
     if (traj_index >= gimbal_traj_points_.size()) {

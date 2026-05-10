@@ -435,12 +435,12 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       ( - y / x * (result.aim_armor_hit_state.center_dx + s.r1 * std::sin(s.theta) * result.aim_armor_hit_state.dtheta) )
       + (result.aim_armor_hit_state.center_dy - s.r1 * std::cos(s.theta) * result.aim_armor_hit_state.dtheta)
     ) / denominator;
-    result.speed = solving_speed;
+    result.aim_yaw_dot = solving_speed;
   } 
   else 
   {
     RCLCPP_WARN(this->get_logger(), "Division by zero detected in solving_speed computation. Setting speed to 0.");
-    result.speed = 0;
+    result.aim_yaw_dot = 0;
   }
   
   if(std::abs(result.aim_armor_hit_state.dtheta) <= (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down) )
@@ -524,7 +524,7 @@ void FireControlNode::controlGimbalCallback()
   EulerAngle target_gimbal_orientation = now_gimbal_orientation; // 云台的目标姿态
   
   // Send DownLoad
-  DownloadCMD_1 send_packet;
+  DownloadCMD_1 send_packet{};
   drivers_interfaces::msg::SerialData serial_data;
   
   autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
@@ -534,6 +534,7 @@ void FireControlNode::controlGimbalCallback()
     rune_target_status_.is_tracked =false;
 
     const auto linear_target = computeLinearAim();
+    
     auto spinning_target = computeSpinningAim();
     auto spinning_target_MPC = computePlanSpinningAim();
     // 判断使用的Tracker模型
@@ -547,7 +548,14 @@ void FireControlNode::controlGimbalCallback()
         this->updateTargetFromCVModel(linear_target, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
         break;
       case TrackerModelType::SPINNING_MODEL:
-        this->updateTargetFromSpinningModel(spinning_target, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
+        if (shoot_params_.is_use_trajectory_plan)
+        {
+          this->updateTargetFromSpinningModel_MPC(spinning_target, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
+        }
+        else
+        {
+          this->updateTargetFromSpinningModel(spinning_target, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
+        }
         break;
       default:
         if(model_type != TrackerModelType::CV_MODEL && model_type != TrackerModelType::SPINNING_MODEL)
@@ -609,7 +617,7 @@ void FireControlNode::controlGimbalCallback()
     rune_track_start_time_ = this->now();
     fire_command = FireCommand::CEASE_FIRE;
 
-    send_packet.yaw_speed = 0.0;
+    send_packet.yaw_dot = 0.0;
 
     target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
     target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
@@ -1209,7 +1217,7 @@ void FireControlNode::updateTargetFromCVModel(const FireControlNode::LinearResul
       {
         send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
       }
-       send_packet.yaw_speed = static_cast<float>(linear_target.speed);
+       send_packet.yaw_dot = static_cast<float>(linear_target.speed);
 }
 
 void FireControlNode::updateTargetFromSpinningModel(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command)
@@ -1217,7 +1225,7 @@ void FireControlNode::updateTargetFromSpinningModel(FireControlNode::SpinResultU
   if(std::abs(spinning_target.hit_state.dtheta) > (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))
   {
     shoot_params_.gimbal_follow_target = false;
-    spinning_target.speed =0.0;
+    spinning_target.aim_yaw_dot =0.0;
   }
   else
   {
@@ -1279,7 +1287,7 @@ void FireControlNode::updateTargetFromSpinningModel(FireControlNode::SpinResultU
   {
     send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
   }
-  send_packet.yaw_speed = static_cast<float>(spinning_target.speed);
+  send_packet.yaw_dot = static_cast<float>(spinning_target.aim_yaw_dot);
 }
 
 void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResultUnit &result)
@@ -1338,7 +1346,7 @@ void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResu
   else
   {
     shoot_params_.is_waiting_for_target = true;  // 等待装甲板转过来，暂不开火
-    result.speed =0.0;
+    result.aim_yaw_dot =0.0;
     // 装甲板角度过大，预测瞄准装甲板将要转到的位置
     Eigen::Rotation2D<double> rotation_matrix(angle_threshold);
     // 计算预测的装甲板位置向量

@@ -199,7 +199,10 @@ FireControlNode::SpinResultUnit FireControlNode::computePlanSpinningAim()
 
   result.aim_yaw = gimbal_point.yaw;
   result.aim_pitch = gimbal_point.pitch;
-  result.speed = gimbal_point.yaw_dot;
+  result.aim_yaw_dot = gimbal_point.yaw_dot;
+  result.aim_yaw_ddot = gimbal_point.yaw_ddot;
+  result.aim_pitch_dot = gimbal_point.pitch_dot;
+  result.aim_pitch_ddot = gimbal_point.pitch_ddot;
   result.open_fire_in_plan = gimbal_point.open_fire;
 
   debug_msg_.origin_yaw = gimbal_point.origin_yaw;
@@ -222,13 +225,74 @@ FireControlNode::SpinResultUnit FireControlNode::computePlanSpinningAim()
   double yaw_torque = lxx * gimbal_point.yaw_ddot;
   // double pitch_torque = lxx * gimbal_point.pitch_ddot;
 
-  double yaw_I = yaw_torque / kI;
-  result.yaw_I = yaw_I;
-
-  debug_msg_.plan_yaw_current = yaw_I;
+  result.aim_yaw_motor_current = yaw_torque / kI;
+  debug_msg_.plan_yaw_current = result.aim_yaw_motor_current;
 
   return result;
 }
+
+void FireControlNode::updateTargetFromSpinningModel_MPC(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command)
+{
+  target_gimbal.yaw = spinning_target.aim_yaw;
+  target_gimbal.pitch = spinning_target.aim_pitch;
+
+  target_gimbal.yaw   += deg2rad(shoot_params_.yaw_offset);
+  target_gimbal.pitch += deg2rad(shoot_params_.pitch_offset);
+
+  // 装甲板大小 "Small" "Big"
+  const std::string aim_armor_size = spinning_target_status_.tracked_units.at(id_lock_).armor_size;
+
+  const double aim_target_horizontal_dist =
+        std::sqrt(
+          spinning_target.aim_armor_hit_state.center_x * spinning_target.aim_armor_hit_state.center_x +
+          spinning_target.aim_armor_hit_state.center_y * spinning_target.aim_armor_hit_state.center_y);
+
+  const EulerAngle gimbal_orientation_range = getAllowableRange(
+        aim_target_horizontal_dist,
+        (aim_armor_size == "Small") ? ArmorSize::SMALL : ArmorSize::BIG);
+
+  // 下位机做具体限制
+  EulerAngle gimbal_orientation_range_slave_limit = gimbal_orientation_range;
+  gimbal_orientation_range_slave_limit.pitch = gimbal_orientation_range.pitch *1.3;
+  gimbal_orientation_range_slave_limit.yaw   = gimbal_orientation_range.yaw * 1.2;
+  send_packet.pitch_allow_range = gimbal_orientation_range_slave_limit.pitch;
+  send_packet.yaw_allow_range = gimbal_orientation_range_slave_limit.yaw;
+
+  const auto tracker_stamp = spinning_target_status_.tracked_units.at(id_lock_).header.stamp;
+  const double target_valid_time = (this->now() - tracker_stamp).seconds();
+  const bool is_target_valid_time_in_range =
+        target_valid_time < shoot_params_.target_valid_for_fire_time;
+
+  const bool is_relative_angle_in_range = spinning_target.relativeAngle < deg2rad(55);
+
+  const bool is_bullet_flight_time_in_range =
+        spinning_target.bullet_flight_time < shoot_params_.max_bullet_flight_time;
+  if (
+      is_target_valid_time_in_range &&
+      is_bullet_flight_time_in_range&&
+      spinning_target.open_fire_in_plan
+      )
+  {
+    fire_command = FireCommand::OPEN_FIRE;
+  }
+
+  const auto& dist_s = spinning_target.aim_armor_hit_state;
+  const double dist = std::sqrt(
+        dist_s.center_x*dist_s.center_x+
+        dist_s.center_y*dist_s.center_y+
+        dist_s.center_z*dist_s.center_z);
+  if (dist < shoot_params_.hight_shoot_dist)
+  {
+    send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.max);
+  }
+  else
+  {
+    send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
+  }
+  send_packet.yaw_dot = static_cast<float>(spinning_target.aim_yaw_dot);
+  send_packet.yaw_motor_current = static_cast<float>(spinning_target.aim_yaw_motor_current);
+}
+
 
 FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip, int armor_count = 4)
 {

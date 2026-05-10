@@ -89,7 +89,7 @@ struct UploadCMD_6
 
 /**
  * @author Zheng Junzhe
- * @version 2.2.0
+ * @version 3.0.0
  * @brief 自瞄信息下载协议
  */
 struct DownloadCMD_1
@@ -98,9 +98,12 @@ struct DownloadCMD_1
   uint8_t target_label;        // 锁定的目标
   uint8_t allow_shoot;         // 0: 停火， 1: 开火
   uint8_t shoot_frequency;     // 射击频率(目前电控不保证该参数被正确执行)
-  float  yaw_speed;            // 云台Yaw速度（电控前馈需要单位rad/s）
-  float yaw;                  // rad
+  float yaw;                   // rad
+  float yaw_dot;               // rad/s
+  float yaw_motor_current;     // A
   float pitch;                 // rad
+  float pitch_dot;             // rad/s
+  float pitch_motor_current;   // A
   float yaw_allow_range;       // 开火允许的Yaw范围 rad
   float pitch_allow_range;     // 开火允许的Pitch范围 rad
   uint16_t autoaim_debug_show; // 自瞄调试信息
