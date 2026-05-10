@@ -190,9 +190,19 @@ private:
     double dir_y = 0.0;
     PointToPointMotionParams params{};
   };
+  struct SinusoidalDthetaParams
+  {
+    bool enable;
+    double offset;
+    double amplitude;
+    double frequency;
+    double phase;
+  };
   SpinModel sm_;
   PointToPointMotionParams motion_params_{};
   PointToPointMotionState motion_state_{};
+  SinusoidalDthetaParams sinusoidal_dtheta_params_{};
+  double sinusoidal_dtheta_time_ = 0.0;
   double time_scale_ = 1.0;
   rclcpp::Time last_stamp_;
   rclcpp::Publisher<autoaim_sys_interfaces::msg::TrackedSpinningUnits>::SharedPtr pub_odom_tracked_units_;
@@ -262,8 +272,10 @@ public:
     if (motion_params_.enable)
     {
       updatePointToPointMotion(dt);
-      sm_.theta += sm_.dtheta * dt.count();
-      sm_.theta = std_rad(sm_.theta);
+    }
+    else if (sinusoidal_dtheta_params_.enable)
+    {
+      updateSinusoidalAngularMotion(dt);
     }
     else
     {
@@ -317,6 +329,11 @@ public:
         {"center_y",       P(0.0)},
         {"center_dy",      P(0.0)},
         {"dtheta",         P(-4.0)},
+        {"sinusoidal_dtheta_mode_enable", P(false)},
+        {"sinusoidal_dtheta_offset", P(0.0)},
+        {"sinusoidal_dtheta_amplitude", P(4.0)},
+        {"sinusoidal_dtheta_frequency", P(0.5)},
+        {"sinusoidal_dtheta_phase", P(0.0)},
         {"r1",             P(0.4)},
         {"r2",             P(0.4)},
         {"z1",             P(-0.4)},
@@ -347,6 +364,11 @@ public:
     motion_params_.target_y = get_parameter("move_target_y").as_double();
     motion_params_.frequency = get_parameter("move_speed_frequency").as_double();
     time_scale_ = get_parameter("time_scale").as_double();
+    sinusoidal_dtheta_params_.enable = get_parameter("sinusoidal_dtheta_mode_enable").as_bool();
+    sinusoidal_dtheta_params_.offset = get_parameter("sinusoidal_dtheta_offset").as_double();
+    sinusoidal_dtheta_params_.amplitude = get_parameter("sinusoidal_dtheta_amplitude").as_double();
+    sinusoidal_dtheta_params_.frequency = get_parameter("sinusoidal_dtheta_frequency").as_double();
+    sinusoidal_dtheta_params_.phase = get_parameter("sinusoidal_dtheta_phase").as_double();
 
     if (!motion_params_.enable)
     {
@@ -360,6 +382,20 @@ public:
     sm_.r2        = get_parameter("r2").as_double();
     sm_.z1        = get_parameter("z1").as_double();
     sm_.z2        = get_parameter("z2").as_double();
+
+    if (motion_params_.enable && sinusoidal_dtheta_params_.enable)
+    {
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 2000,
+        "Both point_to_point_mode_enable and sinusoidal_dtheta_mode_enable are true. Sinusoidal dtheta is disabled while translation mode is active.");
+    }
+    else if (sinusoidal_dtheta_params_.enable &&
+      (std::abs(sm_.center_dx) > 1e-9 || std::abs(sm_.center_dy) > 1e-9))
+    {
+      RCLCPP_WARN_THROTTLE(
+        get_logger(), *get_clock(), 2000,
+        "sinusoidal_dtheta_mode_enable is true. center_dx/center_dy translation is ignored.");
+    }
   }
 
   void checkParams()
@@ -487,6 +523,22 @@ public:
     sm_.center_y = base_y + direction * motion_state_.dir_y * s;
     sm_.center_dx = direction * motion_state_.dir_x * speed;
     sm_.center_dy = direction * motion_state_.dir_y * speed;
+  }
+
+  void updateSinusoidalAngularMotion(Second dt)
+  {
+    if (motion_params_.enable)
+    {
+      return;
+    }
+
+    sinusoidal_dtheta_time_ += std::max(0.0, dt.count());
+    const double omega = 2.0 * M_PI * sinusoidal_dtheta_params_.frequency;
+    sm_.dtheta = sinusoidal_dtheta_params_.offset +
+      sinusoidal_dtheta_params_.amplitude *
+      std::sin(omega * sinusoidal_dtheta_time_ + sinusoidal_dtheta_params_.phase);
+    sm_.theta += sm_.dtheta * dt.count();
+    sm_.theta = std_rad(sm_.theta);
   }
 
   // 转换为[-PI,PI] 　单位:弧度制
