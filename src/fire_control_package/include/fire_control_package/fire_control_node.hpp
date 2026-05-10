@@ -71,6 +71,8 @@
 #include "fire_control_package/bullet_solve.hpp"
 #include "fire_control_package/bullet_old_solve.hpp"
 
+// Trajectory
+#include "tinympc/tiny_api.hpp"
 
 namespace rm
 {
