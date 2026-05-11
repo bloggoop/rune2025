@@ -218,15 +218,14 @@ FireControlNode::SpinResultUnit FireControlNode::computePlanSpinningAim()
   debug_msg_.plan_yaw_error = gimbal_point.origin_yaw - gimbal_point.yaw;
   debug_msg_.plan_pitch_error = gimbal_point.origin_pitch - gimbal_point.pitch;
 
-  // I
-  double lxx = 0.017464;
-  double kI = 0.741; // N.m/A
 
-  double yaw_torque = lxx * gimbal_point.yaw_ddot;
-  // double pitch_torque = lxx * gimbal_point.pitch_ddot;
+  const double yaw_motor_torque = plan_params_.yaw_motor_torque_constant * gimbal_point.yaw_ddot;
+  const double pitch_motor_torque = plan_params_.pitch_motor_torque_constant * gimbal_point.pitch_ddot;
 
-  result.aim_yaw_motor_current = yaw_torque / kI;
+  result.aim_yaw_motor_current = yaw_motor_torque / plan_params_.yaw_motor_torque_constant;
+  result.aim_pitch_motor_current = pitch_motor_torque / plan_params_.pitch_motor_torque_constant;
   debug_msg_.plan_yaw_current = result.aim_yaw_motor_current;
+  debug_msg_.plan_pitch_current = result.aim_pitch_motor_current;
 
   return result;
 }
@@ -291,6 +290,8 @@ void FireControlNode::updateTargetFromSpinningModel_MPC(FireControlNode::SpinRes
   }
   send_packet.yaw_dot = static_cast<float>(spinning_target.aim_yaw_dot);
   send_packet.yaw_motor_current = static_cast<float>(spinning_target.aim_yaw_motor_current);
+  send_packet.pitch_dot = static_cast<float>(spinning_target.aim_pitch_dot);
+  send_packet.pitch_motor_current = static_cast<float>(spinning_target.aim_pitch_motor_current);
 }
 
 

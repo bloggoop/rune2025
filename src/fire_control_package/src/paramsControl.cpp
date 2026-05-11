@@ -55,6 +55,10 @@ FireControlNode::updateParams()
   plan_params_.plan_dt                    = this->get_parameter("plan_dt").as_double();
   plan_params_.open_fire_cost            = this->get_parameter("open_fire_cost").as_double();
   plan_params_.cease_fire_cost           = this->get_parameter("cease_fire_cost").as_double();
+  plan_params_.yaw_rotational_inertia     = this->get_parameter("yaw_rotational_inertia").as_double();
+  plan_params_.pitch_rotational_inertia   = this->get_parameter("pitch_rotational_inertia").as_double();
+  plan_params_.yaw_motor_torque_constant  = this->get_parameter("yaw_motor_torque_constant").as_double();
+  plan_params_.pitch_motor_torque_constant = this->get_parameter("pitch_motor_torque_constant").as_double();
 }
 
 void
@@ -111,7 +115,11 @@ FireControlNode::declareParams()
       {"plan_horizon",               P(60)},
       {"plan_dt",                    P(0.005)},
       {"open_fire_cost",             P(0.05)},
-      {"cease_fire_cost",            P(0.05)}
+      {"cease_fire_cost",            P(0.05)},
+      {"yaw_rotational_inertia",     P(0.017464)},
+      {"pitch_rotational_inertia",   P(0.017464)},
+      {"yaw_motor_torque_constant",  P(0.741)},
+      {"pitch_motor_torque_constant",P(0.741)}
     };
 
     declare_parameters("", params);

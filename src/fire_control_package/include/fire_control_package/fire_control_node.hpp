@@ -336,6 +336,10 @@ class FireControlNode : public rclcpp::Node
     double plan_dt = 0.005;
     double open_fire_cost = 0.05;
     double cease_fire_cost = 0.05;
+    double yaw_rotational_inertia = 0.017464;
+    double pitch_rotational_inertia = 0.017464;
+    double yaw_motor_torque_constant = 0.741;
+    double pitch_motor_torque_constant = 0.741;
   };
 
   struct ArmorInfo
