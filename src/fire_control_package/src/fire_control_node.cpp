@@ -538,7 +538,7 @@ void FireControlNode::controlGimbalCallback()
       case TrackerModelType::SPINNING_MODEL:
         if (shoot_params_.is_use_trajectory_plan)
         {
-          this->updateTargetFromSpinningModel_MPC(spinning_target, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
+          this->updateTargetFromSpinningModel_Plan(spinning_target_MPC, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
         }
         else
         {

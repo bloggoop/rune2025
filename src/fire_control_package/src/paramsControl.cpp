@@ -47,17 +47,18 @@ FireControlNode::updateParams()
   shoot_params_.speed_threshold_down       = this->get_parameter("speed_threshold_down").as_double();
   bullet_solve_ = std::make_shared<BulletSolveType>(bullet_params);
   
-  shoot_params_.is_use_trajectory_plan     = this->get_parameter("is_use_trajectory_plan").as_bool();
-  plan_params_.yaw_ddot_limit             = this->get_parameter("yaw_ddot_limit").as_double();
-  plan_params_.pitch_ddot_limit           = this->get_parameter("pitch_ddot_limit").as_double();
-  plan_params_.plan_horizon               = this->get_parameter("plan_horizon").as_int();
-  plan_params_.plan_dt                    = this->get_parameter("plan_dt").as_double();
-  plan_params_.open_fire_cost            = this->get_parameter("open_fire_cost").as_double();
-  plan_params_.cease_fire_cost           = this->get_parameter("cease_fire_cost").as_double();
-  plan_params_.yaw_rotational_inertia     = this->get_parameter("yaw_rotational_inertia").as_double();
-  plan_params_.pitch_rotational_inertia   = this->get_parameter("pitch_rotational_inertia").as_double();
-  plan_params_.yaw_motor_torque_constant  = this->get_parameter("yaw_motor_torque_constant").as_double();
-  plan_params_.pitch_motor_torque_constant = this->get_parameter("pitch_motor_torque_constant").as_double();
+  shoot_params_.is_use_trajectory_plan       = this->get_parameter("is_use_trajectory_plan").as_bool();
+  shoot_params_.is_use_friction_compensation = this->get_parameter("is_use_trajectory_plan").as_bool();
+  plan_params_.yaw_ddot_limit                = this->get_parameter("yaw_ddot_limit").as_double();
+  plan_params_.pitch_ddot_limit              = this->get_parameter("pitch_ddot_limit").as_double();
+  plan_params_.plan_horizon                  = this->get_parameter("plan_horizon").as_int();
+  plan_params_.plan_dt                       = this->get_parameter("plan_dt").as_double();
+  plan_params_.open_fire_cost                = this->get_parameter("open_fire_cost").as_double();
+  plan_params_.cease_fire_cost               = this->get_parameter("cease_fire_cost").as_double();
+  plan_params_.yaw_rotational_inertia        = this->get_parameter("yaw_rotational_inertia").as_double();
+  plan_params_.pitch_rotational_inertia      = this->get_parameter("pitch_rotational_inertia").as_double();
+  plan_params_.yaw_motor_torque_constant     = this->get_parameter("yaw_motor_torque_constant").as_double();
+  plan_params_.pitch_motor_torque_constant   = this->get_parameter("pitch_motor_torque_constant").as_double();
 }
 
 void
@@ -69,55 +70,56 @@ FireControlNode::declareParams()
     using P = rclcpp::ParameterValue;
 
     const ParamsMap params{
-      {"bullet_v",                   P(23.0)},
-      {"bullet_m",                   P(0.0032)},
-      {"bullet_r",                   P(0.0085)},
-      {"g",                          P(9.8)},
-      {"rho",                        P(1.225)},
-      {"mu",                         P(0.47)},
-      {"autoaim_mode",               P("normal")},
-      {"is_new_or_old",              P{true}},
-      {"enemy_sentry_invincible",    P(true)},
-      {"allow_attack_outpost",       P(true)},
-      {"allow_attack_engineer",      P(true)},
-      {"lock_mode",                  P(0)},
-      {"min_switch_time",            P(5.0e-3)},
-      {"low_shoot_freq",             P(16)},
-      {"mid_shoot_freq",             P(20)},
-      {"max_shoot_freq",             P(28)},
-      {"max_bullet_flight_time",     P(0.5)},
-      {"safe_bullet_flight_time",    P(0.12)},
-      {"far_bullet_flight_time",     P(0.35)},
-      {"shoot_delay_time",           P(0.075)},
-      {"serial_delay_time",          P(0.001)},
-      {"gimbal_follow_target",       P(true)},
+      {"bullet_v",                      P(23.0)},
+      {"bullet_m",                      P(0.0032)},
+      {"bullet_r",                      P(0.0085)},
+      {"g",                             P(9.8)},
+      {"rho",                           P(1.225)},
+      {"mu",                            P(0.47)},
+      {"autoaim_mode",                  P("normal")},
+      {"is_new_or_old",                 P{true}},
+      {"enemy_sentry_invincible",       P(true)},
+      {"allow_attack_outpost",          P(true)},
+      {"allow_attack_engineer",         P(true)},
+      {"lock_mode",                     P(0)},
+      {"min_switch_time",               P(5.0e-3)},
+      {"low_shoot_freq",                P(16)},
+      {"mid_shoot_freq",                P(20)},
+      {"max_shoot_freq",                P(28)},
+      {"max_bullet_flight_time",        P(0.5)},
+      {"safe_bullet_flight_time",       P(0.12)},
+      {"far_bullet_flight_time",        P(0.35)},
+      {"shoot_delay_time",              P(0.075)},
+      {"serial_delay_time",             P(0.001)},
+      {"gimbal_follow_target",          P(true)},
       {"spinning_speed_threshold_up",   P(11.0)},
-      {"spinning_speed_threshold_down",   P(9.0)},
-      {"keep_look_time",             P(0.5)},
-      {"yaw_allow_ratio",            P(1.2)},
-      {"pitch_allow_ratio",          P(3.0)},
-      {"yaw_offset",                 P(0.0)},
-      {"pitch_offset",               P(0.0)},
-      {"target_valid_for_fire_time", P(2.0)},
-      {"max_tracker_dist",           P(7.0)},
-      {"hight_shoot_dist",           P(5.0)},
-      {"change_threshold_up",        P{4}},
-      {"change_threshold_down",      P{1}},
-      {"speed_four_or_two_up",       P(3.1*M_PI)},
-      {"speed_four_or_two_down",     P(3.0*M_PI)},
-      {"speed_threshold_up",         P(2.094)},
-      {"speed_threshold_down",       P(1.047)},
-      {"is_use_trajectory_plan",     P(true)},
-      {"yaw_ddot_limit",             P(110.0)},
-      {"pitch_ddot_limit",           P(50.0)},
-      {"plan_horizon",               P(60)},
-      {"plan_dt",                    P(0.005)},
-      {"open_fire_cost",             P(0.05)},
-      {"cease_fire_cost",            P(0.05)},
-      {"yaw_rotational_inertia",     P(0.017464)},
-      {"pitch_rotational_inertia",   P(0.017464)},
-      {"yaw_motor_torque_constant",  P(0.741)},
-      {"pitch_motor_torque_constant",P(0.741)}
+      {"spinning_speed_threshold_down", P(9.0)},
+      {"keep_look_time",                P(0.5)},
+      {"yaw_allow_ratio",               P(1.2)},
+      {"pitch_allow_ratio",             P(3.0)},
+      {"yaw_offset",                    P(0.0)},
+      {"pitch_offset",                  P(0.0)},
+      {"target_valid_for_fire_time",    P(2.0)},
+      {"max_tracker_dist",              P(7.0)},
+      {"hight_shoot_dist",              P(5.0)},
+      {"change_threshold_up",           P{4}},
+      {"change_threshold_down",         P{1}},
+      {"speed_four_or_two_up",          P(3.1*M_PI)},
+      {"speed_four_or_two_down",        P(3.0*M_PI)},
+      {"speed_threshold_up",            P(2.094)},
+      {"speed_threshold_down",          P(1.047)},
+      {"is_use_trajectory_plan",        P(true)},
+      {"is_use_friction_compensation",  P(false)},
+      {"yaw_ddot_limit",                P(110.0)},
+      {"pitch_ddot_limit",              P(50.0)},
+      {"plan_horizon",                  P(60)},
+      {"plan_dt",                       P(0.005)},
+      {"open_fire_cost",                P(0.05)},
+      {"cease_fire_cost",               P(0.05)},
+      {"yaw_rotational_inertia",        P(0.017464)},
+      {"pitch_rotational_inertia",      P(0.017464)},
+      {"yaw_motor_torque_constant",     P(0.741)},
+      {"pitch_motor_torque_constant",   P(0.741)}
     };
 
     declare_parameters("", params);

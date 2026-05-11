@@ -314,7 +314,8 @@ class FireControlNode : public rclcpp::Node
     //关火准备时间
     double stop_fire_time = 0.06;
     // 轨迹规划
-    bool is_use_trajectory_plan = false;
+    bool is_use_trajectory_plan = true;
+    bool is_use_friction_compensation = false;
 
     double max_tracker_dist = 7.0;
     double hight_shoot_dist = 5.0;
@@ -479,7 +480,8 @@ private:
   void doUnitPlan(const rm_msg::TrackedSpinningUnit& spinning_unit, std::vector<GimbalTrajPoint>& traj_points, std::vector<GimbalTrajPoint>& last_traj_points);
   ArmorInfo getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip, int armor_count);
   SpinResultUnit computePlanSpinningAim();
-  void updateTargetFromSpinningModel_MPC(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command);
+  double yawFrictionCompensation(double yaw_dot);
+  void updateTargetFromSpinningModel_Plan(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command);
   GimbalTrajPoint interpolateTrajPoint(const rclcpp::Time& query_time, std::size_t traj_index) const
   {
     if (traj_index >= gimbal_traj_points_.size()) {
