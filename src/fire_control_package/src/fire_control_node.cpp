@@ -528,8 +528,11 @@ void FireControlNode::controlGimbalCallback()
   drivers_interfaces::msg::SerialData serial_data;
   
   autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
+
+  const bool is_autoaim_mode = (autoaim_mode_ == "autoaim" || autoaim_mode_ == "normal");
+  const bool is_rune_mode = (autoaim_mode_ == "small" || autoaim_mode_ == "big");
  
-  if (autoaim_mode_ == "normal" || autoaim_mode_ == "autoaim")
+  if (is_autoaim_mode)
   {
     rune_target_status_.is_tracked =false;
 
@@ -565,7 +568,7 @@ void FireControlNode::controlGimbalCallback()
         return;
     }
   }
-  else if (autoaim_mode_ == "small" || autoaim_mode_ == "big")
+  else if (is_rune_mode)
   {
     fire_command = FireCommand::CEASE_FIRE;
 
@@ -646,40 +649,11 @@ void FireControlNode::controlGimbalCallback()
       target_gimbal_orientation.yaw, target_gimbal_orientation.pitch);
     return;
   }
-  {  // 给移动一个限幅
-    const auto [roll, pitch, yaw] = target_gimbal_orientation;
-    Eigen::Vector2d tgYaw(cos(yaw), sin(yaw)), tgPitch(cos(pitch), sin(pitch));
-    Eigen::Vector2d nwYaw(cos(now_gimbal_orientation.yaw), sin(now_gimbal_orientation.yaw));
-    Eigen::Vector2d nwPitch(cos(now_gimbal_orientation.pitch), sin(now_gimbal_orientation.pitch));
-    double yawdif = acos(tgYaw.dot(nwYaw));
-    double pitchdif = acos(tgPitch.dot(nwPitch));
-    if (nwYaw.x() * tgYaw.y() - nwYaw.y() * tgYaw.x() < 0) yawdif = -yawdif;
-    if (nwPitch.x() * tgPitch.y() - nwPitch.y() * tgPitch.x() < 0) pitchdif = -pitchdif;
 
-    if (abs(yawdif) > deg2rad(60) || abs(pitchdif) > deg2rad(30))
-    {
-      target_gimbal_orientation = now_gimbal_orientation;
-    }
-    else
-    {
-      yawdif = std::clamp(yawdif, deg2rad(-16.), deg2rad(16.));
-      pitchdif = std::clamp(pitchdif, deg2rad(-11.), deg2rad(11.));
-      target_gimbal_orientation.yaw = now_gimbal_orientation.yaw + yawdif;
-      target_gimbal_orientation.pitch = now_gimbal_orientation.pitch + pitchdif;
-      {
-        auto& yaw = target_gimbal_orientation.yaw;
-        if (M_PI < yaw) yaw -= 2 * M_PI;
-        if (-M_PI > yaw) yaw += 2 * M_PI;
-        auto& pitch = target_gimbal_orientation.pitch;
-        if (M_PI < pitch) pitch -= 2 * M_PI;
-        if (-M_PI > pitch) pitch += 2 * M_PI;
-      }
-    }
-  }
   if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {
-    if(is_invincible[(id_lock_ < 5) ? id_lock_ : (id_lock_-1)])
-        fire_command = FireCommand::CEASE_FIRE;
+    if (is_invincible[(id_lock_ < 5) ? id_lock_ : (id_lock_-1)])
+      fire_command = FireCommand::CEASE_FIRE;
   }
   send_packet.allow_shoot = (fire_command == FireCommand::OPEN_FIRE) ? 1U : 0U;
 
@@ -1217,7 +1191,9 @@ void FireControlNode::updateTargetFromCVModel(const FireControlNode::LinearResul
       {
         send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
       }
-       send_packet.yaw_dot = static_cast<float>(linear_target.speed);
+      
+      // Linear mode 前馈不合理
+      // send_packet.yaw_dot = static_cast<float>(linear_target.speed);
 }
 
 void FireControlNode::updateTargetFromSpinningModel(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command)
@@ -1225,7 +1201,7 @@ void FireControlNode::updateTargetFromSpinningModel(FireControlNode::SpinResultU
   if(std::abs(spinning_target.hit_state.dtheta) > (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))
   {
     shoot_params_.gimbal_follow_target = false;
-    spinning_target.aim_yaw_dot =0.0;
+    spinning_target.aim_yaw_dot = 0.0;
   }
   else
   {
