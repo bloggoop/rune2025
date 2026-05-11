@@ -250,21 +250,86 @@ void PredictionNode::fanbladeCallback(
 
   predictor_ceres_->update((*angle_buffer_), (*time_buffer_));
 
-  const auto horizontal_dist = std::sqrt(
-    fanblade_center_odom.x() * fanblade_center_odom.x() +
-    fanblade_center_odom.y() * fanblade_center_odom.y());
 
-  const auto target_Rune_p =
-    rm::BulletSolve<double>::Point2D{
-      horizontal_dist,
-      fanblade_center_odom.z()
-    };
+  constexpr int max_iter = 10;
+  constexpr double fly_time_eps = 1e-4;
 
-  const auto calcresult_Rune = rune_bullet_solve_->calcTheta(target_Rune_p);
-  bullet_fly_time_ = calcresult_Rune->bullet_flight_time.count();
-  bullet_fly_time_ = bullet_fly_time_ + predict_params_->time_offset_;
-  RCLCPP_INFO(this->get_logger(),"flytime= %1f",bullet_fly_time_);
-  double pitch = calcresult_Rune->theta;
+  double pitch = 0.0;
+
+  const double rune_radius = predict_params_->rune_radius_;
+
+  Eigen::Vector3d rune_center_odom;
+  rune_center_odom.x() = fanblade_center_odom.x() - rune_radius * std::cos(now_angle_);
+  rune_center_odom.y() = fanblade_center_odom.y() - rune_radius * std::sin(now_angle_);
+  rune_center_odom.z() = fanblade_center_odom.z();
+
+  const double omega = predictor_ceres_->getOmega();
+
+  double bullet_flight_time_raw = bullet_fly_time_;
+  if (bullet_flight_time_raw < 1e-4)
+  {
+    bullet_flight_time_raw = 0.10;
+  }
+
+  Eigen::Vector3d hit_point_odom = fanblade_center_odom;
+
+  for (int iter = 0; iter < max_iter; ++iter)
+  {
+    const double last_bullet_flight_time_raw = bullet_flight_time_raw;
+
+    const double predict_time =
+      last_bullet_flight_time_raw +
+      predict_params_->time_offset_;
+
+    const double predict_angle =
+      now_angle_ + omega * predict_time + predict_params_->pre_angle_offset_;
+
+    hit_point_odom.x() =
+      rune_center_odom.x() + rune_radius * std::cos(predict_angle);
+
+    hit_point_odom.y() =
+      rune_center_odom.y() + rune_radius * std::sin(predict_angle);
+
+    hit_point_odom.z() =
+      rune_center_odom.z();
+
+    const double horizontal_dist = std::sqrt(
+      hit_point_odom.x() * hit_point_odom.x() +
+      hit_point_odom.y() * hit_point_odom.y());
+
+    const auto target_Rune_p =
+      rm::BulletSolve<double>::Point2D{
+        horizontal_dist,
+        hit_point_odom.z()
+      };
+
+    const auto calcresult_Rune = rune_bullet_solve_->calcTheta(target_Rune_p);
+
+    if (!calcresult_Rune)
+    {
+      RCLCPP_WARN(
+        this->get_logger(),
+        "[RuneBullet] calcTheta failed, iter = %d, dist = %.4f, z = %.4f",
+        iter,
+        horizontal_dist,
+        hit_point_odom.z());
+
+      return;
+    }
+
+    bullet_flight_time_raw = calcresult_Rune->bullet_flight_time.count();
+    float pitch = calcresult_Rune->theta;
+
+    const double fly_time_diff =
+      std::abs(bullet_flight_time_raw - last_bullet_flight_time_raw);
+
+    if (fly_time_diff < fly_time_eps)
+    {
+      break;
+    }
+  }
+
+  bullet_fly_time_ = bullet_flight_time_raw + predict_params_->time_offset_;
 
   try
   {
@@ -381,7 +446,8 @@ void PredictionNode::fanbladeCallback(
   target_msg.pose.position.x = target_pose_cameraframe(0);
   target_msg.pose.position.y = target_pose_cameraframe(1);
   target_msg.pose.position.z = target_pose_cameraframe(2);
-
+  target_msg.yaw=std::atan2(fanblade_center_odom.y(),fanblade_center_odom.x());
+  target_msg.pitch= pitch;
   std_msgs::msg::Float64 allow_shoot;
   allow_shoot.data = (allow_shoot_ == true) ? 1.0 : 0.0;
   if (allow_shoot_) {

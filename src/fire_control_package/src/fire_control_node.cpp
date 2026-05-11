@@ -12,8 +12,6 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
 
   getyawstart_time = now_time;
   last_rune_fire_time_ = now_time - rclcpp::Duration::from_seconds(10.0);
-  last_rune_track_time_ = now_time;
-  rune_track_start_time_ = this->now();
   
   declareParams();
   updateParams();
@@ -49,8 +47,8 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
       std::placeholders::_1));
   
   sub_tracker_rune_units_ =
-    this->create_subscription<rm_msg::TrackedRune>(
-      "/rune/tracker/target",
+    this->create_subscription<rune_sys_interfaces::msg::Target>(
+      "/rune/predict/target",
       rclcpp::SensorDataQoS(),
       std::bind(&FireControlNode::tracked_rune_unitsCallback,
       this,
@@ -480,25 +478,12 @@ FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
   
   RuneResultUnit result;
 
-  result.hit_state = rune_target_status_.target_state;
+  // result.hit_state = rune_target_status_.target_state;
   result.observe_stamp = rune_target_status_.header.stamp;
   result.rune_type = autoaim_mode_;
 
-  result.aim_yaw = std::atan2(result.hit_state.y, result.hit_state.x);
-
-  
-  const auto& s = result.hit_state;
-  const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
-  {
-    debug_msg_.rune_distance = horizontal_dist;
-  }
-  RCLCPP_INFO(this->get_logger(), "%lf, %lf", horizontal_dist, s.z);
-  const auto target_p_rune = BulletSolveType::Point2D{horizontal_dist, s.z};
-  const auto calcresult_rune = bullet_solve_->calcTheta(target_p_rune);
-  if (!calcresult_rune) {
-    RCLCPP_INFO(this->get_logger(), "calc err");
-  }
-  result.aim_pitch = calcresult_rune->theta;
+  result.aim_yaw = rune_target_status_.yaw;
+  result.aim_pitch = rune_target_status_.pitch;
   result.is_ok = true;
 
   return result;
@@ -575,55 +560,46 @@ void FireControlNode::controlGimbalCallback()
     const double rune_yaw_offset = 0.0;
     const double rune_pitch_offset = 0.0;
 
-    if (rune_target_status_.is_tracked)
+    const auto rune_target = computeRuneAim();
+
+    if (rune_target.is_ok)
     {
-      const auto rune_target = computeRuneAim();
+      target_gimbal_orientation.yaw =
+        rune_target.aim_yaw + deg2rad(rune_yaw_offset);
+      target_gimbal_orientation.pitch =
+        rune_target.aim_pitch + deg2rad(rune_pitch_offset);
 
-      if (rune_target.is_ok)
+      target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+      target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+
+      const bool is_gimbal_orientation_in_allowable_range =
+        isGimbalOrientationInAllowableRange(
+          target_gimbal_orientation,
+          now_gimbal_orientation,
+          EulerAngle{0.0, deg2rad(1.5), deg2rad(1.5)}
+        );
+
+      const bool can_fire_again =
+        (this->now() - last_rune_fire_time_).seconds() >= 0.8;//save bullet
+
+      const bool track_over =
+        (this->now() - rune_track_start_time_).seconds() >= 0.15;
+
+      if (is_gimbal_orientation_in_allowable_range && can_fire_again && track_over)
       {
-        target_gimbal_orientation.yaw =
-          rune_target.aim_yaw + deg2rad(rune_yaw_offset);
-        target_gimbal_orientation.pitch =
-          rune_target.aim_pitch + deg2rad(rune_pitch_offset);
-
-        target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-        target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
-
-        const bool is_gimbal_orientation_in_allowable_range =
-          isGimbalOrientationInAllowableRange(
-            target_gimbal_orientation,
-            now_gimbal_orientation,
-            EulerAngle{0.0, deg2rad(1.5), deg2rad(1.5)}
-          );
-
-        const bool can_fire_again =
-          (this->now() - last_rune_fire_time_).seconds() >= 0.8;//save bullet
-
-        const bool track_over =
-          (this->now() - rune_track_start_time_).seconds() >= 0.15;
-
-        if (is_gimbal_orientation_in_allowable_range && can_fire_again && track_over)
-        {
-          fire_command = FireCommand::OPEN_FIRE;
-          last_rune_fire_time_ = this->now();
+        fire_command = FireCommand::OPEN_FIRE;
+        last_rune_fire_time_ = this->now();
         }
-      }
-      else
-      {
-        RCLCPP_WARN_THROTTLE(
-          this->get_logger(), *this->get_clock(), 500,
-          "Rune aim computation failed.");
-      }
     }
     else
     {
-    rune_track_start_time_ = this->now();
-    fire_command = FireCommand::CEASE_FIRE;
+      rune_track_start_time_ = this->now();
+      fire_command = FireCommand::CEASE_FIRE;
 
-    send_packet.yaw_dot = 0.0;
+      send_packet.yaw_dot = 0.0;
 
-    target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-    target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+      target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+      target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
   }
   }
   else
@@ -976,7 +952,7 @@ void FireControlNode::tracked_linear_unitsCallback(
   }
   linear_target_status_ = *tracked_units;
 }
-void FireControlNode::tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units)
+void FireControlNode::tracked_rune_unitsCallback(const rune_sys_interfaces::msg::Target::ConstSharedPtr& rune_units)
 {
   rune_target_status_ = *rune_units;
 }
