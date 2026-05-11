@@ -86,13 +86,13 @@ recognition_node = ComposableNode(
     extra_arguments=[{'use_intra_process_comms': True}]
 )
 
-rune_node = ComposableNode(
-    package='rune',
-    plugin='rune::TransformNode',
-    name='transform_node',
-    namespace='rune',
-    extra_arguments=[{'use_intra_process_comms': False}]
-)
+# rune_node = ComposableNode(
+#     package='rune',
+#     plugin='rune::TransformNode',
+#     name='transform_node',
+#     namespace='rune',
+#     extra_arguments=[{'use_intra_process_comms': False}]
+# )
 
 CV_Model_node = ComposableNode(
     package='tracker',
@@ -126,22 +126,22 @@ OutpostSpin_Model_node = ComposableNode(
     extra_arguments=[{'use_intra_process_comms': False}]
 )
 
-test_node = ComposableNode(
-    package = 'rune',
-    plugin = 'rune::TestNode',
-    name = 'TestNode',
-    namespace = 'rune',
-    extra_arguments=[{'use_intra_process_comms': True}]
-)
+# test_node = ComposableNode(
+#     package = 'rune',
+#     plugin = 'rune::TestNode',
+#     name = 'TestNode',
+#     namespace = 'rune',
+#     extra_arguments=[{'use_intra_process_comms': True}]
+# )
 
-rune_OpenVINO_node = ComposableNode(
-    package = 'rune',
-    plugin = 'rune::OpenVINO_node',
-    name = 'OpenVINO_node',
-    namespace = 'rune',
-    parameters = [openvino_config],
-    extra_arguments=[{'use_intra_process_comms': True}]
-)
+# rune_OpenVINO_node = ComposableNode(
+#     package = 'rune',
+#     plugin = 'rune::OpenVINO_node',
+#     name = 'OpenVINO_node',
+#     namespace = 'rune',
+#     parameters = [openvino_config],
+#     extra_arguments=[{'use_intra_process_comms': True}]
+# )
 
 # rune_recognition_node = ComposableNode(
 #     package='rune',
@@ -152,22 +152,23 @@ rune_OpenVINO_node = ComposableNode(
 #     extra_arguments=[{'use_intra_process_comms': True}]
 # )
 
-rune_tracker_node = ComposableNode(
-    package='rune',
-    plugin='rune::TrackerNode',
-    name='tracker_node',
-    namespace='rune',
-    parameters=[rune_tracker_config],
-    extra_arguments=[{'use_intra_process_comms': True}]
-)
+# rune_tracker_node = ComposableNode(
+#     package='rune',
+#     plugin='rune::TrackerNode',
+#     name='tracker_node',
+#     namespace='rune',
+#     parameters=[rune_tracker_config],
+#     extra_arguments=[{'use_intra_process_comms': True}]
+# )
 
-rune_prediction_node = ComposableNode(
-    package='rune',
-    plugin='rune::PredictionNode',
-    name='prediction_node',
-    namespace='rune',
-    extra_arguments=[{'use_intra_process_comms': True}]
-)
+# rune_prediction_node = ComposableNode(
+#     package='rune',
+#     plugin='rune::PredictionNode',
+#     name='prediction_node',
+#     namespace='rune',
+#     parameters=[rune_predict_config],
+#     extra_arguments=[{'use_intra_process_comms': True}]
+# )
 
 left_recognition = ComposableNode(
     package='recognition_package',

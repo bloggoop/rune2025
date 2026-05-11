@@ -21,3 +21,5 @@ rune_tracker_config = os.path.join(
 )
 openvino_config = os.path.join(
     get_package_share_directory('rune'), 'config', 'OpenVINO_rune.yaml')
+rune_predict_config= os.path.join(
+    get_package_share_directory('rune'), 'config', 'predict_config.yaml')

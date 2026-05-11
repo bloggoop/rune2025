@@ -27,7 +27,7 @@ def generate_launch_description():
         executable='static_transform_publisher',
         name='gimbal_to_VT',
         arguments=['--frame-id', 'gimbal_frame', '--child-frame-id', 'VT_frame',
-                   '--x', '0.0', '--y', '0.0', '--z', '0.0',
+                   '--x', '0.151', '--y', '0.0', '--z', '0.051',
                    '--roll', '0.0', '--pitch', '0.0', '--yaw', '0.0']
     )
 
