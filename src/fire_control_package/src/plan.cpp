@@ -316,7 +316,7 @@ FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& pla
           horizontal_center_dist,
           fire_state.z1,
           0,
-          shoot_params_.bullet_speed,
+          bullet_params.bullet_v,
           bullet_flight_time
         );
       }
@@ -331,7 +331,7 @@ FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& pla
         horizontal_center_dist,
         fire_state.z1,
         0,
-        shoot_params_.bullet_speed,
+        bullet_params.bullet_v,
         bullet_flight_time
       );
     }
@@ -370,7 +370,7 @@ FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& pla
           if(not calcresult_spin_1)
           {
             ainfo.aim_pitch = bullet_solve_->bulletCompensation(
-              horizontal_dist, aim_position.z(), hs.center_dz, shoot_params_.bullet_speed, ainfo.armor_bullet_flight_time);
+              horizontal_dist, aim_position.z(), hs.center_dz, bullet_params.bullet_v, ainfo.armor_bullet_flight_time);
           }
           else
           {
@@ -381,7 +381,7 @@ FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& pla
         else
         {
           ainfo.aim_pitch = bullet_solve_->bulletCompensation(
-            horizontal_dist, aim_position.z(), hs.center_dz, shoot_params_.bullet_speed, ainfo.armor_bullet_flight_time);
+            horizontal_dist, aim_position.z(), hs.center_dz, bullet_params.bullet_v, ainfo.armor_bullet_flight_time);
         }
       }
       

@@ -33,7 +33,6 @@ FireControlNode::updateParams()
   shoot_params_.keep_look_time             = this->get_parameter("keep_look_time").as_double();
   shoot_params_.yaw_allow_ratio            = this->get_parameter("yaw_allow_ratio").as_double();
   shoot_params_.pitch_allow_ratio          = this->get_parameter("pitch_allow_ratio").as_double();
-  shoot_params_.bullet_speed               = this->get_parameter("bullet_speed").as_double();
   shoot_params_.yaw_offset                 = this->get_parameter("yaw_offset").as_double();
   shoot_params_.pitch_offset               = this->get_parameter("pitch_offset").as_double();
   shoot_params_.target_valid_for_fire_time = this->get_parameter("target_valid_for_fire_time").as_double();
@@ -97,7 +96,6 @@ FireControlNode::declareParams()
       {"keep_look_time",             P(0.5)},
       {"yaw_allow_ratio",            P(1.2)},
       {"pitch_allow_ratio",          P(3.0)},
-      {"bullet_speed",               P(25.0)},
       {"yaw_offset",                 P(0.0)},
       {"pitch_offset",               P(0.0)},
       {"target_valid_for_fire_time", P(2.0)},

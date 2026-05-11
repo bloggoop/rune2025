@@ -303,7 +303,6 @@ class FireControlNode : public rclcpp::Node
     double yaw_allow_ratio = 1.2;
     // 火控, 可接受的pitch偏差百分比
     double pitch_allow_ratio = 3.0;
-    double bullet_speed = 28.0;
     // 调整弹道
     double yaw_offset = -0.3;
     // 调整弹道

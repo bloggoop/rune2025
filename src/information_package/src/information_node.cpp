@@ -52,6 +52,10 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
     this->create_publisher<autoaim_sys_interfaces::msg::InvincibleState>("/information/invincible_state", rclcpp::SensorDataQoS());
   debug_dt_ =
     this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
+  debug_speed_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
+  debug_heat_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
 }
 
 void InformationNode::receiveCallback(

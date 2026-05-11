@@ -165,7 +165,7 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
           horizontal_dist,
           s.z,
           0,
-          shoot_params_.bullet_speed,
+          bullet_params.bullet_v,
           result.bullet_flight_time);
       }
       else
@@ -180,7 +180,7 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
         horizontal_dist,
         s.z,
         0,
-        shoot_params_.bullet_speed,
+        bullet_params.bullet_v,
         result.bullet_flight_time);
     }
   }
@@ -240,7 +240,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
         horizontal_center_dist,
         fire_state.z1,
         0,
-        shoot_params_.bullet_speed,
+        bullet_params.bullet_v,
         result.bullet_flight_time);
       }
       else
@@ -254,7 +254,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
         horizontal_center_dist,
         fire_state.z1,
         0,
-        shoot_params_.bullet_speed,
+        bullet_params.bullet_v,
         result.bullet_flight_time);
     }
   }
@@ -401,7 +401,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       if(not calcresult_spin_1)
       {
         result.aim_pitch = bullet_solve_->bulletCompensation(
-          horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
+          horizontal_dist, aim_position.z(), s.center_dz, bullet_params.bullet_v, result.bullet_flight_time);
       }
       else
       {
@@ -412,7 +412,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     else
     {
       result.aim_pitch = bullet_solve_->bulletCompensation(
-        horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
+        horizontal_dist, aim_position.z(), s.center_dz, bullet_params.bullet_v, result.bullet_flight_time);
     }
   }
   // debug
