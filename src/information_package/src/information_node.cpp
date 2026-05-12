@@ -37,6 +37,8 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
     std::make_shared<AsyncParametersClientModify>(this, "/rune/prediction_node");
   camera_param_client_modify_ =
     std::make_shared<AsyncParametersClientModify>(this, "camera_frame");
+  simulation_param_client_modify_ =
+    std::make_shared<AsyncParametersClientModify>(this, "Sim");
   
   if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {

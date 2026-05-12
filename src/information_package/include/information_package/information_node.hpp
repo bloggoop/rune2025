@@ -190,6 +190,7 @@ private:
   void HandleUploadCMD_4(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   void HandleUploadCMD_5(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   void HandleUploadCMD_6(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+  void HandleUploadCMD_10(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
 
   using HandleFunction = std::function<void(const rclcpp::Time&, const std::vector<uint8_t>&)>;
   const std::unordered_map<uint8_t, HandleFunction> handle_packet_ = {
@@ -220,6 +221,7 @@ private:
   AsyncParametersClientModify::SharedPtr fc_param_client_modify_;
   AsyncParametersClientModify::SharedPtr rune_pre_param_client_modify_;
   AsyncParametersClientModify::SharedPtr camera_param_client_modify_;
+  AsyncParametersClientModify::SharedPtr simulation_param_client_modify_;
 
   AsyncParametersClientModify::SharedPtr back_reco_param_client_modify_;
   AsyncParametersClientModify::SharedPtr left_reco_param_client_modify_;
