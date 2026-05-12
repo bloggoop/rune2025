@@ -152,8 +152,8 @@ namespace rune
     /* 修正后的时间缓冲，单位为 ms */
     std::shared_ptr<TimeBuffer> time_buffer_ = std::make_shared<TimeBuffer>(BUFFER_LENGTH, 0.0);
 
-    rm::NewBulletSolve<double>::BulletSolveParams rune_bullet_params_ = rm::NewBulletSolve<double>::BulletSolveParams();
-    std::shared_ptr<rm::NewBulletSolve<double, true, false>> rune_bullet_solve_;
+    rm::BulletSolve<double>::BulletSolveParams rune_bullet_params_ = rm::BulletSolve<double>::BulletSolveParams();
+    std::shared_ptr<rm::BulletSolve<double>> rune_bullet_solve_;
 
     std::shared_ptr<PreParams> predict_params_ = std::make_shared<PreParams>(); 
     std::unique_ptr<rune::PredictorCeres<BUFFER_LENGTH>> predictor_ceres_ =

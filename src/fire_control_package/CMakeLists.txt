@@ -21,6 +21,9 @@ ament_auto_add_library(fire_control_node SHARED
         DIRECTORY src)
 target_include_directories(fire_control_node PUBLIC ${Eigen3_INCLUDE_DIR})
 
+add_subdirectory(3rdparty/TinyMPC)
+target_link_libraries(fire_control_node tinympcstatic)
+
 rclcpp_components_register_node(fire_control_node
         PLUGIN rm::FireControlNode
         EXECUTABLE fire_control_module

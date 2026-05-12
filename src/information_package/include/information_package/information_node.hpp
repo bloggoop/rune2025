@@ -226,6 +226,8 @@ private:
   AsyncParametersClientModify::SharedPtr right_reco_param_client_modify_;
   // Debug
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_dt_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_speed_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_heat_;
 
 public:
   explicit InformationNode(const rclcpp::NodeOptions& options);

@@ -12,15 +12,15 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
 
   getyawstart_time = now_time;
   last_rune_fire_time_ = now_time - rclcpp::Duration::from_seconds(10.0);
-  last_rune_track_time_ = now_time;
-  rune_track_start_time_ = this->now();
   
   declareParams();
   updateParams();
   checkParams();
   
-  new_bullet_solve_ = std::make_shared<rm::NewBulletSolve<double, true, false>>(bullet_params);
-  bullet_solve_ = std::make_shared<BulletSolve>();
+  bullet_solve_ = std::make_shared<BulletSolveType>(bullet_params);
+
+  yaw_planner_ = std::make_unique<Planner>(plan_params_.yaw_ddot_limit, plan_params_.plan_dt, plan_params_.plan_horizon);
+  pitch_planner_ = std::make_unique<Planner>(plan_params_.pitch_ddot_limit, plan_params_.plan_dt, plan_params_.plan_horizon);
 
   sub_tracker_units_ =
     this->create_subscription<rm_msg::TrackedUnits>(
@@ -47,8 +47,8 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
       std::placeholders::_1));
   
   sub_tracker_rune_units_ =
-    this->create_subscription<rm_msg::TrackedRune>(
-      "/rune/tracker/target",
+    this->create_subscription<rune_sys_interfaces::msg::Target>(
+      "/rune/predict/target",
       rclcpp::SensorDataQoS(),
       std::bind(&FireControlNode::tracked_rune_unitsCallback,
       this,
@@ -155,15 +155,15 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
     const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
     if(shoot_params_.is_new_or_old)
     {
-      const auto target_p = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_dist, s.z };
-      auto calcresult = new_bullet_solve_->calcTheta(target_p);
+      const auto target_p = BulletSolveType::Point2D{ horizontal_dist, s.z };
+      auto calcresult = bullet_solve_->calcTheta(target_p);
       if(not calcresult)
       {
         result.aim_pitch = bullet_solve_->bulletCompensation(
           horizontal_dist,
           s.z,
           0,
-          shoot_params_.bullet_speed,
+          bullet_params.bullet_v,
           result.bullet_flight_time);
       }
       else
@@ -174,12 +174,12 @@ FireControlNode::LinearResultUnit FireControlNode::computeLinearAim()
     }
     else
     {
-    result.aim_pitch = bullet_solve_->bulletCompensation(
-      horizontal_dist,
-      s.z,
-      0,
-      shoot_params_.bullet_speed,
-      result.bullet_flight_time);
+      result.aim_pitch = bullet_solve_->bulletCompensation(
+        horizontal_dist,
+        s.z,
+        0,
+        bullet_params.bullet_v,
+        result.bullet_flight_time);
     }
   }
   
@@ -230,15 +230,15 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       fire_state.center_y * fire_state.center_y);
     if(shoot_params_.is_new_or_old)
     {
-      const auto target_p_ = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_center_dist, fire_state.z1 };
-      auto calcresult_spin = new_bullet_solve_->calcTheta(target_p_);
+      const auto target_p_ = BulletSolveType::Point2D{ horizontal_center_dist, fire_state.z1 };
+      auto calcresult_spin = bullet_solve_->calcTheta(target_p_);
       if(not calcresult_spin)
       {
         bullet_solve_->bulletCompensation(
         horizontal_center_dist,
         fire_state.z1,
         0,
-        shoot_params_.bullet_speed,
+        bullet_params.bullet_v,
         result.bullet_flight_time);
       }
       else
@@ -248,12 +248,12 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     }
     else
     {
-    bullet_solve_->bulletCompensation(
-      horizontal_center_dist,
-      fire_state.z1,
-      0,
-      shoot_params_.bullet_speed,
-      result.bullet_flight_time);
+      bullet_solve_->bulletCompensation(
+        horizontal_center_dist,
+        fire_state.z1,
+        0,
+        bullet_params.bullet_v,
+        result.bullet_flight_time);
     }
   }
   {  // 选择装甲板
@@ -394,12 +394,12 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
     if(shoot_params_.is_new_or_old)
     {
-      const auto target_p_1 = rm::NewBulletSolve<double, true, false>::Point2D{ horizontal_dist, aim_position.z() };
-      auto calcresult_spin_1 = new_bullet_solve_ -> calcTheta(target_p_1);
+      const auto target_p_1 = BulletSolveType::Point2D{ horizontal_dist, aim_position.z() };
+      auto calcresult_spin_1 = bullet_solve_ -> calcTheta(target_p_1);
       if(not calcresult_spin_1)
       {
         result.aim_pitch = bullet_solve_->bulletCompensation(
-          horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
+          horizontal_dist, aim_position.z(), s.center_dz, bullet_params.bullet_v, result.bullet_flight_time);
       }
       else
       {
@@ -410,7 +410,7 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
     else
     {
       result.aim_pitch = bullet_solve_->bulletCompensation(
-        horizontal_dist, aim_position.z(), s.center_dz, shoot_params_.bullet_speed, result.bullet_flight_time);
+        horizontal_dist, aim_position.z(), s.center_dz, bullet_params.bullet_v, result.bullet_flight_time);
     }
   }
   // debug
@@ -433,12 +433,12 @@ FireControlNode::SpinResultUnit FireControlNode::computeSpinningAim()
       ( - y / x * (result.aim_armor_hit_state.center_dx + s.r1 * std::sin(s.theta) * result.aim_armor_hit_state.dtheta) )
       + (result.aim_armor_hit_state.center_dy - s.r1 * std::cos(s.theta) * result.aim_armor_hit_state.dtheta)
     ) / denominator;
-    result.speed = solving_speed;
+    result.aim_yaw_dot = solving_speed;
   } 
   else 
   {
     RCLCPP_WARN(this->get_logger(), "Division by zero detected in solving_speed computation. Setting speed to 0.");
-    result.speed = 0;
+    result.aim_yaw_dot = 0;
   }
   
   if(std::abs(result.aim_armor_hit_state.dtheta) <= (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down) )
@@ -478,25 +478,12 @@ FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
   
   RuneResultUnit result;
 
-  result.hit_state = rune_target_status_.target_state;
+  // result.hit_state = rune_target_status_.target_state;
   result.observe_stamp = rune_target_status_.header.stamp;
   result.rune_type = autoaim_mode_;
 
-  result.aim_yaw = std::atan2(result.hit_state.y, result.hit_state.x);
-
-  
-  const auto& s = result.hit_state;
-  const double horizontal_dist = std::sqrt(s.x*s.x + s.y*s.y);
-  {
-    debug_msg_.rune_distance = horizontal_dist;
-  }
-  RCLCPP_INFO(this->get_logger(), "%lf, %lf", horizontal_dist, s.z);
-  const auto target_p_rune = NewBulletSolve::Point2D{horizontal_dist, s.z};
-  const auto calcresult_rune = new_bullet_solve_->calcTheta(target_p_rune);
-  if (!calcresult_rune) {
-    RCLCPP_INFO(this->get_logger(), "calc err");
-  }
-  result.aim_pitch = calcresult_rune->theta;
+  result.aim_yaw = rune_target_status_.yaw;
+  result.aim_pitch = rune_target_status_.pitch;
   result.is_ok = true;
 
   return result;
@@ -522,17 +509,22 @@ void FireControlNode::controlGimbalCallback()
   EulerAngle target_gimbal_orientation = now_gimbal_orientation; // 云台的目标姿态
   
   // Send DownLoad
-  DownloadCMD_1 send_packet;
+  DownloadCMD_1 send_packet{};
   drivers_interfaces::msg::SerialData serial_data;
   
   autoaim_mode_ = this->get_parameter("autoaim_mode").as_string();
+
+  const bool is_autoaim_mode = (autoaim_mode_ == "autoaim" || autoaim_mode_ == "normal");
+  const bool is_rune_mode = (autoaim_mode_ == "small" || autoaim_mode_ == "big");
  
-  if (autoaim_mode_ == "normal" || autoaim_mode_ == "autoaim")
+  if (is_autoaim_mode)
   {
     rune_target_status_.is_tracked =false;
 
     const auto linear_target = computeLinearAim();
+    
     auto spinning_target = computeSpinningAim();
+    auto spinning_target_MPC = computePlanSpinningAim();
     // 判断使用的Tracker模型
     switch(chooseTrackerModel(linear_target, spinning_target))
     { 
@@ -544,7 +536,14 @@ void FireControlNode::controlGimbalCallback()
         this->updateTargetFromCVModel(linear_target, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
         break;
       case TrackerModelType::SPINNING_MODEL:
-        this->updateTargetFromSpinningModel(spinning_target, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
+        if (shoot_params_.is_use_trajectory_plan)
+        {
+          this->updateTargetFromSpinningModel_Plan(spinning_target_MPC, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
+        }
+        else
+        {
+          this->updateTargetFromSpinningModel(spinning_target, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
+        }
         break;
       default:
         if(model_type != TrackerModelType::CV_MODEL && model_type != TrackerModelType::SPINNING_MODEL)
@@ -554,62 +553,53 @@ void FireControlNode::controlGimbalCallback()
         return;
     }
   }
-  else if (autoaim_mode_ == "small" || autoaim_mode_ == "big")
+  else if (is_rune_mode)
   {
     fire_command = FireCommand::CEASE_FIRE;
 
     const double rune_yaw_offset = 0.0;
     const double rune_pitch_offset = 0.0;
 
-    if (rune_target_status_.is_tracked)
+    const auto rune_target = computeRuneAim();
+
+    if (rune_target.is_ok)
     {
-      const auto rune_target = computeRuneAim();
+      target_gimbal_orientation.yaw =
+        rune_target.aim_yaw + deg2rad(rune_yaw_offset);
+      target_gimbal_orientation.pitch =
+        rune_target.aim_pitch + deg2rad(rune_pitch_offset);
 
-      if (rune_target.is_ok)
+      target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+      target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+
+      const bool is_gimbal_orientation_in_allowable_range =
+        isGimbalOrientationInAllowableRange(
+          target_gimbal_orientation,
+          now_gimbal_orientation,
+          EulerAngle{0.0, deg2rad(1.5), deg2rad(1.5)}
+        );
+
+      const bool can_fire_again =
+        (this->now() - last_rune_fire_time_).seconds() >= 0.8;//save bullet
+
+      const bool track_over =
+        (this->now() - rune_track_start_time_).seconds() >= 0.15;
+
+      if (is_gimbal_orientation_in_allowable_range && can_fire_again && track_over)
       {
-        target_gimbal_orientation.yaw =
-          rune_target.aim_yaw + deg2rad(rune_yaw_offset);
-        target_gimbal_orientation.pitch =
-          rune_target.aim_pitch + deg2rad(rune_pitch_offset);
-
-        target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-        target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
-
-        const bool is_gimbal_orientation_in_allowable_range =
-          isGimbalOrientationInAllowableRange(
-            target_gimbal_orientation,
-            now_gimbal_orientation,
-            EulerAngle{0.0, deg2rad(1.5), deg2rad(1.5)}
-          );
-
-        const bool can_fire_again =
-          (this->now() - last_rune_fire_time_).seconds() >= 0.8;//save bullet
-
-        const bool track_over =
-          (this->now() - rune_track_start_time_).seconds() >= 0.15;
-
-        if (is_gimbal_orientation_in_allowable_range && can_fire_again && track_over)
-        {
-          fire_command = FireCommand::OPEN_FIRE;
-          last_rune_fire_time_ = this->now();
+        fire_command = FireCommand::OPEN_FIRE;
+        last_rune_fire_time_ = this->now();
         }
-      }
-      else
-      {
-        RCLCPP_WARN_THROTTLE(
-          this->get_logger(), *this->get_clock(), 500,
-          "Rune aim computation failed.");
-      }
     }
     else
     {
-    rune_track_start_time_ = this->now();
-    fire_command = FireCommand::CEASE_FIRE;
+      rune_track_start_time_ = this->now();
+      fire_command = FireCommand::CEASE_FIRE;
 
-    send_packet.yaw_speed = 0.0;
+      send_packet.yaw_dot = 0.0;
 
-    target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-    target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+      target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+      target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
   }
   }
   else
@@ -635,40 +625,11 @@ void FireControlNode::controlGimbalCallback()
       target_gimbal_orientation.yaw, target_gimbal_orientation.pitch);
     return;
   }
-  {  // 给移动一个限幅
-    const auto [roll, pitch, yaw] = target_gimbal_orientation;
-    Eigen::Vector2d tgYaw(cos(yaw), sin(yaw)), tgPitch(cos(pitch), sin(pitch));
-    Eigen::Vector2d nwYaw(cos(now_gimbal_orientation.yaw), sin(now_gimbal_orientation.yaw));
-    Eigen::Vector2d nwPitch(cos(now_gimbal_orientation.pitch), sin(now_gimbal_orientation.pitch));
-    double yawdif = acos(tgYaw.dot(nwYaw));
-    double pitchdif = acos(tgPitch.dot(nwPitch));
-    if (nwYaw.x() * tgYaw.y() - nwYaw.y() * tgYaw.x() < 0) yawdif = -yawdif;
-    if (nwPitch.x() * tgPitch.y() - nwPitch.y() * tgPitch.x() < 0) pitchdif = -pitchdif;
 
-    if (abs(yawdif) > deg2rad(60) || abs(pitchdif) > deg2rad(30))
-    {
-      target_gimbal_orientation = now_gimbal_orientation;
-    }
-    else
-    {
-      yawdif = std::clamp(yawdif, deg2rad(-16.), deg2rad(16.));
-      pitchdif = std::clamp(pitchdif, deg2rad(-11.), deg2rad(11.));
-      target_gimbal_orientation.yaw = now_gimbal_orientation.yaw + yawdif;
-      target_gimbal_orientation.pitch = now_gimbal_orientation.pitch + pitchdif;
-      {
-        auto& yaw = target_gimbal_orientation.yaw;
-        if (M_PI < yaw) yaw -= 2 * M_PI;
-        if (-M_PI > yaw) yaw += 2 * M_PI;
-        auto& pitch = target_gimbal_orientation.pitch;
-        if (M_PI < pitch) pitch -= 2 * M_PI;
-        if (-M_PI > pitch) pitch += 2 * M_PI;
-      }
-    }
-  }
   if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {
-    if(is_invincible[(id_lock_ < 5) ? id_lock_ : (id_lock_-1)])
-        fire_command = FireCommand::CEASE_FIRE;
+    if (is_invincible[(id_lock_ < 5) ? id_lock_ : (id_lock_-1)])
+      fire_command = FireCommand::CEASE_FIRE;
   }
   send_packet.allow_shoot = (fire_command == FireCommand::OPEN_FIRE) ? 1U : 0U;
 
@@ -966,18 +927,10 @@ void FireControlNode::tracked_spinning_unitsCallback(
       spinning_target_status_.tracked_units.at(unit_id) = tracked_units->tracked_units.at(unit_id);
     }
   }
-  
-  if (shoot_params_.is_trajectory)
+
+  if (shoot_params_.is_use_trajectory_plan)
   {
-    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000, "Trajectory Planning had error, please stop use");
-    try
-    {
-      load_spin_units(tracked_units);
-    }
-    catch(const std::exception& e)
-    {
-      RCLCPP_ERROR(get_logger(), "TP Load Spin Units Error: %s", e.what());
-    }
+    doPlan(spinning_target_status_);
   }
 }
 
@@ -999,7 +952,7 @@ void FireControlNode::tracked_linear_unitsCallback(
   }
   linear_target_status_ = *tracked_units;
 }
-void FireControlNode::tracked_rune_unitsCallback(const rm_msg::TrackedRune::ConstSharedPtr& rune_units)
+void FireControlNode::tracked_rune_unitsCallback(const rune_sys_interfaces::msg::Target::ConstSharedPtr& rune_units)
 {
   rune_target_status_ = *rune_units;
 }
@@ -1046,12 +999,12 @@ FireControlNode::EulerAngle FireControlNode::getGimbalEulerAngle()
   }
   catch (const tf2::TransformException & ex)
   {
-    RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Failure: %s.", ex.what());
     return {0.0, -INFINITY, INFINITY};
   }
   catch (...)
   {
-    RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
+    RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 1000, "TF2 Transform Error.");
     return {0.0, -INFINITY, INFINITY};
   }
   return {0.0, -INFINITY, INFINITY};
@@ -1076,11 +1029,11 @@ double FireControlNode::getGimbalDist(const rm_msg::TrackedUnit & tracked_unit)
   }
   catch (const tf2::TransformException & ex)
   {
-    RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Failure: %s.", ex.what());
   }
   catch (...)
   {
-    RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
+    RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 1000, "TF2 Transform Error.");
   }
   const auto & p = gimbal_frame_pose.pose.position;
   const double dist = std::sqrt(p.y * p.y + p.z * p.z);
@@ -1105,11 +1058,11 @@ double FireControlNode::getGimbalForwardDist(const rm_msg::TrackedUnit & tracked
   }
   catch (const tf2::TransformException & ex)
   {
-    RCLCPP_WARN(this->get_logger(), "Failure: %s.", ex.what());
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "Failure: %s.", ex.what());
   }
   catch (...)
   {
-    RCLCPP_ERROR(this->get_logger(), "TF2 Transform Error.");
+    RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 1000, "TF2 Transform Error.");
   }
   return gimbal_frame_pose.pose.position.x;
 }
@@ -1214,7 +1167,9 @@ void FireControlNode::updateTargetFromCVModel(const FireControlNode::LinearResul
       {
         send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
       }
-       send_packet.yaw_speed = static_cast<float>(linear_target.speed);
+      
+      // Linear mode 前馈不合理
+      // send_packet.yaw_dot = static_cast<float>(linear_target.speed);
 }
 
 void FireControlNode::updateTargetFromSpinningModel(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command)
@@ -1222,7 +1177,7 @@ void FireControlNode::updateTargetFromSpinningModel(FireControlNode::SpinResultU
   if(std::abs(spinning_target.hit_state.dtheta) > (shoot_params_.gimbal_follow_target ? shoot_params_.spinning_speed_threshold_up : shoot_params_.spinning_speed_threshold_down))
   {
     shoot_params_.gimbal_follow_target = false;
-    spinning_target.speed =0.0;
+    spinning_target.aim_yaw_dot = 0.0;
   }
   else
   {
@@ -1284,7 +1239,7 @@ void FireControlNode::updateTargetFromSpinningModel(FireControlNode::SpinResultU
   {
     send_packet.shoot_frequency = static_cast<uint8_t>(shoot_freq_.mid);
   }
-  send_packet.yaw_speed = static_cast<float>(spinning_target.speed);
+  send_packet.yaw_dot = static_cast<float>(spinning_target.aim_yaw_dot);
 }
 
 void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResultUnit &result)
@@ -1343,7 +1298,7 @@ void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResu
   else
   {
     shoot_params_.is_waiting_for_target = true;  // 等待装甲板转过来，暂不开火
-    result.speed =0.0;
+    result.aim_yaw_dot =0.0;
     // 装甲板角度过大，预测瞄准装甲板将要转到的位置
     Eigen::Rotation2D<double> rotation_matrix(angle_threshold);
     // 计算预测的装甲板位置向量
@@ -1368,24 +1323,6 @@ void FireControlNode::getGimbalYaw(const Eigen::Vector3d &aim_position, SpinResu
 
 void FireControlNode::getTargetState4SpinningModel(EulerAngle& target_gimbal, const FireControlNode::SpinResultUnit& spinning_target)
 {
-  /*
-    失败版轨迹规划，有问题的代码，先不对他进行修改
-    double aim_armor_yaw{};
-    if(shoot_params_.is_trajectory)
-    {
-      const auto spinning_trajectory_target = get_yaw(this->now()); // TODO: 有问题
-      target_gimbal_orientation.pitch = spinning_trajectory_target.aim_pitch;
-      target_gimbal_orientation.yaw = spinning_trajectory_target.aim_yaw;
-      aim_armor_yaw = spinning_trajectory_target.aim_yaw;
-    }
-    else
-    {
-      target_gimbal_orientation.pitch = spinning_target.aim_pitch;
-      target_gimbal_orientation.yaw = spinning_target.aim_yaw;
-      aim_armor_yaw = spinning_target.aim_yaw;
-    }
-  */
-  
   const double aim_center_yaw = std::atan2(
     spinning_target.aim_armor_hit_state.center_y,
     spinning_target.aim_armor_hit_state.center_x);

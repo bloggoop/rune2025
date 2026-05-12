@@ -1,0 +1,1 @@
+rsync -azv --exclude='build/' --exclude='log/' --exclude='install/' --exclude='.git/' --exclude='MvSdkLog/'  pc01@192.168.2.101:/home/pc01/workspace/AutoAim ..
