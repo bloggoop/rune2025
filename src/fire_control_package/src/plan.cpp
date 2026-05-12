@@ -225,13 +225,6 @@ FireControlNode::SpinResultUnit FireControlNode::computePlanSpinningAim()
   result.aim_yaw_motor_current = yaw_motor_torque / plan_params_.yaw_motor_torque_constant;
   result.aim_pitch_motor_current = pitch_motor_torque / plan_params_.pitch_motor_torque_constant;
 
-  const double yaw_fc = yawFrictionCompensation(gimbal_point.yaw_dot);
-
-  if (shoot_params_.is_use_friction_compensation)
-  {
-    result.aim_yaw_motor_current += yaw_fc;
-  }
-
   debug_msg_.plan_yaw_current = result.aim_yaw_motor_current;
   debug_msg_.plan_pitch_current = result.aim_pitch_motor_current;
 
@@ -484,17 +477,4 @@ FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& pla
   }
 }
 
-double FireControlNode::yawFrictionCompensation(double yaw_dot)
-{
-  const double I_s = 1.10f;   // 接近静止时补偿电流(A)
-  const double I_c = 1.0f;    // 转起来后补偿电流(A)
-  const double v_s = 0.50f;   // 低速过渡范围 (rad/s)
-  const double v_eps = 0.15f; // 平滑符号函数尺度 (rad/ s)
-
-  const double dir = std::tan(yaw_dot / v_eps);
-  //幅值：先按当前运动速度大小衰减
-  const double v_abs = std::abs(yaw_dot);
-  const double mag = I_c + (I_s - I_c) * std::exp(- (v_abs / v_s) * (v_abs / v_s) );
-  return dir * mag;
-}
 } // namespace rm

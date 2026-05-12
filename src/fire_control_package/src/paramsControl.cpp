@@ -48,7 +48,6 @@ FireControlNode::updateParams()
   bullet_solve_ = std::make_shared<BulletSolveType>(bullet_params);
   
   shoot_params_.is_use_trajectory_plan       = this->get_parameter("is_use_trajectory_plan").as_bool();
-  shoot_params_.is_use_friction_compensation = this->get_parameter("is_use_trajectory_plan").as_bool();
   plan_params_.yaw_ddot_limit                = this->get_parameter("yaw_ddot_limit").as_double();
   plan_params_.pitch_ddot_limit              = this->get_parameter("pitch_ddot_limit").as_double();
   plan_params_.plan_horizon                  = this->get_parameter("plan_horizon").as_int();
@@ -109,7 +108,6 @@ FireControlNode::declareParams()
       {"speed_threshold_up",            P(2.094)},
       {"speed_threshold_down",          P(1.047)},
       {"is_use_trajectory_plan",        P(true)},
-      {"is_use_friction_compensation",  P(false)},
       {"yaw_ddot_limit",                P(110.0)},
       {"pitch_ddot_limit",              P(50.0)},
       {"plan_horizon",                  P(60)},

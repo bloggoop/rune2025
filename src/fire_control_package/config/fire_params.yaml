@@ -25,17 +25,16 @@
     speed_threshold_down: 1.047
     ## Plan
     is_use_trajectory_plan: true
-    is_use_friction_compensation: false
     yaw_ddot_limit: 110.0
     pitch_ddot_limit: 100.0
     plan_horizon: 60
     plan_dt: 0.005
     open_fire_cost: 0.05
     cease_fire_cost: 0.05
-    yaw_rotational_inertia": 0.017464
-    pitch_rotational_inertia": 0.017464
-    yaw_motor_torque_constant": 0.741
-    pitch_motor_torque_constant": 0.741
+    yaw_rotational_inertia: 0.017464
+    pitch_rotational_inertia: 0.017464
+    yaw_motor_torque_constant: 0.741
+    pitch_motor_torque_constant: 0.741
 
     ## 哨兵火控专用参数
     max_tracker_dist: 7.0           # 最大追踪距离
