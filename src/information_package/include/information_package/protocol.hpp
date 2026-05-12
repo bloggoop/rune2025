@@ -93,6 +93,26 @@ struct UploadCMD_6
 
 /**
  * @author Zheng Junzhe
+ * @version 1.0.0
+ * @brief 电控脱离视觉调pid上传协议
+ */
+struct UploadCMD_10
+{
+  uint8_t mode;
+  float center_x;
+  float center_y;
+  float center_z;
+  float pz;
+  float r1;
+  float r2;
+  float dtheta;
+  float point_start[2];
+  float point_end[2];
+  float move_speed_frequency;
+} __attribute__((__packed__));
+
+/**
+ * @author Zheng Junzhe
  * @version 3.1.0
  * @brief 自瞄信息下载协议
  */
