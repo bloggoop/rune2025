@@ -219,8 +219,8 @@ FireControlNode::SpinResultUnit FireControlNode::computePlanSpinningAim()
   debug_msg_.plan_pitch_error = gimbal_point.origin_pitch - gimbal_point.pitch;
 
 
-  const double yaw_motor_torque = plan_params_.yaw_motor_torque_constant * gimbal_point.yaw_ddot;
-  const double pitch_motor_torque = plan_params_.pitch_motor_torque_constant * gimbal_point.pitch_ddot;
+  const double yaw_motor_torque = plan_params_.yaw_rotational_inertia * gimbal_point.yaw_ddot;
+  const double pitch_motor_torque = plan_params_.pitch_rotational_inertia * gimbal_point.pitch_ddot;
 
   result.aim_yaw_motor_current = yaw_motor_torque / plan_params_.yaw_motor_torque_constant;
   result.aim_pitch_motor_current = pitch_motor_torque / plan_params_.pitch_motor_torque_constant;
