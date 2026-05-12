@@ -446,8 +446,6 @@ void PredictionNode::fanbladeCallback(
   target_msg.pose.position.x = target_pose_cameraframe(0);
   target_msg.pose.position.y = target_pose_cameraframe(1);
   target_msg.pose.position.z = target_pose_cameraframe(2);
-  target_msg.yaw=std::atan2(fanblade_center_odom.y(),fanblade_center_odom.x());
-  target_msg.pitch= pitch;
   std_msgs::msg::Float64 allow_shoot;
   allow_shoot.data = (allow_shoot_ == true) ? 1.0 : 0.0;
   if (allow_shoot_) {
