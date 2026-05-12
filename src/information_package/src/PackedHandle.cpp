@@ -243,15 +243,15 @@ void InformationNode::HandleUploadCMD_10(const rclcpp::Time& receive_stamp, cons
     rclcpp::Parameter("point_to_point_mode_enable", receive_packet.mode != 0),
     rclcpp::Parameter("center_x", receive_packet.center_x),
     rclcpp::Parameter("center_y", receive_packet.center_y),
-    rclcpp::Parameter("center_z", receive_packet.center_z),
-    rclcpp::Parameter("pz", receive_packet.pz),
+    rclcpp::Parameter("z1", receive_packet.center_z),
+    rclcpp::Parameter("z2", receive_packet.center_z + receive_packet.pz),
     rclcpp::Parameter("r1", receive_packet.r1),
     rclcpp::Parameter("r2", receive_packet.r2),
     rclcpp::Parameter("dtheta", receive_packet.dtheta),
-    rclcpp::Parameter("point_start_x", receive_packet.point_start[0]),
-    rclcpp::Parameter("point_start_y", receive_packet.point_start[1]),
-    rclcpp::Parameter("point_end_x", receive_packet.point_end[0]),
-    rclcpp::Parameter("point_end_y", receive_packet.point_end[1]),
+    rclcpp::Parameter("move_start_x", receive_packet.point_start[0]),
+    rclcpp::Parameter("move_start_y", receive_packet.point_start[1]),
+    rclcpp::Parameter("move_target_x", receive_packet.point_end[0]),
+    rclcpp::Parameter("move_target_y", receive_packet.point_end[1]),
     rclcpp::Parameter("move_speed_frequency", receive_packet.move_speed_frequency)
   });
   

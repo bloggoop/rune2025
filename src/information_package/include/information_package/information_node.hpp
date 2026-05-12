@@ -199,7 +199,8 @@ private:
     {3U, [this](auto... args){ return HandleUploadCMD_3(args...); }},
     {4U, [this](auto... args){ return HandleUploadCMD_4(args...); }},
     {5U, [this](auto... args){ return HandleUploadCMD_5(args...); }},
-    {6U, [this](auto... args){ return HandleUploadCMD_6(args...); }}
+    {6U, [this](auto... args){ return HandleUploadCMD_6(args...); }},
+    {10U, [this](auto... args){ return HandleUploadCMD_10(args...); }}
   };
 
   void modifyAutoAimMode(uint8_t autoaim_mode);
