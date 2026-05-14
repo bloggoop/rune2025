@@ -144,6 +144,7 @@ struct DownloadCMD_2
   uint8_t is_find_target;
   uint8_t is_hero;
   float big_yaw_target_offset;
+  float fire_control_off_distance;
 }__attribute__((__packed__));
 
 /**
