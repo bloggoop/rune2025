@@ -129,7 +129,7 @@ private:
 
   double spd_small_ = static_cast<double>((M_PI) / 3.0); /**< 小符角速度*/
   double spd_big_ = static_cast<double>((M_PI / 3.0 * 1.2));
-  const double pre_angle_offset_small_ = 2.7 / 180.0 * M_PI;
+  const double pre_angle_offset_small_ = 0.0 / 180.0 * M_PI;
   const double pre_angle_offset_big_ = -0.3/180*M_PI;
 
   size_t time_cost_{};
@@ -227,7 +227,7 @@ double PredictorCeres<queue_length>::predict(const double time,
   }
   else if (rune_statue == RuneStatue::SMALL)
   {
-    return spd_small_ * pre_time * 1.0e-3 + pre_angle_offset_small_;
+    return (spd_small_-0.15) * pre_time * 1.0e-3 + pre_angle_offset_small_;
   }
   else
   {
@@ -254,7 +254,7 @@ double PredictorCeres<queue_length>::bigPredict(const double now_time,
     double loss = summary_->final_cost;
 
     // 通过查看是否收敛和loss大小判断是否拟合成功
-    if (loss < 3 && summary_->BriefReport().find("NO_CONVERGENCE") == std::string::npos)
+    if (loss < 0.5 && summary_->BriefReport().find("NO_CONVERGENCE") == std::string::npos)
     {
       RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: solve success, loss = %f", loss);
       big_rune_pre_ready_ = true;
@@ -265,7 +265,7 @@ double PredictorCeres<queue_length>::bigPredict(const double now_time,
       reset();
       return init_angle;
     }
-    
+
     if (!isnormal())
     {
       RCLCPP_INFO (rclcpp::get_logger("PredictorCeres"), "PredictorCeres: params_ is not normal, params: %f, %f, %f, %f, %f", params_[0], params_[1], params_[2], params_[3], params_[4]);
@@ -290,11 +290,12 @@ double PredictorCeres<queue_length>::bigPredict(const double now_time,
   //                   params_[2]*init_time + params_[3];
   // double now_angle = params_[0] * ceres::cos(params_[1]*init_time) + 
   //                   params_[2]*init_time + params_[3];
-  RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: all_time = %f, init_time = %f, pre_angle: %f, now_angle = %f", all_time, init_time, all_time, init_time,  (pre_angle*180/M_PI), (now_angle/M_PI*180));
+  RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: all_time = %lf, init_time = %lf, pre_angle: %lf, now_angle = %lf", all_time, init_time, (pre_angle*180/M_PI), (now_angle/M_PI*180));
   if (!std::isnormal(pre_angle))
   {
     pre_angle = init_angle;
     throw std::runtime_error("Rune-Predictor-Ceres Error: pre_angle is not normal.");
+    RCLCPP_INFO(rclcpp::get_logger("predictorCeres"), "pre_angle is %lf",pre_angle);
   }
   // if(pre_angle > 2*M_PI){
   //   pre_angle = std::fmod(pre_angle, 2*M_PI);

@@ -12,11 +12,9 @@
 #pragma once
 
 namespace rune {
-  static constexpr int NUM_CLASS = 2;
-  static constexpr int NUM_KEYPOINTS = 6;
+  static constexpr int NUM_CLASS = 1;
+  static constexpr int NUM_KEYPOINTS = 4;
   static constexpr int NUM_KEYPOINTS_3 = NUM_KEYPOINTS * 3;
-
-  static constexpr int FANBLADE_CENTER_INDEX = 4;
 
   static constexpr int JUMP_CONFIRM_THRESHOLD = 3;
 
@@ -29,7 +27,8 @@ namespace rune {
 
   struct NetClass {
     static constexpr int TARGET = 0;
-    static constexpr int FANBLADE = 1;
+    // static constexpr int Activate_FANBLADE = 1;
+    // static constexpr int Deactivate_FANBLADE = 2;
   };
 
   /**
@@ -49,7 +48,7 @@ namespace rune {
     float prob;
   };
 
-  struct WaterfallLightAndR
+  struct Rs_
   {
     // float radius_;
     // double aspect_ratio_;
@@ -57,7 +56,7 @@ namespace rune {
     cv::Rect2f Rect_;
     cv::Point2f center_;
     
-    WaterfallLightAndR (float dist_2_target, cv::Rect2f Rect, cv::Point2f center) :
+    Rs_ (float dist_2_target, cv::Rect2f Rect, cv::Point2f center) :
                       dist_2_target_(dist_2_target), Rect_(Rect), center_(center)
     {
     }
@@ -66,8 +65,8 @@ namespace rune {
     //                radius_(radius), aspect_ratio_(aspect_ratio), R_Rect_(R_Rect), center_(center)
     // {
     // }
-    WaterfallLightAndR () = default;
-    ~WaterfallLightAndR () = default;
+    Rs_ () = default;
+    ~Rs_ () = default;
   };
 
   class OpenVINO_rune {
@@ -82,9 +81,8 @@ namespace rune {
     float iou_threshlod_;
     Eigen::Matrix<float, 3, 3> transform_matrix_;
     std::chrono::high_resolution_clock::time_point last_stamp_ = std::chrono::high_resolution_clock::now();
-
     std::shared_ptr<ov::Model> model_;
-    std::string infer_device_ = "CPU";
+    std::string infer_device_ = "GPU";
     std::shared_ptr<ov::CompiledModel> compiled_model_;
     std::shared_ptr<ov::InferRequest> infer_request_;
     ov::element::Type element_type_ = ov::element::f32;
@@ -105,6 +103,8 @@ namespace rune {
 
     bool generateCandidates(std::array<std::vector<PosePoints>, NUM_CLASS>& points_info, const cv::Mat& output_buffer, float box_threshlod);
 
+    bool updateRecInfo(std::array<std::vector<PosePoints>, NUM_CLASS>& points_info);
+    
     float calculate_iou(cv::Rect a, cv::Rect b);
 
     std::array<std::vector<PosePoints>, NUM_CLASS> nms(std::array<std::vector<PosePoints>, NUM_CLASS>& points_info);
@@ -115,7 +115,7 @@ namespace rune {
     // 用传统视觉找流水灯和R标
     void preprocess(cv::Mat img);
 
-    void findWaterfallLightAndR(std::unique_ptr<cv::Mat>& img_bin_);
+    void findR(std::unique_ptr<cv::Mat>& img_bin_);
 
     void waterfallLightfilter();
   

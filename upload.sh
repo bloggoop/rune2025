@@ -1,0 +1,1 @@
+rsync -azv   ../AutoAim pc01@192.168.2.101:/home/pc01/workspace

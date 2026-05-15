@@ -190,6 +190,7 @@ private:
   void HandleUploadCMD_4(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   void HandleUploadCMD_5(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
   void HandleUploadCMD_6(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
+  void HandleUploadCMD_10(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data);
 
   using HandleFunction = std::function<void(const rclcpp::Time&, const std::vector<uint8_t>&)>;
   const std::unordered_map<uint8_t, HandleFunction> handle_packet_ = {
@@ -198,7 +199,8 @@ private:
     {3U, [this](auto... args){ return HandleUploadCMD_3(args...); }},
     {4U, [this](auto... args){ return HandleUploadCMD_4(args...); }},
     {5U, [this](auto... args){ return HandleUploadCMD_5(args...); }},
-    {6U, [this](auto... args){ return HandleUploadCMD_6(args...); }}
+    {6U, [this](auto... args){ return HandleUploadCMD_6(args...); }},
+    {10U, [this](auto... args){ return HandleUploadCMD_10(args...); }}
   };
 
   void modifyAutoAimMode(uint8_t autoaim_mode);
@@ -220,12 +222,15 @@ private:
   AsyncParametersClientModify::SharedPtr fc_param_client_modify_;
   AsyncParametersClientModify::SharedPtr rune_pre_param_client_modify_;
   AsyncParametersClientModify::SharedPtr camera_param_client_modify_;
+  AsyncParametersClientModify::SharedPtr simulation_param_client_modify_;
 
   AsyncParametersClientModify::SharedPtr back_reco_param_client_modify_;
   AsyncParametersClientModify::SharedPtr left_reco_param_client_modify_;
   AsyncParametersClientModify::SharedPtr right_reco_param_client_modify_;
   // Debug
   rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_dt_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_speed_;
+  rclcpp::Publisher<std_msgs::msg::Float64>::SharedPtr debug_heat_;
 
 public:
   explicit InformationNode(const rclcpp::NodeOptions& options);

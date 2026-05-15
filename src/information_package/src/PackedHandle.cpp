@@ -27,9 +27,13 @@ void InformationNode::HandleUploadCMD_1(const rclcpp::Time& receive_stamp, const
   t.transform.rotation = tf2::toMsg(q);
   tf2_broadcaster_->sendTransform(t);
 
-  std_msgs::msg::Float64 dt;
+  std_msgs::msg::Float64 dt, speed, heat;
   dt.data = receive_packet.INSTimeCost;
+  speed.data = receive_packet.trigger_speed;
+  heat.data = receive_packet.shoot_residual_heat;
   debug_dt_->publish(dt);
+  debug_speed_->publish(speed);
+  debug_heat_->publish(heat);
 
   modifyAutoAimMode(receive_packet.autoaim_mode);
 }
@@ -205,6 +209,54 @@ void InformationNode::HandleUploadCMD_6(const rclcpp::Time& receive_stamp, const
   t.transform.translation.z = -0.1765;
   tf2_broadcaster_->sendTransform(t);
 }
+
+void InformationNode::HandleUploadCMD_10(const rclcpp::Time& receive_stamp, const std::vector<uint8_t>& data)
+{
+  UploadCMD_10 receive_packet;
+  if (data.size() != sizeof(receive_packet))
+  {
+    RCLCPP_ERROR(
+      this->get_logger(), "data size(%ld) != packet size(%ld), protocol may not match CMD(10)",
+      data.size(), sizeof(receive_packet));
+    return;
+  }
+  std::copy(
+    data.begin(),
+    data.end(),
+    reinterpret_cast<uint8_t *>(&receive_packet));
+
+  const double dist = std::sqrt(std::pow(receive_packet.center_x, 2) + std::pow(receive_packet.center_y, 2) + std::pow(receive_packet.center_z, 2));
+  if (dist < 0.5)
+  {
+    receive_packet.center_x = 3.0;
+    receive_packet.center_y = 0.0;
+    receive_packet.center_z = 0.0;
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000, "The distance is too small: %f, may be caused by noise, ignore this packet.", dist);
+    return;
+  }
+
+  receive_packet.r1 = std::clamp(receive_packet.r1, 0.0625f, 0.4f);
+  receive_packet.r2 = std::clamp(receive_packet.r2, 0.0625f, 0.4f);
+  receive_packet.pz = std::clamp(receive_packet.pz, -0.3f, 0.3f);
+
+  simulation_param_client_modify_->set_parameters({
+    rclcpp::Parameter("point_to_point_mode_enable", receive_packet.mode != 0),
+    rclcpp::Parameter("center_x", receive_packet.center_x),
+    rclcpp::Parameter("center_y", receive_packet.center_y),
+    rclcpp::Parameter("z1", receive_packet.center_z),
+    rclcpp::Parameter("z2", receive_packet.center_z + receive_packet.pz),
+    rclcpp::Parameter("r1", receive_packet.r1),
+    rclcpp::Parameter("r2", receive_packet.r2),
+    rclcpp::Parameter("dtheta", receive_packet.dtheta),
+    rclcpp::Parameter("move_start_x", receive_packet.point_start[0]),
+    rclcpp::Parameter("move_start_y", receive_packet.point_start[1]),
+    rclcpp::Parameter("move_target_x", receive_packet.point_end[0]),
+    rclcpp::Parameter("move_target_y", receive_packet.point_end[1]),
+    rclcpp::Parameter("move_speed_frequency", receive_packet.move_speed_frequency)
+  });
+  
+}
+
 
 void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
 {

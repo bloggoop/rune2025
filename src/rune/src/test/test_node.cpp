@@ -15,19 +15,19 @@
  {
  struct TestNode::Impl_
  {
-   const std::string kTestVideo       = "7_9_rune.mp4";
+   const std::string kTestVideo       = "test2.avi";
    const std::string kTestCamInfo     = "DA0710001.yaml";
    const std::string kPubImgTopicName = "/camera/front/capture";
    const std::string kPubCamTopicName = "/camera/front/camera_info";
-   const int kTransSpeed              = 1000 / 30; // 即30帧/秒
+   const int kTransSpeed              = 1000 / 60; // 即60帧/秒
 
  #if USE_ABS_PATH
-   const std::string kTestVideoPath = "/home/cym/rune_video_and_data/" + kTestVideo;
-   const std::string kTestCamPath = "/home/cym/AutoAim/src/ros_camera/camera_matrix/hik/" + kTestCamInfo;
- #else
-   const std::string kPkgName         = "rune";
-   const std::string kPkgShareDirPath = ament_index_cpp::get_package_share_directory(kPkgName);
-   const std::string kTestVideoPath   = kPkgShareDirPath + "/video/" + kTestVideo;
+   const std::string kTestVideoPath = "./src/rune/testvideo/" + kTestVideo;
+   const std::string kTestCamPath = "./src/ros_camera/camera_matrix/hik/" + kTestCamInfo;
+//  #else
+//    const std::string kPkgName         = "rune";
+//    const std::string kPkgShareDirPath = ament_index_cpp::get_package_share_directory(kPkgName);
+//    const std::string kTestVideoPath   = kPkgShareDirPath + "/video/" + kTestVideo;
  #endif
  
    cv::VideoCapture video_cap_;

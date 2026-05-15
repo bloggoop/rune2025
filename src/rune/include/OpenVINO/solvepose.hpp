@@ -40,15 +40,17 @@ namespace rune
   //   cv::Point3f(133.99, 16.452,0)
   // };
 
+
   inline std::array<cv::Point3f, NUM_KEYPOINTS> world_points_list_fanblade = 
   { 
-    cv::Point3f(185.777, 160.536, 0),
-    cv::Point3f(159.412, -156.042, 0),
-    cv::Point3f(-159.412, -156.042, 0),
-    cv::Point3f(-185.777, 160.536, 0),
-    cv::Point3f(0,0,0),
-    cv::Point3f(0, 700, 0)
+    // cv::Point3f(197.354, 368.526, 12.5),
+    cv::Point3f(-16.452, -133.99,0),
+    cv::Point3f(133.99, -16.452,0),
+    cv::Point3f(16.452, 133.99,0),
+    cv::Point3f(-133.99, 16.452,0)
+    // cv::Point3f(-197.354, 368.526, 12.5),//先默认小符，后面要大改
   };
+
 
 class SolvePose
 {
@@ -75,8 +77,8 @@ public:
   
   int jugle_points(std::vector<cv::Point3f> result);
 
-  void solvePnP(const std::array<cv::Point3f, 4> & object_points,
-                const std::array<cv::Point2f, 4> & image_points,
+  void solvePnP(const std::array<cv::Point3f, NUM_KEYPOINTS> & object_points,
+                const std::array<cv::Point2f, NUM_KEYPOINTS> & image_points,
                 cv::Mat & r_vec_,
                 cv::Mat & t_vec_, cv::Mat& img_rec);
 };

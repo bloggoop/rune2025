@@ -1,0 +1,3 @@
+[submodule "src/fire_control_package/3rdparty/TinyMPC"]
+	path = src/fire_control_package/3rdparty/TinyMPC
+	url = git@github.com:ZJZ0405/TinyMPC.git

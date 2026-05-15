@@ -197,7 +197,7 @@ public:
 
   struct TimeCost
   {
-    std::chrono::milliseconds ImgCallback_cost;
+    int ImgCallback_cost;
   };
 
   struct CameraInfo

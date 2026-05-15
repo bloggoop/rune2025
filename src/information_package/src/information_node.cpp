@@ -37,6 +37,8 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
     std::make_shared<AsyncParametersClientModify>(this, "/rune/prediction_node");
   camera_param_client_modify_ =
     std::make_shared<AsyncParametersClientModify>(this, "camera_frame");
+  simulation_param_client_modify_ =
+    std::make_shared<AsyncParametersClientModify>(this, "Sim");
   
   if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {
@@ -51,6 +53,10 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
   pub_invincible_state_ = 
     this->create_publisher<autoaim_sys_interfaces::msg::InvincibleState>("/information/invincible_state", rclcpp::SensorDataQoS());
   debug_dt_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
+  debug_speed_ =
+    this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
+  debug_heat_ =
     this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
 }
 
