@@ -10,7 +10,6 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   RCLCPP_WARN(this->get_logger(), "ROBOT ID is %s", getEnumValueNameString<ROBOT_TYPE>().c_str());
   const rclcpp::Time now_time = this->get_clock()->now();
 
-  getyawstart_time = now_time;
   last_rune_fire_time_ = now_time - rclcpp::Duration::from_seconds(10.0);
   
   declareParams();

@@ -16,18 +16,6 @@ rclcpp::Node("OpenVINO_node", options)
   {
     RCLCPP_ERROR(get_logger(), "openvino_engine_target_ is empty ptr");
   }
-  // openvino_engine_target_small = std::make_unique<OpenVINO_rune>(target_model_path_small, cv::Size(640,640), 0.6, 0.6);//置信度
-  // openvino_engine_target_big = std::make_unique<OpenVINO_rune>(target_model_path_big, cv::Size(640,640), 0.6, 0.6);//置信度
-  // if (!(openvino_engine_target_big&&openvino_engine_target_small) )
-  // {
-  //   RCLCPP_ERROR(get_logger(), "openvino_engine_target_ is empty ptr");
-  // }
-  // if (rune_status_str_ == "small"){
-  //   openvino_engine_target_ = std::move(openvino_engine_target_small);
-  // }
-  // if (rune_status_str_ == "big"){
-  //   openvino_engine_target_ = openvino_engine_target_big;
-  // }
   
   ros_sub_channels_ -> camera_info_sub_ = this -> create_subscription<sensor_msgs::msg::CameraInfo>(
     ros_sub_topic_->camera_info_topic_,
