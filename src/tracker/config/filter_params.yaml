@@ -61,12 +61,13 @@
     normal_spinning_model_pekf_measurement_k_theta: 0.005
     normal_spinning_model_pekf_measurement_k_height: 0.01
     normal_spinning_model_pekf_measurement_k: 10.0
+    
     #Windows optimization
-    normal_spinning_model_pekf_windows_size: 50
-    normal_spinning_model_pekf_min_samples: 10
-    normal_spinning_model_pekf_min_pair_samples: 2
-    normal_spinning_model_pekf_optimize_interval: 2
-    normal_spinning_model_pekf_ceres_max_iterations: 20
+    # normal_spinning_model_pekf_windows_size: 50
+    # normal_spinning_model_pekf_min_samples: 10
+    # normal_spinning_model_pekf_min_pair_samples: 2
+    # normal_spinning_model_pekf_optimize_interval: 2
+    # normal_spinning_model_pekf_ceres_max_iterations: 20
 
 
 
