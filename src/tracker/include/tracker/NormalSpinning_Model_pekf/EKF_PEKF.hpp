@@ -16,13 +16,23 @@ public:
   //Number of points;
   static constexpr int N_Z = 2 * N_pts;
   //Measurement Vector;
+  static constexpr int N_ZV = 3;
+  //Virtual Measurement Vector;
   using MatrixXX = Eigen::Matrix<double, N_X, N_X>;
   using MatrixZX = Eigen::Matrix<double, N_Z, N_X>;
   using MatrixXZ = Eigen::Matrix<double, N_X, N_Z>;
   using MatrixZZ = Eigen::Matrix<double, N_Z, N_Z>;
   using VectorX = Eigen::Matrix<double, N_X, 1>;
   using VectorZ = Eigen::Matrix<double, N_Z, 1>;
+  using MatrixZVX = Eigen::Matrix<double, N_ZV, N_X>;
+  using MatrixXZV = Eigen::Matrix<double, N_X, N_ZV>;
+  using VectorZV = Eigen::Matrix<double, N_ZV, 1>;
+  using MatrixZVZV = Eigen::Matrix<double, N_ZV, N_ZV>;
   // transition to [-PI, PI] in radian
+
+  static constexpr int IEKF_MAX_ITER = 10;
+  static constexpr double IEKF_CONVERGE_THRESHOLD = 1e-4;
+
   template <typename T>
   static inline T std_rad(T angle)
   {
@@ -113,11 +123,11 @@ public:
 
     double pitch_ = 15 / 180 * M_PI;
 
-    explicit Measure(int armor_id,  Eigen::Matrix3d &camera_K,
-                     Eigen::Matrix<double, 4, 3> &armor_points,
-                     Eigen::Vector<double, 5> &distorted_coefficient, 
-                     Eigen::Matrix3d &camera2odom_rotation, 
-                     Eigen::Vector3d &camera2odom_translation)
+    explicit Measure(int armor_id, const Eigen::Matrix3d &camera_K,
+                     const Eigen::Matrix<double, 4, 3> &armor_points,
+                     const Eigen::Vector<double, 5> &distorted_coefficient, 
+                     const Eigen::Matrix3d &camera2odom_rotation, 
+                     const Eigen::Vector3d &camera2odom_translation)
                      : armor_id_(armor_id), camera_K_(camera_K),
                      armor_points_(armor_points), distort_coefficient_(distorted_coefficient),
                      camera2odom_rotation_(camera2odom_rotation),
@@ -224,6 +234,13 @@ public:
     double k;
   };
 
+  struct VirtualMeasure
+  {
+    static constexpr size_t pZ = 0;
+    static constexpr size_t R1 = 1;
+    static constexpr size_t R2 = 2;
+  };
+
   private:
     double ChiSquare_thereshold_{};
     size_t ChiSquare_err_count_{};
@@ -238,7 +255,11 @@ public:
     MatrixXX Pinit_ = MatrixXX::Identity(); // Init_State_Covariance
     MatrixXX Q_     = MatrixXX::Identity(); // Predict_Process_Covariance
     MatrixZZ R_     = MatrixZZ::Identity(); // Measurement_Process_Covariance
+    MatrixZVX H_virtual_ = MatrixZVX::Identity();   // Virtual_Measurement_Jacobian
+    MatrixZVZV R_virtual_ = MatrixZVZV::Identity(); // Virtual_Measurement_Process_Covariance
+    MatrixXZV K_virtual_ = MatrixXZV::Identity();     // Virtual_Measurement_Kalman_Gain
     VectorZ errZ_ = VectorZ::Zero();
+    // double stateErr_ = 0;
     std::vector<MatrixZZ> Rs_;              // Measurement_Process_Covariances
     MatrixXZ K_     = MatrixXZ::Zero();     // Kalman_Gain
     VectorZ  Zp_    = VectorZ::Zero();      // Z_predict
@@ -247,11 +268,38 @@ public:
     Eigen::Matrix<double, 4, 3> armor_points_;
     Eigen::Matrix3d camera2odom_rotation_;
     Eigen::Vector3d camera2odom_translation_;
+
+    template<typename TransformFunc>
+    void linearize_measurement(TransformFunc &&func, const VectorX &Xi,
+                               VectorZ &Zp_out, MatrixZX &H_out)
+    {
+      ceres::Jet<double, N_X> Xi_jet[N_X];
+      for (int i = 0; i < N_X; i++)
+      {
+        Xi_jet[i].a = Xi[i];
+        Xi_jet[i].v[i] = 1;
+      }
+      
+      ceres::Jet<double, N_X> Zp_jet[N_Z];
+      func(Xi_jet, Zp_jet);
+
+      for (int i = 0; i < N_Z; i++)
+      {
+        Zp_out[i] = Zp_jet[i].a;
+        H_out.block(i, 0, 1, N_X) = Zp_jet[i].v.transpose();
+      }
+    }
+
 public:
   VectorZ getErrZ() const
   {
     return errZ_;
   }
+
+  // double getStateErr() const
+  // {
+  //   return stateErr_;
+  // }
 //TODO: Need to change the way of transmitting variabes;
   EKF_PEKF(double ChiSquare_threshold, const VectorX &X_init = VectorX::Zero())
   : ChiSquare_thereshold_(ChiSquare_threshold), Xe_(X_init)
@@ -384,8 +432,8 @@ public:
     const double cos_theta_r_2 = cos_theta_r * cos_theta_r;
     const double sin_theta_r_2 = sin_theta_r * sin_theta_r;
 
-    const double area_l_inverse = std::max(1e-6, 1.0 / (left_lightbar_h * left_lightbar_w));
-    const double area_r_inverse = std::max(1e-6, 1.0 / (right_lightbar_h * right_lightbar_w));
+    const double area_l_inverse = std::max(1e-6, 1.0 / (std::sqrt(left_lightbar_h * left_lightbar_w)));
+    const double area_r_inverse = std::max(1e-6, 1.0 / (std::sqrt(right_lightbar_h * right_lightbar_w)));
     
     const double h_l_2 = left_lightbar_h * left_lightbar_h;
     const double h_r_2 = right_lightbar_h * right_lightbar_h;
@@ -474,10 +522,28 @@ public:
     return R_;
   }
 
+  VectorX updateVirtual(const VectorX &X_virtual)
+  {
+    const MatrixXX H = MatrixXX::Identity();
+    const MatrixXX R_tiny = MatrixXX::Identity() * 1e-4;
+
+    auto err = X_virtual - Xe_;
+    auto K = P_ * H.transpose() * (H * P_ * H.transpose() + R_tiny).inverse();
+    P_ = (H - K * H.transpose()) * P_;
+    Xe_ = Xe_ + K * err;
+
+    if (!isnormal())
+    {
+      reset();
+      ++not_normal_count_;
+    }
+
+    return Xe_;
+  }
+
   template<class TransformFunc>
   VectorX update(TransformFunc &&func, const VectorZ &Z)
   {
-
     VectorZ after_process_Z;
     after_process_Z <<
       Z[Measure::u1],
@@ -488,63 +554,54 @@ public:
       Z[Measure::v3],
       Z[Measure::u4],
       Z[Measure::v4];
-    // Adaptive Get Jacobian H and Zp
+
+    VectorX Xi = Xp_;
+    MatrixXX P_pred = P_;  // save predicted covariance (constant across iterations)
+
+    VectorZ Zp_i;
+    MatrixZX H_i;
+
+    int nums = 0;
+    for (int iter = 0; iter < IEKF_MAX_ITER; ++iter)
     {
-      ceres::Jet<double, N_X> Xp_auto_jet[N_X];
-      for (int i = 0; i < N_X; i++)
-      {
-        Xp_auto_jet[i].a = Xp_[i];
-        Xp_auto_jet[i].v[i] = 1;
-      }
+      // Linearize h(x) at current iterate Xi
+      linearize_measurement(func, Xi, Zp_i, H_i);
+
+      // Kalman gain at this linearization point
+      MatrixZZ S_i = H_i * P_pred * H_i.transpose() + R_;
+      MatrixXZ K_i = P_pred * H_i.transpose() * S_i.inverse();
+
+      // IEKF correction formula:
+      //   Xi_new = Xp + K_i * [ (Z - h(Xi)) - H_i * (Xp - Xi) ]
+      //          = Xp + K_i * [ innovation + H_i * (Xi - Xp) ]
+      // This is equivalent to a Gauss-Newton step on the MAP cost:
+      //   J(x) = ||x - Xp||^2_{P^-1} + ||Z - h(x)||^2_{R^-1}
+
+      VectorZ innovation = after_process_Z - Zp_i;
+      VectorX Xi_new = Xp_ + K_i * (innovation + H_i * (Xi - Xp_));
+
+      double delta_norm = (Xi_new - Xi).norm();
+      Xi = Xi_new;
       
-      ceres::Jet<double, N_X> Zp_auto_jet[N_Z];
-      func(Xp_auto_jet, Zp_auto_jet);
-      for (int i = 0; i < N_Z; i++)
+      if (delta_norm < IEKF_CONVERGE_THRESHOLD)
       {
-        Zp_[i] = Zp_auto_jet[i].a;
-        H_.block(i, 0, 1, N_X) = Zp_auto_jet[i].v.transpose();
+        break;
       }
     }
 
-    K_ = P_ * H_.transpose() * (H_ * P_ * H_.transpose() + R_).inverse();
+    linearize_measurement(func, Xi, Zp_i, H_i);
+    Xe_ = Xi;
+    Zp_ = Zp_i;
+    H_ = H_i;
 
     EKF_PEKF::VectorZ errZ = after_process_Z - Zp_;
     errZ_ = errZ;
+
+    MatrixZZ S_final = H_ * P_pred * H_.transpose() + R_;
+    K_ = P_pred * H_.transpose() * S_final.inverse();
     VectorX delta_Xe = K_ * errZ;
-    
-    
 
-    Eigen::Vector3d Xp_normalized;
-    Xp_normalized
-      << Xp_[Predict::X], Xp_[Predict::Y], Xp_[Predict::Z];
-
-    if (Xp_normalized.norm() <= 0.6)
-    {
-      Xp_normalized.normalize();
-
-      const auto Xp_protected = 0.6 * Xp_normalized;
-      
-      Xp_[Predict::X] = Xp_protected[0];
-      Xp_[Predict::Y] = Xp_protected[1];
-      Xp_[Predict::Z] = Xp_protected[2];
-    }
-
-    Xe_ = Xp_ + delta_Xe;
-
-    Eigen::Vector3d Xe_normalized;
-    Xe_normalized
-      << Xe_[Predict::X], Xe_[Predict::Y], Xe_[Predict::Z];
-
-    if (Xe_normalized.norm() <= 0.6)
-    {
-      Xe_normalized.normalize();
-
-      const auto Xe_protected = 0.6 * Xe_normalized;
-
-      Xe_[Predict::X] = Xe_protected[0];
-      Xe_[Predict::Y] = Xe_protected[1];
-      Xe_[Predict::Z] = Xe_protected[2];
-    }
+    // Xi = Xp_ + delta_Xe;
 
     auto I_minus_KH = MatrixXX::Identity() - K_ * H_;
     P_ = I_minus_KH * P_ * I_minus_KH.transpose() + K_ * R_ * K_.transpose();
@@ -654,6 +711,34 @@ public:
 
     Xe_ = Xp_ + K_ * (errZ);
     P_ = (MatrixXX::Identity() - K_ * H_) * P_;
+
+    if (!isnormal())
+    {
+      reset();
+      ++not_normal_count_;
+    }
+    return Xe_;
+  }
+
+  VectorX updateVirtualMeasure(const VectorZV& Zv, const MatrixZVZV& Rv)
+  {
+    H_virtual_ = MatrixZVX::Zero();
+    H_virtual_(VirtualMeasure::pZ, Predict::pZ) = 1.0;
+    H_virtual_(VirtualMeasure::R1, Predict::R1) = 1.0;
+    H_virtual_(VirtualMeasure::R2, Predict::R2) = 1.0;
+    R_virtual_= Rv;
+
+    const auto D = H_virtual_ * P_ * H_virtual_.transpose() + R_virtual_;
+    K_virtual_ = P_ * H_virtual_.transpose() * D.inverse();
+
+    VectorZV errZv;
+    errZv[VirtualMeasure::pZ] = Zv[VirtualMeasure::pZ] - Xe_[Predict::pZ];
+    errZv[VirtualMeasure::R1] = Zv[VirtualMeasure::R1] - Xe_[Predict::R1];
+    errZv[VirtualMeasure::R2] = Zv[VirtualMeasure::R2] - Xe_[Predict::R2];
+
+    Xe_ = Xe_ + K_virtual_ * errZv;
+    
+    P_ = (MatrixXX::Identity() - K_virtual_ * H_virtual_) * P_;
 
     if (!isnormal())
     {

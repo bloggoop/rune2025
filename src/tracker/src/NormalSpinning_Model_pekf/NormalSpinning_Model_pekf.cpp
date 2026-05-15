@@ -9,8 +9,189 @@
 
 #include "tracker/NormalSpinning_Model_pekf/NormalSpinning_Model_pekf.hpp"
 
+#include <ceres/ceres.h>
+
 namespace rm::tracker
 {
+
+// void NormalSpinning_Model_pekf::pushRadiusSample(
+//   UnitTracker&              unit_tracker,
+//   int                       armor_id,
+//   const EKF_PEKF::VectorZ&  z_obs,
+//   const EKF_PEKF::VectorX&  xe,
+//   const Eigen::Matrix3d&    camera_K,
+//   const Eigen::Matrix<double,4,3>& armor_points,
+//   const Eigen::Vector<double,5>&   distort_coef,
+//   const Eigen::Matrix3d&    cam2odom_rot,
+//   const Eigen::Vector3d&    cam2odom_t)
+// {
+//     auto & samples = unit_tracker.radius_samples;
+//     UnitTracker::RadiusSample new_sample;
+//     new_sample.armor_id = armor_id;
+//     new_sample.xe_updated = xe;
+//     new_sample.Z_observation = z_obs;
+//     new_sample.camera_k = camera_K;
+//     new_sample.armor_points = armor_points;
+//     new_sample.distort_coefficient = distort_coef;
+//     new_sample.camera2odom_rotation = cam2odom_rot;
+//     new_sample.camera2odom_translation = cam2odom_t;
+//     samples.push_back(std::move(new_sample));
+
+//     double windows_size = 50;
+//     while (samples.size() > windows_size)
+//     {
+//         samples.pop_front();
+//     }
+// }
+
+
+// struct PEKFRadiusCostFunction
+// {
+//     PEKFRadiusCostFunction(int armor_id, const EKF_PEKF::VectorX& xe_updated,
+//                            const EKF_PEKF::VectorZ& Z_observation,
+//                           const Eigen::Matrix3d& camera_K,
+//                           const Eigen::Matrix<double,4,3>& armor_points,
+//                           const Eigen::Vector<double,5>& distort_coef,
+//                           const Eigen::Matrix3d& cam2odom_rot,
+//                           const Eigen::Vector3d& cam2odom_t)
+//                          : armor_id_(armor_id), xe_updated_(xe_updated),
+//                            Z_observation_(Z_observation), camera_K_(camera_K), armor_points_(armor_points),
+//                            distort_coef_(distort_coef), cam2odom_rot_(cam2odom_rot),
+//                            cam2odom_t_(cam2odom_t){}
+
+//     template <typename T>
+//     bool operator()(const T* const params, T * residual) const
+//     {
+//         Eigen::Matrix<T, EKF_PEKF::N_X, 1> x;
+//         for(int i = 0; i < EKF_PEKF::N_X; ++ i)
+//         {
+//             x[i] = T(xe_updated_[i]);
+//         }
+
+//         x[EKF_PEKF::Predict::pZ] = params[0];
+//         x[EKF_PEKF::Predict::R1] = params[1];
+//         x[EKF_PEKF::Predict::R2] = params[2];     
+        
+//         EKF_PEKF::Measure measure(armor_id_, camera_K_, armor_points_, distort_coef_, cam2odom_rot_, cam2odom_t_);
+//         T z_pred[EKF_PEKF::N_Z];
+//         measure(x.data(), z_pred);
+
+//         for (int i = 0; i < EKF_PEKF::N_Z; ++ i)
+//         {
+//             residual[i] = z_pred[i] - T(Z_observation_[i]);
+//         }
+
+//         return true;
+//     }
+
+
+//     int armor_id_;
+//     EKF_PEKF::VectorX xe_updated_;
+//     EKF_PEKF::VectorZ Z_observation_;
+//     Eigen::Matrix3d camera_K_;
+//     Eigen::Matrix<double,4,3> armor_points_;
+//     Eigen::Vector<double,5> distort_coef_;
+//     Eigen::Matrix3d cam2odom_rot_;  
+//     Eigen::Vector3d cam2odom_t_;
+// };
+
+// std::optional<NormalSpinning_Model_pekf::UnitTracker::RadiusVirtualMeasurement> 
+// NormalSpinning_Model_pekf::optimizeRadiusVirtualMeasurement(const UnitTracker& unit_tracker)
+// {
+//     const auto min_samples = this->get_parameter("normal_spinning_model_pekf_min_sample").as_double();
+//     if (unit_tracker.radius_samples.size() < min_samples)
+//     {
+//         return std::nullopt;
+//     }
+
+//     size_t pair0_count = 0;
+//     size_t pair1_count = 0;
+
+//     for (const auto& sample: unit_tracker.radius_samples)
+//     {
+//         if (sample.armor_id % 2 == 0)
+//         {
+//             pair0_count++;
+//         }
+//         else
+//         {
+//             pair1_count++;
+//         }
+//     }
+
+//     if (pair0_count < 2 || pair1_count < 2)
+//     {
+//         return std::nullopt;
+//     }
+
+//     double params[3];
+//     if (unit_tracker.has_virtual_measurement)
+//     {
+//         params[0] = unit_tracker.last_virtual_measurement.pz;
+//         params[1] = unit_tracker.last_virtual_measurement.R1;
+//         params[2] = unit_tracker.last_virtual_measurement.R2;
+//     }
+//     else
+//     {
+//         const auto xe = unit_tracker.ekf_pekf->Xe();
+//         params[0] = xe[EKF_PEKF::Predict::pZ];
+//         params[1] = xe[EKF_PEKF::Predict::R1];
+//         params[2] = xe[EKF_PEKF::Predict::R2];
+//     }
+
+//     ceres::Problem problem;
+//     for (const auto& sample : unit_tracker.radius_samples)
+//     {
+//         auto * cost_function = new ceres::AutoDiffCostFunction<PEKFRadiusCostFunction, EKF_PEKF::N_Z, 3>(
+//             new PEKFRadiusCostFunction(
+//                 sample.armor_id,
+//                 sample.xe_updated,
+//                 sample.Z_observation,
+//                 sample.camera_k,
+//                 sample.armor_points,
+//                 sample.distort_coefficient,
+//                 sample.camera2odom_rotation,
+//                 sample.camera2odom_translation
+//             )
+//         );
+
+//         problem.AddResidualBlock(cost_function, nullptr, params);
+//     }
+//     const double R_lower_bound = 0.075;
+//     const double pZ_lower_bound = 0.01;
+//     problem.SetParameterLowerBound(params, 0, pZ_lower_bound);
+//     problem.SetParameterLowerBound(params, 1, R_lower_bound);
+//     problem.SetParameterLowerBound(params, 2, R_lower_bound);
+    
+//     ceres::Solver::Options options;
+//     options.max_num_iterations = this->get_parameter("normal_spinning_model_pekf_ceres_max_iterations").as_double();
+//     options.linear_solver_type = ceres::DENSE_QR;
+//     options.minimizer_progress_to_stdout = false;
+//     options.num_threads = 1;
+
+//     ceres::Solver::Summary summary;
+//     ceres::Solve(options, &problem, &summary);
+
+//     if (!summary.IsSolutionUsable())
+//     {
+//         return std::nullopt;
+//     }
+
+//     if (!std::isfinite(params[0])  ||
+//         !std::isfinite(params[1])  ||
+//         !std::isfinite(params[2]))
+//     {
+//         return std::nullopt;
+//     }
+
+//     return UnitTracker::RadiusVirtualMeasurement
+//     {
+//         .pz = params[0],
+//         .R1 = params[1],
+//         .R2 = params[2]
+//     };
+// }
+
 NormalSpinning_Model_pekf::NormalSpinning_Model_pekf(const rclcpp::NodeOptions& options)
 : Node("NormalSpinning_Model_pekf", options)
 {
@@ -112,6 +293,12 @@ void NormalSpinning_Model_pekf::unitsCallback
         rotation_camera2odom.z
     ).toRotationMatrix();
 
+    double errX;
+    double errY;
+    double X_estimate;
+    double Y_estimate;
+    double errZ_average;
+    
     //Camera to Odom Translation Vector
     Eigen::Vector3d camera2odom_translation;
     camera2odom_translation <<
@@ -188,7 +375,7 @@ void NormalSpinning_Model_pekf::unitsCallback
             const double armor_alpha = Quaterniond2EulerAngle(orientation).yaw;
 
             EKF_PEKF::VectorX x0;            
-            x0 << position.x, 0.0, position.y, 0.0, position.z, 0.0, 0.1, armor_alpha, 0.0, 0.25, 0.25;
+            x0 << position.x, 0.0, position.y, 0.0, position.z, 0.0, 0.1, armor_alpha, 0.0, 0.20, 0.20;
             unit_tracker.last_yaw = armor_alpha;
             if (!unit_tracker.ekf_pekf)
             {   
@@ -348,62 +535,58 @@ void NormalSpinning_Model_pekf::unitsCallback
                                              distort_coefficient,
                                              camera2odom_rotation,
                                              camera2odom_translation), Z);
-
-                // auto Xe = unit_tracker.ekf_pekf->Xe();
-
-                // Eigen::Vector3d predicted_position;
-                // predicted_position << Xe[EKF_PEKF::Predict::X], Xe[EKF_PEKF::Predict::Y], Xe[EKF_PEKF::Predict::Z];
                 
-                // Eigen::Vector3d predicted_position_camera;
-                // predicted_position_camera = camera2odom_rotation.transpose() * (predicted_position - camera2odom_translation);
+                const auto xe_after = unit_tracker.ekf_pekf->Xe();
 
-                // if (predicted_position_camera.x() < 0.5)
+                // pushRadiusSample(unit_tracker,
+                //                  best_armor_id,
+                //                  Z,
+                //                  xe_after,
+                //                  camera_K,
+                //                  armor_points,
+                //                  distort_coefficient,
+                //                  camera2odom_rotation,
+                //                  camera2odom_translation);
+
+                // ++ unit_tracker.optimize_frame_count;
+                // const auto optimize_interval = this->get_parameter("normal_spinning_model_pekf_optimize_internal").as_int();
+                // if (unit_tracker.optimize_frame_count % optimize_interval == 0)
                 // {
-                //     RCLCPP_WARN(this->get_logger(), "Predicted x in Camera Frame is negative, reset EKF.", predicted_position_camera.x());
-                    
-                //     const auto& pekf_position = tracked_odom_armor.pose.position;
+                //     auto virtual_measurement_opt = optimizeRadiusVirtualMeasurement(unit_tracker);
+                //     if (virtual_measurement_opt.has_value())
+                //     {
+                //         EKF_PEKF::VectorZV Z_virtual;
+                //         Z_virtual << virtual_measurement_opt->pz, virtual_measurement_opt->R1, virtual_measurement_opt->R2;
+                //         EKF_PEKF::MatrixZVZV R_virtual = EKF_PEKF::MatrixZVZV::Identity();
+                //         unit_tracker.ekf_pekf->updateVirtualMeasure(Z_virtual, R_virtual);
+                //         unit_tracker.has_virtual_measurement = true;
+                //         unit_tracker.last_virtual_measurement = virtual_measurement_opt.value();
 
-                //     Xe[EKF_PEKF::Predict::X] = pekf_position.x;
-                //     Xe[EKF_PEKF::Predict::Y] = pekf_position.y;
-                //     Xe[EKF_PEKF::Predict::Z] = pekf_position.z;
-
-                //     Xe[EKF_PEKF::Predict::dX] = 0.0;
-                //     Xe[EKF_PEKF::Predict::dY] = 0.0;
-                //     Xe[EKF_PEKF::Predict::dZ] = 0.0;
-                //     Xe[EKF_PEKF::Predict::dALPHA] = 0.0;
-                //     std::clog << "Reset to PEKF Position: " << pekf_position.x << ", " << pekf_position.y << ", " << pekf_position.z << std::endl;
-                //     unit_tracker.ekf_pekf.reset(new EKF_PEKF(chi_square_threshold, Xe));
-                   
+                //     }
                 // }
+
+
+                auto Xe = unit_tracker.ekf_pekf->Xe();
+                auto X_real = tracked_odom_armor.pose.position.x;
+                auto Y_real = tracked_odom_armor.pose.position.y;
+
+                const int pair_id = best_armor_id % 2;
+                auto r = (pair_id == 0) ? Xe[EKF_PEKF::Predict::R1] : Xe[EKF_PEKF::Predict::R2];
+                auto z = (pair_id == 0) ? Xe[EKF_PEKF::Predict::Z] : (Xe[EKF_PEKF::Predict::Z]  + Xe[EKF_PEKF::Predict::pZ]);
+                auto theta = std_rad(Xe[EKF_PEKF::Predict::ALPHA]) + M_PI / 2.0 * best_armor_id;
                 
-                // debug_msg_.m_err = unit_tracker.ekf_pekf->getErrZ().array().abs().sum() / 8;
-                // auto Xe = unit_tracker.ekf_pekf->Xe();
-
-                // Eigen::Vector3d predicted_position;
-                // predicted_position << Xe[EKF_PEKF::Predict::X], Xe[EKF_PEKF::Predict::Y], Xe[EKF_PEKF::Predict::Z];
+                X_estimate = Xe[EKF_PEKF::Predict::X] - r * std::cos(theta);
+                Y_estimate = Xe[EKF_PEKF::Predict::Y] - r * std::sin(theta);
                 
-                // Eigen::Vector3d predicted_position_camera;
-                // predicted_position_camera = camera2odom_rotation.transpose() * (predicted_position - camera2odom_translation);
-
-                // if (predicted_position_camera.x() < 0.5)
-                // {
-                //     RCLCPP_WARN(this->get_logger(), "Predicted x in Camera Frame is negative, reset EKF.", predicted_position_camera.x());
-                    
-                //     const auto& pekf_position = tracked_odom_armor.pose.position;
-
-                //     Xe[EKF_PEKF::Predict::X] = pekf_position.x;
-                //     Xe[EKF_PEKF::Predict::Y] = pekf_position.y;
-                //     Xe[EKF_PEKF::Predict::Z] = pekf_position.z;
-
-                //     Xe[EKF_PEKF::Predict::dX] = 0.0;
-                //     Xe[EKF_PEKF::Predict::dY] = 0.0;
-                //     Xe[EKF_PEKF::Predict::dZ] = 0.0;
-                //     Xe[EKF_PEKF::Predict::dALPHA] = 0.0;
-                //     std::clog << "Reset to PEKF Position: " << pekf_position.x << ", " << pekf_position.y << ", " << pekf_position.z << std::endl;
-                //     unit_tracker.ekf_pekf.reset(new EKF_PEKF(chi_square_threshold, Xe));
-                   
-                // }
+                errX = X_estimate - X_real;
                 
+                errY = Y_estimate - Y_real;
+
+                auto errZ = unit_tracker.ekf_pekf->getErrZ();
+           
+                errZ_average = (errZ[0] + errZ[2] + errZ[4] + errZ[6]) / 4.0;
+                
+
                 unit_tracker.switch_count = best_armor_id;
                 unit_tracker.last_yaw = std_rad(Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw);
 
@@ -416,6 +599,49 @@ void NormalSpinning_Model_pekf::unitsCallback
                     pub_debug_msg_->publish(debug_msg_);
                 }
 
+            }
+
+            // Protect Measure
+            {     
+                Eigen::Vector3d Xe_normalized;
+                Xe_normalized
+                    << unit_tracker.ekf_pekf->Xe()[EKF_PEKF::Predict::X], unit_tracker.ekf_pekf->Xe()[EKF_PEKF::Predict::Y], unit_tracker.ekf_pekf->Xe()[EKF_PEKF::Predict::Z];
+            
+                double center_distance = Xe_normalized.norm();
+            
+                if (center_distance < 0.6)
+                {
+                    RCLCPP_WARN(this->get_logger(), "Center distance is too small(%lf), protect.", center_distance);
+                    const auto Xe_protected = 0.6 * Xe_normalized;
+
+                    EKF_PEKF::VectorX Xe_protected_full = unit_tracker.ekf_pekf->Xe();
+                    Xe_protected_full[EKF_PEKF::Predict::X] = Xe_protected(0);
+                    Xe_protected_full[EKF_PEKF::Predict::Y] = Xe_protected(1);
+                    Xe_protected_full[EKF_PEKF::Predict::Z] = Xe_protected(2);
+
+                    unit_tracker.ekf_pekf->updateVirtual(Xe_protected_full);
+                }
+                
+                const double r_protected = 0.0675;
+                const double unit_r1 = unit_tracker.ekf_pekf->Xe()[EKF_PEKF::Predict::R1];
+                const double unit_r2 = unit_tracker.ekf_pekf->Xe()[EKF_PEKF::Predict::R2];
+
+                if (unit_r1 < 0.0675 || unit_r2 < 0.0675)
+                {
+                    EKF_PEKF::VectorX Xe_protected_full = unit_tracker.ekf_pekf->Xe();
+                    if (unit_r1 < 0.0675)
+                    {
+                        Xe_protected_full[EKF_PEKF::Predict::R1] = r_protected;
+                        RCLCPP_WARN(this->get_logger(), "Unit r1 is too small(%lf), protect.", unit_r1);
+                    }
+                    if (unit_r2 < 0.0675)
+                    {
+                        Xe_protected_full[EKF_PEKF::Predict::R2] = r_protected;
+                        RCLCPP_WARN(this->get_logger(), "Unit r2 is too small(%lf), protect.", unit_r2);
+                    }
+
+                    unit_tracker.ekf_pekf->updateVirtual(Xe_protected_full);
+                }
             }
 
         }
@@ -436,7 +662,8 @@ void NormalSpinning_Model_pekf::unitsCallback
         }
     }
     autoaim_sys_interfaces::msg::TrackedSpinningUnits tracked_units_msg;
-    tracked_units_msg.header = odom_units->header;
+    // autoaim_sys_interfaces::msg::
+    // tracked_units_msg.header = odom_units->header;
     for (int unit_id = 0; unit_id < 8; ++unit_id)
     {
         const auto& unit_tracker = unit_trackers_.at(unit_id);

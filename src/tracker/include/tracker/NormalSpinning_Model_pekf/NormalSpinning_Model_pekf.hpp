@@ -24,6 +24,7 @@
 #include <queue>
 #include <chrono>
 #include <random>
+#include <optional>
 
 //Opencv
 #include <opencv2/opencv.hpp>
@@ -80,7 +81,26 @@ private:
     };
 
     struct UnitTracker
-    {
+    {   
+        struct RadiusSample
+        {
+            int armor_id = 0;
+            EKF_PEKF::VectorX xe_updated    = EKF_PEKF::VectorX::Zero();
+            EKF_PEKF::VectorZ Z_observation = EKF_PEKF::VectorZ::Zero();
+            Eigen::Matrix3d camera_k;
+            Eigen::Matrix<double, 4, 3> armor_points;
+            Eigen::Vector<double, 5> distort_coefficient;
+            Eigen::Matrix3d camera2odom_rotation;
+            Eigen::Vector3d camera2odom_translation;
+        };
+
+        struct RadiusVirtualMeasurement
+        {
+            double pz = 0.0;
+            double R1 = 0.0;
+            double R2 = 0.0;
+        };
+
         rclcpp::Time       stamp;
         TargetStatus       target_status = TargetStatus::LOST;
         std::string        unit_type;
@@ -91,6 +111,11 @@ private:
         size_t             switch_count = 0;
         size_t             error_armor_count = 0;
         size_t             chi_square_error_count = 0;
+
+        std::deque<RadiusSample> radius_samples;
+        size_t optimize_frame_count = 0;
+        bool has_virtual_measurement = false;
+        RadiusVirtualMeasurement last_virtual_measurement;
     };
     std::array<UnitTracker, 8> unit_trackers_;
 
@@ -175,7 +200,7 @@ public:
     }
 
     /**
-     * @brief: decare parameters from ROS2 parameter server
+     * @brief: declare parameters from ROS2 parameter server
      */
     void declareParams();
     /**
@@ -187,6 +212,19 @@ public:
      */
     void checkParams();
 
+    void resetTracker(UnitTracker& unit_tracker, double chi_square_threshold, const EKF_PEKF::VectorX& x0 = EKF_PEKF::VectorX::Zero());
+    
+    void pushRadiusSample(UnitTracker&              unit_tracker,
+                          int                       armor_id,
+                          const EKF_PEKF::VectorZ&  z_obs,
+                          const EKF_PEKF::VectorX&  xe,
+                          const Eigen::Matrix3d&    camera_K,
+                          const Eigen::Matrix<double,4,3>& armor_points,
+                          const Eigen::Vector<double,5>&   distort_coef,
+                          const Eigen::Matrix3d&    cam2odom_rot,
+                          const Eigen::Vector3d&    cam2odom_t);
+
+    std::optional<UnitTracker::RadiusVirtualMeasurement> optimizeRadiusVirtualMeasurement(const UnitTracker& unit_tracker);
     /**
      * @brief: calculate square of given parameter
      */
