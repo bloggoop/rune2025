@@ -290,12 +290,12 @@ double PredictorCeres<queue_length>::bigPredict(const double now_time,
   //                   params_[2]*init_time + params_[3];
   // double now_angle = params_[0] * ceres::cos(params_[1]*init_time) + 
   //                   params_[2]*init_time + params_[3];
-  RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: all_time = %f, init_time = %f, pre_angle: %f, now_angle = %f", all_time, init_time, all_time, init_time,  (pre_angle*180/M_PI), (now_angle/M_PI*180));
+  RCLCPP_INFO(rclcpp::get_logger("PredictorCeres"), "PredictorCeres: all_time = %lf, init_time = %lf, pre_angle: %lf, now_angle = %lf", all_time, init_time, (pre_angle*180/M_PI), (now_angle/M_PI*180));
   if (!std::isnormal(pre_angle))
   {
     pre_angle = init_angle;
     throw std::runtime_error("Rune-Predictor-Ceres Error: pre_angle is not normal.");
-    RCLCPP_INFO(rclcpp::get_logger("predictorCeres"), "pre_angle is %f",pre_angle);
+    RCLCPP_INFO(rclcpp::get_logger("predictorCeres"), "pre_angle is %lf",pre_angle);
   }
   // if(pre_angle > 2*M_PI){
   //   pre_angle = std::fmod(pre_angle, 2*M_PI);

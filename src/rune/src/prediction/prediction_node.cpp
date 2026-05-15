@@ -23,6 +23,7 @@ PredictionNode::PredictionNode(const rclcpp::NodeOptions & options)
     fanblade_sub_topic_name_, 10,
     std::bind(&PredictionNode::fanbladeCallback, this, std::placeholders::_1));
 
+
   pub_target_ =
     this->create_publisher<rune_sys_interfaces::msg::Target>(target_pub_topic_name_, 10);
   
@@ -35,7 +36,7 @@ PredictionNode::PredictionNode(const rclcpp::NodeOptions & options)
   using std::chrono_literals::operator""ms;
   status_timer_ = 
     this->create_wall_timer(200ms, std::bind(&PredictionNode::getNodeStatus, this));
-  const int node_status = this->declare_parameter<int>("NodeStatus", 1);
+  this->declare_parameter<int>("NodeStatus", 1);
 
   rune_statue_str_ = this->declare_parameter<std::string>("autoaim_mode", "normal");
 
@@ -264,7 +265,7 @@ void PredictionNode::fanbladeCallback(
   bullet_fly_time_ = calcresult_Rune->bullet_flight_time.count();
   bullet_fly_time_ = bullet_fly_time_ + predict_params_->time_offset_;
   RCLCPP_INFO(this->get_logger(),"flytime= %1f",bullet_fly_time_);
-  double pitch = calcresult_Rune->theta;
+  // double pitch = calcresult_Rune->theta;
 
   try
   {
