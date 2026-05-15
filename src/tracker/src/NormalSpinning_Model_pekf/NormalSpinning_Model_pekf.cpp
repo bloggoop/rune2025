@@ -98,7 +98,7 @@ struct PEKFRadiusCostFunction
 std::optional<NormalSpinning_Model_pekf::UnitTracker::RadiusVirtualMeasurement> 
 NormalSpinning_Model_pekf::optimizeRadiusVirtualMeasurement(const UnitTracker& unit_tracker)
 {
-    const auto min_samples = 10;
+    const auto min_samples = this->get_parameter("normal_spinning_model_pekf_min_sample").as_double();
     if (unit_tracker.radius_samples.size() < min_samples)
     {
         return std::nullopt;
@@ -164,7 +164,7 @@ NormalSpinning_Model_pekf::optimizeRadiusVirtualMeasurement(const UnitTracker& u
     problem.SetParameterLowerBound(params, 2, R_lower_bound);
     
     ceres::Solver::Options options;
-    options.max_num_iterations = 20;
+    options.max_num_iterations = this->get_parameter("normal_spinning_model_pekf_ceres_max_iterations").as_double();
     options.linear_solver_type = ceres::DENSE_QR;
     options.minimizer_progress_to_stdout = false;
     options.num_threads = 1;
@@ -549,7 +549,7 @@ void NormalSpinning_Model_pekf::unitsCallback
                                  camera2odom_translation);
 
                 ++ unit_tracker.optimize_frame_count;
-                const auto optimize_interval = 1;
+                const auto optimize_interval = this->get_parameter("normal_spinning_model_pekf_optimize_internal").as_int();
                 if (unit_tracker.optimize_frame_count % optimize_interval == 0)
                 {
                     auto virtual_measurement_opt = optimizeRadiusVirtualMeasurement(unit_tracker);
