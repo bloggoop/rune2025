@@ -17,7 +17,7 @@ PredictionNode::PredictionNode(const rclcpp::NodeOptions & options)
   RCLCPP_WARN(this->get_logger(), "Fanblades-Buffer queue length: %d", QUEUE_LENGTH);
 
   std::unique_ptr<RuneOdomSolver> rune_odom_solver = std::make_unique<RuneOdomSolver>(QUEUE_LENGTH);
-  rune_bullet_solve_ =  std::make_shared<rm::NewBulletSolve<double, true, false>>(rune_bullet_params_);
+  rune_bullet_solve_ =  std::make_shared<rm::BulletSolve<double>>(rune_bullet_params_);
 
   sub_fanblade_ = this->create_subscription<rune_sys_interfaces::msg::Fanblade>(
     fanblade_sub_topic_name_, 10,
@@ -255,7 +255,7 @@ void PredictionNode::fanbladeCallback(
     fanblade_center_odom.y() * fanblade_center_odom.y());
 
   const auto target_Rune_p =
-    rm::NewBulletSolve<double>::Point2D{
+    rm::BulletSolve<double>::Point2D{
       horizontal_dist,
       fanblade_center_odom.z()
     };
