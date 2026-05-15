@@ -296,7 +296,7 @@ void FireControlNode::updateTargetFromSpinningModel_Plan(FireControlNode::SpinRe
 }
 
 
-FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip, int armor_count = 4)
+FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip, size_t armor_count = 4)
 {
   double bullet_flight_time = 0;
   {  // 粗预测

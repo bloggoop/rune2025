@@ -408,8 +408,8 @@ private:
   // invincible state
   std::array<bool, 6> is_invincible;
   bool has_target_this_frame_ = false;
-  rclcpp::Time last_rune_fire_time_{0, 0, RCL_ROS_TIME};;
-  rclcpp::Time rune_track_start_time_{0, 0, RCL_ROS_TIME};;
+  rclcpp::Time last_rune_fire_time_{0, 0, RCL_ROS_TIME};
+  rclcpp::Time rune_track_start_time_{0, 0, RCL_ROS_TIME};
   
   TrackerModelType model_type = TrackerModelType::CV_MODEL;
 
@@ -476,7 +476,7 @@ private:
 
   void doPlan(const rm_msg::TrackedSpinningUnits& spinning_units);
   void doUnitPlan(const rm_msg::TrackedSpinningUnit& spinning_unit, std::vector<GimbalTrajPoint>& traj_points, std::vector<GimbalTrajPoint>& last_traj_points);
-  ArmorInfo getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip, int armor_count);
+  ArmorInfo getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip, size_t armor_count);
   SpinResultUnit computePlanSpinningAim();
   void updateTargetFromSpinningModel_Plan(FireControlNode::SpinResultUnit& spinning_target,const EulerAngle& now_gimbal, EulerAngle& target_gimbal,  DownloadCMD_1& send_packet, FireControlNode::FireCommand& fire_command);
   GimbalTrajPoint interpolateTrajPoint(const rclcpp::Time& query_time, std::size_t traj_index) const
