@@ -408,9 +408,8 @@ private:
   // invincible state
   std::array<bool, 6> is_invincible;
   bool has_target_this_frame_ = false;
-  rclcpp::Time last_rune_fire_time_;
-  rclcpp::Time last_rune_track_time_;
-  rclcpp::Time rune_track_start_time_;
+  rclcpp::Time last_rune_fire_time_{0, 0, RCL_ROS_TIME};;
+  rclcpp::Time rune_track_start_time_{0, 0, RCL_ROS_TIME};;
   
   TrackerModelType model_type = TrackerModelType::CV_MODEL;
 

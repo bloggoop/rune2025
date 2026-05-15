@@ -225,7 +225,7 @@ namespace rune
       if(is_switch_) {
         double during_switch_time = now_time - last_switch_time_;
         if(during_switch_time > 0.4) {
-          RCLCPP_INFO(this->get_logger(), "switch shoot! last_fanblade_id: %d, now_fanblade_id: %d, last_time: %d, now_time: %d", last_fanblade_id_, fanblade_id_);
+          RCLCPP_INFO(this->get_logger(), "switch shoot! last_fanblade_id: %d, now_fanblade_id: %d", last_fanblade_id_, fanblade_id_);
           is_switch_ = false;
           last_switch_time_ = now_time;
           last_shoot_time_  = now_time;
@@ -237,7 +237,7 @@ namespace rune
 
       double during_shoot_time = now_time - last_shoot_time_;
       if(during_shoot_time > shoot_delay_time_) {
-        RCLCPP_INFO(this->get_logger(), "shoot! last_time: %d, now_time: %d", last_shoot_time_, now_time);
+        RCLCPP_INFO(this->get_logger(), "shoot! last_time: %lf, now_time: %lf", last_shoot_time_, now_time);
         shoot_delay_time_ = bullet_fly_time_ + 0.5;
         last_shoot_time_ = now_time;
         allow_shoot_ = true;
@@ -337,7 +337,7 @@ namespace rune
     void cleanBuffer() {
       RCLCPP_INFO(this->get_logger(), "cleanBuffer");
       gengerateDelDataIds();
-      RCLCPP_INFO(this->get_logger(), "delete_ids_ size: %d", delete_ids_.size());
+      RCLCPP_INFO(this->get_logger(), "delete_ids_ size: %ld", delete_ids_.size());
       int del_id = delete_ids_.front();
       for (int i = 0; i < BUFFER_LENGTH; i++) {
         if(i == del_id) {
@@ -348,7 +348,7 @@ namespace rune
           del_id = delete_ids_.front();
         }
       }
-      RCLCPP_INFO(this->get_logger(), "cleanBuffer end, delete_ids_ size: %d", delete_ids_.size());
+      RCLCPP_INFO(this->get_logger(), "cleanBuffer end, delete_ids_ size: %ld", delete_ids_.size());
     }
 
     /**
@@ -378,7 +378,7 @@ namespace rune
         RCLCPP_ERROR(rclcpp::get_logger("prediction_node"), "Failed to write data: %s", out_file_path.data());
         return;
       }
-      for (int i = 0; i < data1.size(); i++)
+      for (size_t i = 0; i < data1.size(); i++)
       {
         out_file << data1[i] << "," << data2[i] << std::endl;
       }
