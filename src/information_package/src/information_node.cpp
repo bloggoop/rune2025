@@ -55,9 +55,9 @@ InformationNode::InformationNode(const rclcpp::NodeOptions & options)
   debug_dt_ =
     this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
   debug_speed_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
+    this->create_publisher<std_msgs::msg::Float64>("/debug/speed", rclcpp::SensorDataQoS());
   debug_heat_ =
-    this->create_publisher<std_msgs::msg::Float64>("/debug/serial_dt", rclcpp::SensorDataQoS());
+    this->create_publisher<std_msgs::msg::Float64>("/debug/heat", rclcpp::SensorDataQoS());
 }
 
 void InformationNode::receiveCallback(

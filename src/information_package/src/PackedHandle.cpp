@@ -64,9 +64,13 @@ void InformationNode::HandleUploadCMD_2(const rclcpp::Time& receive_stamp, const
     t.transform.rotation = tf2::toMsg(q);
     tf2_broadcaster_->sendTransform(t);
 
-    std_msgs::msg::Float64 dt;
+    std_msgs::msg::Float64 dt, speed, heat;
     dt.data = receive_packet.INSTimeCost;
+    speed.data = receive_packet.trigger_speed;
+    heat.data = receive_packet.shoot_residual_heat;
     debug_dt_->publish(dt);
+    debug_speed_->publish(speed);
+    debug_heat_->publish(heat);
   }
 
   {
