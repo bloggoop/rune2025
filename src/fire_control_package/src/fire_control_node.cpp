@@ -641,32 +641,40 @@ void FireControlNode::controlGimbalCallback()
     return;
   }
 
-  DownloadCMD_2 send_packet_2{};
-  drivers_interfaces::msg::SerialData serial_data_2;
+  
   if constexpr (ROBOT_TYPE == RobotType::Sentry)
   {
     if (is_invincible[(id_lock_ < 5) ? id_lock_ : (id_lock_-1)])
     {
       fire_command = FireCommand::CEASE_FIRE;
     }
+
+    DownloadCMD_2 send_packet_2{};
+    drivers_interfaces::msg::SerialData serial_data_2;
+
+    // TODO: 没有必要发给电控，火控里自行处理即可
+
+    send_packet_2.fire_control_off_distance = 0.0;
+    if (-1 != id_lock_)
+    {
+      double fire_control_off_distance_x = linear_target_status_.tracked_units.at(id_lock_).tracked_armor.target_state.x;
+      double fire_control_off_distance_y = linear_target_status_.tracked_units.at(id_lock_).tracked_armor.target_state.y;
+      send_packet_2.fire_control_off_distance = std::sqrt(fire_control_off_distance_x * fire_control_off_distance_x + fire_control_off_distance_y * fire_control_off_distance_y);
+    }
+
+    serial_data_2.cmd = 2;
+    serial_data_2.data.resize(sizeof(send_packet_2));
+    std::copy(
+      reinterpret_cast<uint8_t *>(&send_packet_2),
+      reinterpret_cast<uint8_t *>(&send_packet_2) + sizeof(send_packet_2),
+      serial_data_2.data.begin()
+    );
+    send_serial_data_->publish(serial_data_2);
   }
 
-  double fire_control_off_distance_x = linear_target_status_.tracked_units.at(id_lock_).tracked_armor.target_state.x;
-  double fire_control_off_distance_y = linear_target_status_.tracked_units.at(id_lock_).tracked_armor.target_state.y;
-
-
-  send_packet_2.fire_control_off_distance = std::sqrt(fire_control_off_distance_x * fire_control_off_distance_x + fire_control_off_distance_y * fire_control_off_distance_y);
   send_packet.allow_shoot = (fire_command == FireCommand::OPEN_FIRE) ? 1U : 0U;
 
-  serial_data_2.cmd = 2;
-  serial_data_2.data.resize(sizeof(send_packet_2));
-  std::copy(
-    reinterpret_cast<uint8_t *>(&send_packet_2),
-    reinterpret_cast<uint8_t *>(&send_packet_2) + sizeof(send_packet_2),
-    serial_data_2.data.begin()
-  );
-
-  send_serial_data_->publish(serial_data_2);
+  
   debug_msg_.allow_shoot = send_packet.allow_shoot;
   
   send_packet.yaw = static_cast<float>(target_gimbal_orientation.yaw);
