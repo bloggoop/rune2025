@@ -134,7 +134,7 @@ void PredictionNode::fanbladeCallback(
   fanblade_id_          = fanblade_msg->fanblade_now_id;
   now_angle_            = fanblade_msg->now_angle;
 
-  const Eigen::Vector3d fanblade_center_camera = {
+  const Eigen::Vector3d fanblade_center_odom = {
     fanblade_msg->fanblade_center.x,
     fanblade_msg->fanblade_center.y,
     fanblade_msg->fanblade_center.z
@@ -149,31 +149,31 @@ void PredictionNode::fanbladeCallback(
 
   const Eigen::Vector3d camera_point_mm = fanblade_center_camera * 1.0e3;
 
-  const Eigen::Vector3d t_wc{
-    fanblade_msg->t_vec[0],
-    fanblade_msg->t_vec[1],
-    fanblade_msg->t_vec[2]
-  };
+  // const Eigen::Vector3d t_wc{
+  //   fanblade_msg->t_vec[0],
+  //   fanblade_msg->t_vec[1],
+  //   fanblade_msg->t_vec[2]
+  // };
   const Eigen::Matrix<double, 3, 3> OpenCV_2_REP103 {{ 0, 0, 1},
                                                     {-1, 0, 0},
                                                     { 0,-1, 0}};
-  Eigen::Vector3d fanblade_center_odom =
-    OpenCV_2_REP103.transpose() *
-    world2camera_rotation.transpose() *
-    (camera_point_mm - t_wc);
+  // Eigen::Vector3d fanblade_center_odom =
+  //   OpenCV_2_REP103.transpose() *
+  //   world2camera_rotation.transpose() *
+  //   (camera_point_mm - t_wc);
   
-  static bool fanblade_lpf_inited = false;
-  static Eigen::Vector3d fanblade_center_lpf = Eigen::Vector3d::Zero();
-  const double alpha_input = 0.2;   
+  // static bool fanblade_lpf_inited = false;
+  // static Eigen::Vector3d fanblade_center_lpf = Eigen::Vector3d::Zero();
+  // const double alpha_input = 0.2;   
 
-  if (!fanblade_lpf_inited) {
-    fanblade_center_lpf = fanblade_center_odom;
-    fanblade_lpf_inited = true;
-  } else {
-    fanblade_center_lpf =
-      alpha_input * fanblade_center_odom +
-      (1.0 - alpha_input) * fanblade_center_lpf;
-  }
+  // if (!fanblade_lpf_inited) {
+  //   fanblade_center_lpf = fanblade_center_odom;
+  //   fanblade_lpf_inited = true;
+  // } else {
+  //   fanblade_center_lpf =
+  //     alpha_input * fanblade_center_odom +
+  //     (1.0 - alpha_input) * fanblade_center_lpf;
+  // }
 
   fanblade_center_odom = fanblade_center_lpf;
 

@@ -47,7 +47,7 @@ FireControlNode::FireControlNode(const rclcpp::NodeOptions & options)
   
   sub_tracker_rune_units_ =
     this->create_subscription<rm_msg::TrackedRune>(
-      "/rune/predict/target",
+      "/rune/tracker/target",
       rclcpp::SensorDataQoS(),
       std::bind(&FireControlNode::tracked_rune_unitsCallback,
       this,
