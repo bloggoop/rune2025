@@ -8,6 +8,7 @@ namespace rune
       rune_params_->RuneRadius = this->declare_parameter<double>("RuneRadius", rune_params_->RuneRadius);
       rune_params_->RHeight  = this->declare_parameter<double>("RHeight", rune_params_->RHeight);
       rune_status_str_ = this->declare_parameter<std::string>("autoaim_mode", "normal");
+      this->declare_parameter<std::string>("lightbar_color", "");
       RCLCPP_INFO(this->get_logger(), "OpenVINO declareParams success");
     }
     catch(const std::exception& e)

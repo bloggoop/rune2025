@@ -2,8 +2,8 @@
   ros__parameters:
     ## 射频
     low_shoot_freq: 16              # 低射频
-    mid_shoot_freq: 20              # 中射频
-    max_shoot_freq: 25              # 高射频
+    mid_shoot_freq: 16              # 中射频
+    max_shoot_freq: 16              # 高射频
 
     max_bullet_flight_time: 0.5     # 最大弹丸飞行时间, 超过此值则认为难以击中不进行射击
     safe_bullet_flight_time: 0.12   # 安全弹丸飞行时间, 低于此值则认为有极高命中率
