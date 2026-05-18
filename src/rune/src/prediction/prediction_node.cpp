@@ -147,7 +147,7 @@ void PredictionNode::fanbladeCallback(
 
   const Eigen::Matrix3d world2camera_rotation = world2camera.toRotationMatrix();
 
-  const Eigen::Vector3d camera_point_mm = fanblade_center_camera * 1.0e3;
+  const Eigen::Vector3d camera_point_mm = fanblade_center_odom * 1.0e3;
 
   // const Eigen::Vector3d t_wc{
   //   fanblade_msg->t_vec[0],
@@ -175,7 +175,7 @@ void PredictionNode::fanbladeCallback(
   //     (1.0 - alpha_input) * fanblade_center_lpf;
   // }
 
-  fanblade_center_odom = fanblade_center_lpf;
+  // fanblade_center_odom = fanblade_center_lpf;
 
   if (debug_) {
     std_msgs::msg::Float64 fanblade_x;
