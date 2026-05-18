@@ -282,7 +282,7 @@ void InformationNode::modifyAutoAimMode(uint8_t autoaim_mode)
   // RCLCPP_INFO(this->get_logger(), "Autoaim mode: %s", autoaim_mode.c_str());
   fc_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
 
-  if constexpr (ROBOT_TYPE != RobotType::Hero)
+  if constexpr (ROBOT_TYPE != RobotType::Hero && ROBOT_TYPE != RobotType::AirRobot)
   {
     rune_pre_param_client_modify_->set_parameters({rclcpp::Parameter("autoaim_mode", autoaim_mode_str)});
     rune_openvino_param_client_modify_->set_parameters(
@@ -324,7 +324,7 @@ void InformationNode::modifyMyTeamColor(uint8_t my_team_color)
 
   reco_param_client_modify_->set_parameters({param});
 
-  if constexpr (ROBOT_TYPE != RobotType::Hero)
+  if constexpr (ROBOT_TYPE != RobotType::Hero && ROBOT_TYPE != RobotType::AirRobot)
   {
     rune_openvino_param_client_modify_->set_parameters({param});
   }
