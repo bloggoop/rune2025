@@ -1,0 +1,28 @@
+image_width: 1440
+image_height: 1080
+camera_name: DA6792239
+camera_matrix:
+  rows: 3
+  cols: 3
+  data: [1814.837  ,    0.     ,  703.34527,
+            0.     , 1813.52635,  566.08458,
+            0.     ,    0.     ,    1.     ]
+distortion_model: plumb_bob
+distortion_coefficients:
+  rows: 1
+  cols: 5
+  data: [-0.084459, 0.147866, -0.000217, -0.000048, 0.000000]
+rectification_matrix:
+  rows: 3
+  cols: 3
+  data: [1., 0., 0.,
+         0., 1., 0.,
+         0., 0., 1.]
+projection_matrix:
+  rows: 3
+  cols: 4
+  data: [1795.88965,    0.     ,  702.613  ,    0.     ,
+            0.     , 1800.24255,  565.72803,    0.     ,
+            0.     ,    0.     ,    1.     ,    0.     ]
+
+#20260519 20:16 6mm
