@@ -7,5 +7,8 @@ if [ -z "$PC" ]; then
 fi
 
 rsync -azv \
+    --exclude='build/' \
+    --exclude='log/' \
+    --exclude='install/' \
     ../AutoAim \
     "pc${PC}@192.168.2.1${PC}:/home/pc${PC}/workspace/"
