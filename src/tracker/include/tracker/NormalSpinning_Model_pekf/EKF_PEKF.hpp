@@ -158,7 +158,7 @@ public:
 
         T R = (pair_id_) ? x0[Predict::R2] : x0[Predict::R1];
         T armor_pz = (pair_id_) ? x0[Predict::pZ] : T(0);
-        T total_yaw = std_rad(x0[Predict::ALPHA] + T(armor_id_) * T(M_PI_2));
+        T total_yaw = x0[Predict::ALPHA] + T(armor_id_) * T(M_PI_2);
         
         T sin_total_yaw = ceres::sin(total_yaw);
         T cos_total_yaw = ceres::cos(total_yaw);
@@ -223,15 +223,19 @@ public:
 
   struct MeasureNoise
   {
-    double k_base;
-    double k_distance;
-    double k_angle;
+    // double k_base;
+    // double k_distance;
+    // double k_angle;
 
-    double k_x;
-    double k_y;
-    double k_theta;
-    double k_height;
-    double k;
+    // double k_x;
+    // double k_y;
+    // double k_theta;
+    // double k_height;
+    // double k;
+
+    double r_uv_at_1m;
+    double r_uv_min;
+
   };
 
   struct VirtualMeasure
@@ -403,124 +407,139 @@ public:
     return Xp_;
   }
 
-  
-  MatrixZZ updateR(MeasureNoise measure_noise, 
-                   autoaim_sys_interfaces::msg::RotatedRect &left_lightbar, 
-                   autoaim_sys_interfaces::msg::RotatedRect &right_lightbar,
-                   double distance)
+
+  MatrixZZ updateR(MeasureNoise measure_noise,  double distance)
   {
-    const auto& [k_base, k_distance, k_angle, sigma_x, sigma_y, sigma_theta, sigma_h, sigma_k] = measure_noise;
-
-    const double left_lightbar_x = left_lightbar.center_x;
-    const double left_lightbar_y = left_lightbar.center_y;
-    const double left_lightbar_theta = left_lightbar.angle;
-    const double left_lightbar_h = left_lightbar.height;
-    const double left_lightbar_w = left_lightbar.width;
-
-    const double right_lightbar_x = right_lightbar.center_x;
-    const double right_lightbar_y = right_lightbar.center_y;
-    const double right_lightbar_theta = right_lightbar.angle;
-    const double right_lightbar_h = right_lightbar.height;  
-    const double right_lightbar_w = right_lightbar.width;
-
-    const double cos_theta_l = std::cos(left_lightbar_theta);
-    const double sin_theta_l = std::sin(left_lightbar_theta);
-    const double cos_theta_r = std::cos(right_lightbar_theta);
-    const double sin_theta_r = std::sin(right_lightbar_theta);
-    const double cos_theta_l_2 = cos_theta_l * cos_theta_l;
-    const double sin_theta_l_2 = sin_theta_l * sin_theta_l;
-    const double cos_theta_r_2 = cos_theta_r * cos_theta_r;
-    const double sin_theta_r_2 = sin_theta_r * sin_theta_r;
-
-    const double area_l_inverse = std::max(1e-6, 1.0 / (std::sqrt(left_lightbar_h * left_lightbar_w)));
-    const double area_r_inverse = std::max(1e-6, 1.0 / (std::sqrt(right_lightbar_h * right_lightbar_w)));
+    const double norm = std::max(distance, 0.01); 
     
-    const double h_l_2 = left_lightbar_h * left_lightbar_h;
-    const double h_r_2 = right_lightbar_h * right_lightbar_h;
-    const double sigma_theta_2 = sigma_theta * sigma_theta;
-    const double sigma_h_2 = sigma_h * sigma_h;
-    const double sigma_x_2 = sigma_x * sigma_x;
-    const double sigma_y_2 = sigma_y * sigma_y;
-
-    const double sigma_1 = h_l_2 * (sigma_theta_2 + sigma_k * area_l_inverse)  * 0.25;
-    const double sigma_2 = (sigma_h_2 + sigma_k * area_l_inverse)  * 0.25;
-    const double sigma_3 = sigma_k * area_l_inverse;
-
-    const double sigma_4 = h_r_2 * (sigma_theta_2 + sigma_k * area_r_inverse)  * 0.25;
-    const double sigma_5 = (sigma_h_2 + sigma_k * area_r_inverse)  * 0.25;
-    const double sigma_6 = sigma_k * area_r_inverse;
-
-    const double R00 = sigma_1 * cos_theta_l_2 + sigma_x_2 + sigma_2 * sin_theta_l_2 + sigma_3;
-    const double R01 = (sigma_1 - sigma_2) * sin_theta_l * cos_theta_l;
-    const double R06 = -sigma_1 * cos_theta_l_2 + sigma_x_2 - sigma_2 * sin_theta_l_2 + sigma_3;
-    const double R07 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
-    const double R10 = sigma_1 * sin_theta_l * cos_theta_l - sigma_2 * sin_theta_l * cos_theta_l;
-    const double R11 = sigma_1 * sin_theta_l_2 + sigma_y_2 + sigma_2 * cos_theta_l_2 + sigma_3;
-    const double R16 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
-    const double R17 = -sigma_1 * sin_theta_l_2 + sigma_y_2 - sigma_2 * cos_theta_l_2 + sigma_3;
-    const double R60 = -sigma_1 * cos_theta_l_2 + sigma_x_2 - sigma_2 * sin_theta_l_2 + sigma_3;
-    const double R61 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
-    const double R66 = sigma_1 * cos_theta_l_2 + sigma_x_2 + sigma_2 * sin_theta_l_2 + sigma_3;
-    const double R67 = sigma_1 * sin_theta_l * cos_theta_l - sigma_2 * sin_theta_l * cos_theta_l;
-    const double R70 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
-    const double R71 = -sigma_1 * sin_theta_l_2 + sigma_y_2 - sigma_2 * cos_theta_l_2 + sigma_3;
-    const double R76 = sigma_1 * sin_theta_l * cos_theta_l - sigma_2 * sin_theta_l * cos_theta_l;
-    const double R77 = sigma_1 * sin_theta_l_2 + sigma_y_2 + sigma_2 * cos_theta_l_2 + sigma_3;
-
-    const double R22 = sigma_4 * cos_theta_r_2 + sigma_x_2 + sigma_5 * sin_theta_r_2 + sigma_6;
-    const double R23 = (sigma_4 - sigma_5) * sin_theta_r * cos_theta_r;
-    const double R24 = -sigma_4 * cos_theta_r_2 + sigma_x_2 - sigma_5 * sin_theta_r_2 + sigma_6;
-    const double R25 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
-    const double R32 = sigma_4 * sin_theta_r * cos_theta_r - sigma_5 * sin_theta_r * cos_theta_r;
-    const double R33 = sigma_4 * sin_theta_r_2 + sigma_y_2 + sigma_5 * cos_theta_r_2 + sigma_6;
-    const double R34 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
-    const double R35 = -sigma_4 * sin_theta_r_2 + sigma_y_2 - sigma_5 * cos_theta_r_2 + sigma_6;
-    const double R42 = -sigma_4 * cos_theta_r_2 + sigma_x_2 - sigma_5 * sin_theta_r_2 + sigma_6;
-    const double R43 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
-    const double R44 = sigma_4 * cos_theta_r_2 + sigma_x_2 + sigma_5 * sin_theta_r_2 + sigma_6;
-    const double R45 = (sigma_4 - sigma_5) * sin_theta_r * cos_theta_r;
-    const double R52 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
-    const double R53 = -sigma_4 * sin_theta_r_2 + sigma_y_2 - sigma_5 * cos_theta_r_2 + sigma_6;
-    const double R54 = (sigma_4 - sigma_5) * sin_theta_r * cos_theta_r;
-    const double R55 = sigma_4 * sin_theta_r_2 + sigma_y_2 + sigma_5 * cos_theta_r_2 + sigma_6;
-
-    MatrixZZ R_geometry = MatrixZZ::Zero();
-
-    R_geometry <<
-        R00, R01, 0,   0,   0,   0,   R06, R07,
-        R10, R11, 0,   0,   0,   0,   R16, R17,
-        0,   0,   R22, R23, R24, R25, 0,   0,
-        0,   0,   R32, R33, R34, R35, 0,   0,
-        0,   0,   R42, R43, R44, R45, 0,   0,
-        0,   0,   R52, R53, R54, R55, 0,   0,
-        R60, R61, 0,   0,   0,   0,   R66, R67,
-        R70, R71, 0,   0,   0,   0,   R76, R77;
-
-    const double distance_2 = distance * distance;
-    double var_u = 3.4877182281059698 * distance_2 - 40.206810035646896 * distance + 96.51599737090989;
-    double var_v = -0.08823744611187687 * distance_2 - 1.229520900919157 * distance + 23.398709480542763;
-    double cov_uv = -1.1043436174067731 * distance + 6.80068278341484;
+    double u_r = std::max(
+      measure_noise.r_uv_at_1m * std::log(1.0 / norm + 1.0),
+      measure_noise.r_uv_min
+    );
  
-    var_u = std::max(var_u, 0.6);
-    var_v = std::max(var_v, 0.6);
-    const double cov_limit = 0.95 * std::sqrt(std::max(1e-9, var_u * var_v));
-    cov_uv = std::clamp(cov_uv, -cov_limit, cov_limit);
-
-    Eigen::Matrix2d floor_block = Eigen::Matrix2d::Zero();
-    floor_block(0, 0) = k_base * var_u;
-    floor_block(0, 1) = k_base * cov_uv;
-    floor_block(1, 0) = k_base * cov_uv;
-    floor_block(1, 1) = k_base * var_v;
-
-    MatrixZZ R_measurement = MatrixZZ::Zero();
-    R_measurement.block<2, 2>(0, 0) = floor_block;
-    R_measurement.block<2, 2>(2, 2) = floor_block;
-    R_measurement.block<2, 2>(4, 4) = floor_block;
-    R_measurement.block<2, 2>(6, 6) = floor_block;
-
-    R_ = R_geometry + R_measurement;
+    R_ = MatrixZZ::Identity() * u_r;
     return R_;
+
   }
+
+  
+  // MatrixZZ updateR(MeasureNoise measure_noise, 
+  //                  autoaim_sys_interfaces::msg::RotatedRect &left_lightbar, 
+  //                  autoaim_sys_interfaces::msg::RotatedRect &right_lightbar,
+  //                  double distance)
+  // {
+  //   const auto& [k_base, k_distance, k_angle, sigma_x, sigma_y, sigma_theta, sigma_h, sigma_k] = measure_noise;
+
+  //   const double left_lightbar_x = left_lightbar.center_x;
+  //   const double left_lightbar_y = left_lightbar.center_y;
+  //   const double left_lightbar_theta = left_lightbar.angle;
+  //   const double left_lightbar_h = left_lightbar.height;
+  //   const double left_lightbar_w = left_lightbar.width;
+
+  //   const double right_lightbar_x = right_lightbar.center_x;
+  //   const double right_lightbar_y = right_lightbar.center_y;
+  //   const double right_lightbar_theta = right_lightbar.angle;
+  //   const double right_lightbar_h = right_lightbar.height;  
+  //   const double right_lightbar_w = right_lightbar.width;
+
+  //   const double cos_theta_l = std::cos(left_lightbar_theta);
+  //   const double sin_theta_l = std::sin(left_lightbar_theta);
+  //   const double cos_theta_r = std::cos(right_lightbar_theta);
+  //   const double sin_theta_r = std::sin(right_lightbar_theta);
+  //   const double cos_theta_l_2 = cos_theta_l * cos_theta_l;
+  //   const double sin_theta_l_2 = sin_theta_l * sin_theta_l;
+  //   const double cos_theta_r_2 = cos_theta_r * cos_theta_r;
+  //   const double sin_theta_r_2 = sin_theta_r * sin_theta_r;
+
+  //   const double area_l_inverse = std::max(1e-6, 1.0 / (std::sqrt(left_lightbar_h * left_lightbar_w)));
+  //   const double area_r_inverse = std::max(1e-6, 1.0 / (std::sqrt(right_lightbar_h * right_lightbar_w)));
+    
+  //   const double h_l_2 = left_lightbar_h * left_lightbar_h;
+  //   const double h_r_2 = right_lightbar_h * right_lightbar_h;
+  //   const double sigma_theta_2 = sigma_theta * sigma_theta;
+  //   const double sigma_h_2 = sigma_h * sigma_h;
+  //   const double sigma_x_2 = sigma_x * sigma_x;
+  //   const double sigma_y_2 = sigma_y * sigma_y;
+
+  //   const double sigma_1 = h_l_2 * (sigma_theta_2 + sigma_k * area_l_inverse)  * 0.25;
+  //   const double sigma_2 = (sigma_h_2 + sigma_k * area_l_inverse)  * 0.25;
+  //   const double sigma_3 = sigma_k * area_l_inverse;
+
+  //   const double sigma_4 = h_r_2 * (sigma_theta_2 + sigma_k * area_r_inverse)  * 0.25;
+  //   const double sigma_5 = (sigma_h_2 + sigma_k * area_r_inverse)  * 0.25;
+  //   const double sigma_6 = sigma_k * area_r_inverse;
+
+  //   const double R00 = sigma_1 * cos_theta_l_2 + sigma_x_2 + sigma_2 * sin_theta_l_2 + sigma_3;
+  //   const double R01 = (sigma_1 - sigma_2) * sin_theta_l * cos_theta_l;
+  //   const double R06 = -sigma_1 * cos_theta_l_2 + sigma_x_2 - sigma_2 * sin_theta_l_2 + sigma_3;
+  //   const double R07 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
+  //   const double R10 = sigma_1 * sin_theta_l * cos_theta_l - sigma_2 * sin_theta_l * cos_theta_l;
+  //   const double R11 = sigma_1 * sin_theta_l_2 + sigma_y_2 + sigma_2 * cos_theta_l_2 + sigma_3;
+  //   const double R16 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
+  //   const double R17 = -sigma_1 * sin_theta_l_2 + sigma_y_2 - sigma_2 * cos_theta_l_2 + sigma_3;
+  //   const double R60 = -sigma_1 * cos_theta_l_2 + sigma_x_2 - sigma_2 * sin_theta_l_2 + sigma_3;
+  //   const double R61 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
+  //   const double R66 = sigma_1 * cos_theta_l_2 + sigma_x_2 + sigma_2 * sin_theta_l_2 + sigma_3;
+  //   const double R67 = sigma_1 * sin_theta_l * cos_theta_l - sigma_2 * sin_theta_l * cos_theta_l;
+  //   const double R70 = -sigma_1 * sin_theta_l * cos_theta_l + sigma_2 * sin_theta_l * cos_theta_l;
+  //   const double R71 = -sigma_1 * sin_theta_l_2 + sigma_y_2 - sigma_2 * cos_theta_l_2 + sigma_3;
+  //   const double R76 = sigma_1 * sin_theta_l * cos_theta_l - sigma_2 * sin_theta_l * cos_theta_l;
+  //   const double R77 = sigma_1 * sin_theta_l_2 + sigma_y_2 + sigma_2 * cos_theta_l_2 + sigma_3;
+
+  //   const double R22 = sigma_4 * cos_theta_r_2 + sigma_x_2 + sigma_5 * sin_theta_r_2 + sigma_6;
+  //   const double R23 = (sigma_4 - sigma_5) * sin_theta_r * cos_theta_r;
+  //   const double R24 = -sigma_4 * cos_theta_r_2 + sigma_x_2 - sigma_5 * sin_theta_r_2 + sigma_6;
+  //   const double R25 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
+  //   const double R32 = sigma_4 * sin_theta_r * cos_theta_r - sigma_5 * sin_theta_r * cos_theta_r;
+  //   const double R33 = sigma_4 * sin_theta_r_2 + sigma_y_2 + sigma_5 * cos_theta_r_2 + sigma_6;
+  //   const double R34 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
+  //   const double R35 = -sigma_4 * sin_theta_r_2 + sigma_y_2 - sigma_5 * cos_theta_r_2 + sigma_6;
+  //   const double R42 = -sigma_4 * cos_theta_r_2 + sigma_x_2 - sigma_5 * sin_theta_r_2 + sigma_6;
+  //   const double R43 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
+  //   const double R44 = sigma_4 * cos_theta_r_2 + sigma_x_2 + sigma_5 * sin_theta_r_2 + sigma_6;
+  //   const double R45 = (sigma_4 - sigma_5) * sin_theta_r * cos_theta_r;
+  //   const double R52 = -sigma_4 * sin_theta_r * cos_theta_r + sigma_5 * sin_theta_r * cos_theta_r;
+  //   const double R53 = -sigma_4 * sin_theta_r_2 + sigma_y_2 - sigma_5 * cos_theta_r_2 + sigma_6;
+  //   const double R54 = (sigma_4 - sigma_5) * sin_theta_r * cos_theta_r;
+  //   const double R55 = sigma_4 * sin_theta_r_2 + sigma_y_2 + sigma_5 * cos_theta_r_2 + sigma_6;
+
+  //   MatrixZZ R_geometry = MatrixZZ::Zero();
+
+  //   R_geometry <<
+  //       R00, R01, 0,   0,   0,   0,   R06, R07,
+  //       R10, R11, 0,   0,   0,   0,   R16, R17,
+  //       0,   0,   R22, R23, R24, R25, 0,   0,
+  //       0,   0,   R32, R33, R34, R35, 0,   0,
+  //       0,   0,   R42, R43, R44, R45, 0,   0,
+  //       0,   0,   R52, R53, R54, R55, 0,   0,
+  //       R60, R61, 0,   0,   0,   0,   R66, R67,
+  //       R70, R71, 0,   0,   0,   0,   R76, R77;
+
+  //   const double distance_2 = distance * distance;
+  //   double var_u = 3.4877182281059698 * distance_2 - 40.206810035646896 * distance + 96.51599737090989;
+  //   double var_v = -0.08823744611187687 * distance_2 - 1.229520900919157 * distance + 23.398709480542763;
+  //   double cov_uv = -1.1043436174067731 * distance + 6.80068278341484;
+ 
+  //   var_u = std::max(var_u, 0.6);
+  //   var_v = std::max(var_v, 0.6);
+  //   const double cov_limit = 0.95 * std::sqrt(std::max(1e-9, var_u * var_v));
+  //   cov_uv = std::clamp(cov_uv, -cov_limit, cov_limit);
+
+  //   Eigen::Matrix2d floor_block = Eigen::Matrix2d::Zero();
+  //   floor_block(0, 0) = k_base * var_u;
+  //   floor_block(0, 1) = k_base * cov_uv;
+  //   floor_block(1, 0) = k_base * cov_uv;
+  //   floor_block(1, 1) = k_base * var_v;
+
+  //   MatrixZZ R_measurement = MatrixZZ::Zero();
+  //   R_measurement.block<2, 2>(0, 0) = floor_block;
+  //   R_measurement.block<2, 2>(2, 2) = floor_block;
+  //   R_measurement.block<2, 2>(4, 4) = floor_block;
+  //   R_measurement.block<2, 2>(6, 6) = floor_block;
+
+  //   R_ = R_geometry + R_measurement;
+  //   return R_;
+  // }
 
   VectorX updateVirtual(const VectorX &X_virtual)
   {

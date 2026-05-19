@@ -35,6 +35,8 @@ void NormalSpinning_Model_pekf::declareParams()
       {"normal_spinning_model_pekf_measurement_k_theta",     P(0.0)},
       {"normal_spinning_model_pekf_measurement_k_height",    P(0.0)},
       {"normal_spinning_model_pekf_measurement_k",           P(0.0)},
+      {"normal_spinning_model_pekf_measurement_r_uv_at_1m",  P(0.0)},
+      {"normal_spinning_modek_pekf_measurement_r_uv_min",    P(0.0)},
       // {"normal_spinning_model_pekf_windows_size",            P(0.0)},
       // {"normal_spinning_model_pekf_min_sample",              P(0.0)},
       // {"normal_spinning_model_pekf_min_pair_samples",        P(0.0)},

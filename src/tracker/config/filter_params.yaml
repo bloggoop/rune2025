@@ -31,15 +31,14 @@
   ros__parameters:
     debug: false
     outpost_spin_model_chi_square_threshold: 0.1
-    outpost_spin_model_process_sigma_x: 0.0001
-    outpost_spin_model_process_sigma_y: 0.0001
-    outpost_spin_model_process_sigma_z: 0.0001
-    outpost_spin_model_process_sigma_pz: 1.0e-4
-    outpost_spin_model_process_sigma_alpha: 0.001
+    outpost_spin_model_process_sigma_x: 0.00001
+    outpost_spin_model_process_sigma_y: 0.00001
+    outpost_spin_model_process_sigma_z: 0.00001
+    outpost_spin_model_process_sigma_alpha: 0.0001
     outpost_spin_model_process_sigma_r: 0.0001
-    outpost_spin_model_measurement_sigma_r: 0.001
-    outpost_spin_model_measurement_sigma_theta: 0.0001
-    outpost_spin_model_measurement_sigma_phi: 0.0001
+    outpost_spin_model_measurement_sigma_x: 0.003
+    outpost_spin_model_measurement_sigma_theta: 0.003
+    outpost_spin_model_measurement_sigma_phi: 0.003
     outpost_spin_model_measurement_sigma_alpha: 0.003
 
 /NormalSpinning_Model_pekf:
@@ -49,23 +48,27 @@
     normal_spinning_model_pekf_process_sigma_x: 0.5
     normal_spinning_model_pekf_process_sigma_y: 0.5
     normal_spinning_model_pekf_process_sigma_z: 0.001
-    normal_spinning_model_pekf_process_sigma_pz: 0.0001
+    normal_spinning_model_pekf_process_sigma_pz: 0.00005
     normal_spinning_model_pekf_process_sigma_alpha: 0.5
     normal_spinning_model_pekf_process_sigma_r: 0.00001
 
     normal_spinning_model_pekf_measurement_k_base: 0.15
     normal_spinning_model_pekf_measurement_k_distance: 0.0001
     normal_spinning_model_pekf_measurement_k_angle: 0.0001
+    normal_spinning_model_pekf_measurement_r_uv_at_1m: 70.0
+    normal_spinning_modek_pekf_measurement_r_uv_min: 80.0
 
     normal_spinning_model_pekf_measurement_k_x: 0.1
     normal_spinning_model_pekf_measurement_k_y: 0.1
     normal_spinning_model_pekf_measurement_k_theta: 0.005
     normal_spinning_model_pekf_measurement_k_height: 0.01
-    normal_spinning_model_pekf_measurement_k: 10.0
-    
+    normal_spinning_model_pekf_measurement_k: 5.0
     #Windows optimization
     # normal_spinning_model_pekf_windows_size: 50
     # normal_spinning_model_pekf_min_samples: 10
     # normal_spinning_model_pekf_min_pair_samples: 2
     # normal_spinning_model_pekf_optimize_interval: 2
     # normal_spinning_model_pekf_ceres_max_iterations: 20
+
+
+

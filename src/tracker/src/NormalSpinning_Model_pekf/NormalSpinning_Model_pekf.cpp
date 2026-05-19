@@ -373,10 +373,12 @@ void NormalSpinning_Model_pekf::unitsCallback
             const auto& position = min_dist_armor->pose.position;
             const auto& orientation = min_dist_armor->pose.orientation;
             const double armor_alpha = Quaterniond2EulerAngle(orientation).yaw;
+            const double alpha_init = armor_alpha;
 
             EKF_PEKF::VectorX x0;            
-            x0 << position.x, 0.0, position.y, 0.0, position.z, 0.0, 0.1, armor_alpha, 0.0, 0.20, 0.20;
-            unit_tracker.last_yaw = armor_alpha;
+            x0 << position.x, 0.0, position.y, 0.0, position.z, 0.0, 0.1, alpha_init, 0.0, 0.20, 0.20;
+            unit_tracker.last_yaw = alpha_init
+            ;
             if (!unit_tracker.ekf_pekf)
             {   
                 RCLCPP_INFO(this->get_logger(), "EKF shared ptr is null, re-create it.");
@@ -509,10 +511,13 @@ void NormalSpinning_Model_pekf::unitsCallback
                 const double k_theta = this->get_parameter("normal_spinning_model_pekf_measurement_k_theta").as_double();
                 const double k_height = this->get_parameter("normal_spinning_model_pekf_measurement_k_height").as_double();
                 const double k = this->get_parameter("normal_spinning_model_pekf_measurement_k").as_double();
+                const double r_uv_at_1m = this->get_parameter("normal_spinning_model_pekf_measurement_r_uv_at_1m").as_double();
+                const double r_uv_min = this->get_parameter("normal_spinning_modek_pekf_measurement_r_uv_min").as_double();
 
                 double distance = dist3D(tracked_odom_armor.pose.position, Eigen::Vector3d{0, 0, 0});
 
-                unit_tracker.ekf_pekf->updateR({k_base, k_distance, k_angle, k_x, k_y, k_theta, k_height, k}, tracked_camera_armor.left_light_bar, tracked_camera_armor.right_light_bar, distance);
+                // unit_tracker.ekf_pekf->updateR({k_base, k_distance, k_angle, k_x, k_y, k_theta, k_height, k}, tracked_camera_armor.left_light_bar, tracked_camera_armor.right_light_bar, distance);
+                unit_tracker.ekf_pekf->updateR({r_uv_at_1m, r_uv_min}, distance);
 
                 EKF_PEKF::VectorZ Z;
                 for (size_t i = 0; i < 4; ++ i)
