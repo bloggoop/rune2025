@@ -610,7 +610,7 @@ void NormalSpinning_Model_pekf::unitsCallback
                 //         Z, Z_other,
                 //         R0, R_other
                 //     );
-                // }
+                }
                 // else 
                 // {
                 unit_tracker.ekf_pekf->update(EKF_PEKF::Measure(best_armor_id,
