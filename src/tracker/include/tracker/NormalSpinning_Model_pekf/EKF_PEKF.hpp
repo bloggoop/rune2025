@@ -18,6 +18,8 @@ public:
   //Measurement Vector;
   static constexpr int N_ZV = 3;
   //Virtual Measurement Vector;
+  static constexpr int N_Z_DUAL = 2 * N_Z;
+  //Dual Measurement Vector;
   using MatrixXX = Eigen::Matrix<double, N_X, N_X>;
   using MatrixZX = Eigen::Matrix<double, N_Z, N_X>;
   using MatrixXZ = Eigen::Matrix<double, N_X, N_Z>;
@@ -28,6 +30,11 @@ public:
   using MatrixXZV = Eigen::Matrix<double, N_X, N_ZV>;
   using VectorZV = Eigen::Matrix<double, N_ZV, 1>;
   using MatrixZVZV = Eigen::Matrix<double, N_ZV, N_ZV>;
+
+  using MatrixZDUALX = Eigen::Matrix<double, N_Z_DUAL, N_X>;
+  using VectorZDUAL = Eigen::Matrix<double, N_Z_DUAL, 1>;
+  using MatrixXZDUAL = Eigen::Matrix<double, N_X, N_Z_DUAL>;
+  using MatrixZDUALZDUAL = Eigen::Matrix<double, N_Z_DUAL, N_Z_DUAL>;
   // transition to [-PI, PI] in radian
 
   static constexpr int IEKF_MAX_ITER = 10;
@@ -121,7 +128,7 @@ public:
     Eigen::Matrix3d camera2odom_rotation_inverse_;
     Eigen::Vector3d camera2odom_translation_;
 
-    double pitch_ = 15 / 180 * M_PI;
+    double pitch_ = 15.0 / 180.0 * M_PI;
 
     explicit Measure(int armor_id, const Eigen::Matrix3d &camera_K,
                      const Eigen::Matrix<double, 4, 3> &armor_points,
@@ -158,8 +165,8 @@ public:
 
         T R = (pair_id_) ? x0[Predict::R2] : x0[Predict::R1];
         T armor_pz = (pair_id_) ? x0[Predict::pZ] : T(0);
-        T total_yaw = x0[Predict::ALPHA] + T(armor_id_) * T(M_PI_2);
-        
+        T total_yaw = std_rad(x0[Predict::ALPHA] + T(armor_id_) * T(M_PI_2));
+        //TODO: Need check the std_rad
         T sin_total_yaw = ceres::sin(total_yaw);
         T cos_total_yaw = ceres::cos(total_yaw);
 
@@ -263,6 +270,7 @@ public:
     MatrixZVZV R_virtual_ = MatrixZVZV::Identity(); // Virtual_Measurement_Process_Covariance
     MatrixXZV K_virtual_ = MatrixXZV::Identity();     // Virtual_Measurement_Kalman_Gain
     VectorZ errZ_ = VectorZ::Zero();
+    VectorZDUAL errZ_dual_ = VectorZDUAL::Zero();
     // double stateErr_ = 0;
     std::vector<MatrixZZ> Rs_;              // Measurement_Process_Covariances
     MatrixXZ K_     = MatrixXZ::Zero();     // Kalman_Gain
@@ -330,6 +338,7 @@ public:
   size_t not_normal_count() const {  return not_normal_count_;}
   VectorX Xe() const { return Xe_; }
   VectorX Xp() const { return Xp_; }
+  MatrixZZ getR() const { return R_; }
 
   bool isnormal()
   {
@@ -407,8 +416,8 @@ public:
     return Xp_;
   }
 
-
-  MatrixZZ updateR(MeasureNoise measure_noise,  double distance)
+  MatrixZZ updateR(MeasureNoise measure_noise, 
+                  double distance)
   {
     const double norm = std::max(distance, 0.01); 
     
@@ -691,6 +700,88 @@ public:
 
     return best_armor_id;
   }
+  template<class TransformFunc>
+  VectorX updateDual(TransformFunc &&func0,
+                     TransformFunc &&func1,
+                     const VectorZ &Z0, const VectorZ &Z1,
+                     const MatrixZZ &R0, const MatrixZZ &R1)
+  {
+
+    VectorZDUAL Z_dual;
+    Z_dual.head<N_Z>() = Z0;
+    Z_dual.tail<N_Z>() = Z1;
+
+    MatrixZDUALZDUAL R_dual = MatrixZDUALZDUAL::Zero();
+    R_dual.topLeftCorner<N_Z, N_Z>() = R0;
+    R_dual.bottomRightCorner<N_Z, N_Z>() = R1;
+
+    VectorX Xi = Xp_;
+    MatrixXX P_pred = P_; 
+
+    for (int iter = 0; iter < IEKF_MAX_ITER; ++iter)
+    {
+      VectorZ Zp0, Zp1;
+      MatrixZX H0, H1;
+      linearize_measurement(func0, Xi, Zp0, H0);
+      linearize_measurement(func1, Xi, Zp1, H1);
+
+      VectorZDUAL Zp_dual;
+      Zp_dual.head<N_Z>() = Zp0;
+      Zp_dual.tail<N_Z>() = Zp1;
+
+      MatrixZDUALX H_dual = MatrixZDUALX::Zero();
+      H_dual.block<N_Z, N_X>(0, 0) = H0;
+      H_dual.block<N_Z, N_X>(N_Z, 0) = H1;
+
+      MatrixZDUALZDUAL S_dual = H_dual * P_pred * H_dual.transpose() + R_dual;
+      MatrixXZDUAL K_dual = P_pred * H_dual.transpose() * S_dual.inverse();
+
+      VectorX Xi_new =  Xp_ + K_dual * (Z_dual - Zp_dual + H_dual * (Xi - Xp_));
+      // Xi_new[Predict::R1] = std::max(Xi_new[Predict::R1], 0.075); 
+      // Xi_new[Predict::R2] = std::max(Xi_new[Predict::R2], 0.075); 
+      double delta_norm = (Xi_new - Xi).norm();
+      Xi = Xi_new;
+
+      if (delta_norm < IEKF_CONVERGE_THRESHOLD)
+      {
+        break;
+      }
+    }
+
+    VectorZ Zp0, Zp1;
+    MatrixZX H0, H1;
+    linearize_measurement(func0, Xi, Zp0, H0);
+    linearize_measurement(func1, Xi, Zp1, H1);
+
+    VectorZDUAL Zp_dual;
+    Zp_dual.head<N_Z>() = Zp0;
+    Zp_dual.tail<N_Z>() = Zp1;
+
+    MatrixZDUALX H_dual = MatrixZDUALX::Zero();
+    H_dual.block<N_Z, N_X>(0, 0) = H0;
+    H_dual.block<N_Z, N_X>(N_Z, 0) = H1;
+
+    errZ_dual_ = Z_dual - Zp_dual;
+
+    MatrixZDUALZDUAL S_dual = H_dual * P_pred * H_dual.transpose() + R_dual;
+    MatrixXZDUAL K_dual = P_pred * H_dual.transpose() * S_dual.inverse();
+
+    Xe_ = Xi;
+    Zp_ = Zp0;
+    H_ = H0;
+
+    auto I_minus_KH = MatrixXX::Identity() - K_dual * H_dual;
+    P_ = I_minus_KH * P_ * I_minus_KH.transpose() + K_dual * R_dual * K_dual.transpose();
+
+    if (!isnormal())
+    {
+      reset();
+      ++not_normal_count_;
+    }
+    return Xe_;
+
+  }
+
 
   template<class TransformFunc>
   VectorX update(TransformFunc &&func, const VectorZ &Z, int pair_id)
