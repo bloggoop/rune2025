@@ -320,12 +320,6 @@ void OpenVINO_node::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr & 
 
     fanblade_msg.quaternion.orientation = tf2::toMsg(tf2_quaternion);
 
-    if(showfps_) {
-      timecost_->FPS += 1;
-      const auto end_img_callback = this->now();
-      timecost_->ImgCallback_cost = (end_img_callback - start_img_callback).to_chrono<std::chrono::milliseconds>().count();
-      RCLCPP_INFO(this->get_logger(), "推理节点耗时：%d ms", timecost_->ImgCallback_cost);
-    }
     
 
     // /* send rune-fanblade msg */
@@ -397,10 +391,6 @@ void OpenVINO_node::ImgCallback(const sensor_msgs::msg::Image::ConstSharedPtr & 
     solvepose_fanblade_0_->update(camera_info_->camera_matrix_, camera_info_->dist_coeffs_);
   }
 
-  void OpenVINO_node::showFps() {
-    RCLCPP_INFO(this->get_logger(), "推理帧率：%d fps", timecost_->FPS);
-    timecost_->FPS = 0;
-  }
 
   void OpenVINO_node::preReadyCallback(const std_msgs::msg::Bool::ConstSharedPtr msg) {
     pre_ready_ = msg->data;

@@ -105,7 +105,6 @@ namespace rune{
     struct Timecost 
     {
       int ImgCallback_cost;
-      int FPS = 0;
     };
 
     OpenVINO_node(const rclcpp::NodeOptions & options);
@@ -131,7 +130,6 @@ namespace rune{
 
   private:
     bool debug_ = true; /**< 总调试开关 */
-    bool showfps_=true; /**< 显示帧率开关 */
     std::string rune_status_str_ = "normal"; /**< 节点状态字符串 */
     bool pre_ready_ = false; /**< 预测准备状态 */
     // std::string R_model_path_ = ament_index_cpp::get_package_share_directory("rune") + "models/R.onnx";
