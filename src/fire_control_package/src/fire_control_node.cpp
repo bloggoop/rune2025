@@ -477,7 +477,7 @@ FireControlNode::RuneResultUnit FireControlNode::computeRuneAim()
   
   RuneResultUnit result;
 
-  // result.hit_state = rune_target_status_.target_state;
+  result.hit_state = rune_target_status_.target_state;
   result.observe_stamp = rune_target_status_.header.stamp;
   result.rune_type = autoaim_mode_;
 
@@ -578,7 +578,11 @@ void FireControlNode::controlGimbalCallback()
 
     const double rune_yaw_offset = 0.0;
     const double rune_pitch_offset = 0.0;
-
+    // const auto rune_target = computeRuneAim();
+    // target_gimbal_orientation.yaw =
+    //   rune_target.aim_yaw + deg2rad(rune_yaw_offset);
+    // target_gimbal_orientation.pitch =
+    //   rune_target.aim_pitch + deg2rad(rune_pitch_offset);
     if (rune_target_status_.is_tracked)
     {
       const auto rune_target = computeRuneAim();
@@ -619,8 +623,8 @@ void FireControlNode::controlGimbalCallback()
 
         send_packet.yaw_dot = 0.0;
 
-        target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
-        target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
+        // target_gimbal_orientation.yaw   += deg2rad(shoot_params_.yaw_offset);
+        // target_gimbal_orientation.pitch += deg2rad(shoot_params_.pitch_offset);
       }
     }
   }
