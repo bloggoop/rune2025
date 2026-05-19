@@ -535,10 +535,14 @@ void FireControlNode::controlGimbalCallback()
 
     const auto linear_target = computeLinearAim();
     
-    auto spinning_target = computeSpinningAim();
+    SpinResultUnit spinning_target{};
     if (shoot_params_.is_use_trajectory_plan)
     {
       spinning_target = computePlanSpinningAim();
+    }
+    else
+    {
+      spinning_target = computeSpinningAim();
     }
     // 判断使用的Tracker模型
     switch(chooseTrackerModel(linear_target, spinning_target))

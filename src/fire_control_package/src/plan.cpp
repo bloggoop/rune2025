@@ -228,6 +228,9 @@ FireControlNode::SpinResultUnit FireControlNode::computePlanSpinningAim()
   debug_msg_.plan_yaw_current = result.aim_yaw_motor_current;
   debug_msg_.plan_pitch_current = result.aim_pitch_motor_current;
 
+  result.is_ok = true;
+  result.aim_armor_hit_state.dtheta = result.now_state.dtheta; // 暂时适配chooseTrackerModel
+
   return result;
 }
 
