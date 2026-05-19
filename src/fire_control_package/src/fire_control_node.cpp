@@ -536,7 +536,10 @@ void FireControlNode::controlGimbalCallback()
     const auto linear_target = computeLinearAim();
     
     auto spinning_target = computeSpinningAim();
-    auto spinning_target_MPC = computePlanSpinningAim();
+    if (shoot_params_.is_use_trajectory_plan)
+    {
+      spinning_target = computePlanSpinningAim();
+    }
     // 判断使用的Tracker模型
     switch(chooseTrackerModel(linear_target, spinning_target))
     { 
@@ -550,7 +553,7 @@ void FireControlNode::controlGimbalCallback()
       case TrackerModelType::SPINNING_MODEL:
         if (shoot_params_.is_use_trajectory_plan)
         {
-          this->updateTargetFromSpinningModel_Plan(spinning_target_MPC, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
+          this->updateTargetFromSpinningModel_Plan(spinning_target, now_gimbal_orientation, target_gimbal_orientation, send_packet, fire_command);
         }
         else
         {
