@@ -537,62 +537,62 @@ void NormalSpinning_Model_pekf::unitsCallback
                 int best_pair_id = best_armor_id % 2;
                 unit_tracker.ekf_pekf->updateExtrinsics(camera2odom_rotation, camera2odom_translation);
 
-                if (odom_unit.armors.size() == 2)
-                {
-                    const int other_armor_id = 1 - id;
-                    other_camera_armor = camera_unit.armors.at(other_armor_id);
-                    other_odom_armor = odom_unit.armors.at(other_armor_id);
+                // if (odom_unit.armors.size() == 2)
+                // {
+                //     const int other_armor_id = 1 - id;
+                //     other_camera_armor = camera_unit.armors.at(other_armor_id);
+                //     other_odom_armor = odom_unit.armors.at(other_armor_id);
 
-                    Eigen::Matrix<double, 4, 3> other_armor_points;
-                    for (size_t i = 0; i < other_camera_armor.object_points.size(); ++ i)
-                    {
-                        other_armor_points(i, 0) = other_camera_armor.object_points.at(i).z / 1e3;
-                        other_armor_points(i, 1) = - other_camera_armor.object_points.at(i).x / 1e3;
-                        other_armor_points(i, 2) = - other_camera_armor.object_points.at(i).y / 1e3;
-                    }
+                //     Eigen::Matrix<double, 4, 3> other_armor_points;
+                //     for (size_t i = 0; i < other_camera_armor.object_points.size(); ++ i)
+                //     {
+                //         other_armor_points(i, 0) = other_camera_armor.object_points.at(i).z / 1e3;
+                //         other_armor_points(i, 1) = - other_camera_armor.object_points.at(i).x / 1e3;
+                //         other_armor_points(i, 2) = - other_camera_armor.object_points.at(i).y / 1e3;
+                //     }
 
-                    Eigen::Matrix<double, 4, 2> other_undistorted_image_points;
-                    {
-                        std::vector<cv::Point2f> src_points;
-                        std::vector<cv::Point2f> dst_points;
-                        for (size_t i = 0; i < 4; ++ i)
-                        {
-                            src_points.emplace_back(
-                                static_cast<float>(other_camera_armor.armor_angle_points.at(i * 2)),
-                                static_cast<float>(other_camera_armor.armor_angle_points.at(i * 2 + 1))
-                            );
-                        }
-                        cv::undistortPoints(
-                            src_points,
-                            dst_points,
-                            cv_camera_matrix,
-                            cv_distort_coeffs,
-                            cv::noArray(),
-                            cv_camera_matrix
-                        );
-                        for (size_t i = 0; i < 4; ++ i)
-                        {
-                            other_undistorted_image_points(i, 0) = static_cast<double>(dst_points.at(i).x);
-                            other_undistorted_image_points(i, 1) = static_cast<double>(dst_points.at(i).y);
-                        }
-                    }
+                //     Eigen::Matrix<double, 4, 2> other_undistorted_image_points;
+                //     {
+                //         std::vector<cv::Point2f> src_points;
+                //         std::vector<cv::Point2f> dst_points;
+                //         for (size_t i = 0; i < 4; ++ i)
+                //         {
+                //             src_points.emplace_back(
+                //                 static_cast<float>(other_camera_armor.armor_angle_points.at(i * 2)),
+                //                 static_cast<float>(other_camera_armor.armor_angle_points.at(i * 2 + 1))
+                //             );
+                //         }
+                //         cv::undistortPoints(
+                //             src_points,
+                //             dst_points,
+                //             cv_camera_matrix,
+                //             cv_distort_coeffs,
+                //             cv::noArray(),
+                //             cv_camera_matrix
+                //         );
+                //         for (size_t i = 0; i < 4; ++ i)
+                //         {
+                //             other_undistorted_image_points(i, 0) = static_cast<double>(dst_points.at(i).x);
+                //             other_undistorted_image_points(i, 1) = static_cast<double>(dst_points.at(i).y);
+                //         }
+                //     }
 
-                    EKF_PEKF::VectorZ Z_other;
-                    for (size_t i = 0; i < 4; ++i)
-                    {
-                        Z_other(EKF_PEKF::Measure::u1 + i * 2) = other_undistorted_image_points(i, 0);
-                        Z_other(EKF_PEKF::Measure::v1 + i * 2) = other_undistorted_image_points(i, 1);
-                    }
+                //     EKF_PEKF::VectorZ Z_other;
+                //     for (size_t i = 0; i < 4; ++i)
+                //     {
+                //         Z_other(EKF_PEKF::Measure::u1 + i * 2) = other_undistorted_image_points(i, 0);
+                //         Z_other(EKF_PEKF::Measure::v1 + i * 2) = other_undistorted_image_points(i, 1);
+                //     }
 
-                    double distance2 = dist3D(other_odom_armor.pose.position, Eigen::Vector3d{0, 0, 0});
-                    unit_tracker.ekf_pekf->updateR({r_uv_at_1m, r_uv_min}, distance2);
-                    EKF_PEKF::MatrixZZ R_other = unit_tracker.ekf_pekf->getR();
+                //     double distance2 = dist3D(other_odom_armor.pose.position, Eigen::Vector3d{0, 0, 0});
+                //     unit_tracker.ekf_pekf->updateR({r_uv_at_1m, r_uv_min}, distance2);
+                //     EKF_PEKF::MatrixZZ R_other = unit_tracker.ekf_pekf->getR();
 
-                    double yaw_tracked = Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw;
-                    double yaw_other = Quaterniond2EulerAngle(other_odom_armor.pose.orientation).yaw;
-                    double yaw_diff = std_rad(yaw_tracked - yaw_other);
-                    int best_armor_id_for_other = (yaw_diff > 0) ? (best_armor_id + 1) % 4
-                                                                 : (best_armor_id + 3) % 4;
+                //     double yaw_tracked = Quaterniond2EulerAngle(tracked_odom_armor.pose.orientation).yaw;
+                //     double yaw_other = Quaterniond2EulerAngle(other_odom_armor.pose.orientation).yaw;
+                //     double yaw_diff = std_rad(yaw_tracked - yaw_other);
+                //     int best_armor_id_for_other = (yaw_diff > 0) ? (best_armor_id + 1) % 4
+                //                                                  : (best_armor_id + 3) % 4;
 
                 //     unit_tracker.ekf_pekf->updateDual(
                 //         EKF_PEKF::Measure(best_armor_id,
@@ -610,7 +610,7 @@ void NormalSpinning_Model_pekf::unitsCallback
                 //         Z, Z_other,
                 //         R0, R_other
                 //     );
-                }
+                // }
                 // else 
                 // {
                 unit_tracker.ekf_pekf->update(EKF_PEKF::Measure(best_armor_id,
