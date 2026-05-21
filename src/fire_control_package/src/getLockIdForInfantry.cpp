@@ -45,6 +45,7 @@ int FireControlNode::getLockIdForInfantry
     }
   };
 
+  /*
   // 如果英雄已经被追踪了，优先锁定英雄
   if (ls.tracked_units.at(label_2_index.at("One")).is_tracked ||
       ss.tracked_units.at(label_2_index.at("One")).is_tracked)
@@ -53,6 +54,7 @@ int FireControlNode::getLockIdForInfantry
     updateIdLockStamp();
     return now_lock_id;
   }
+  */
 
   // 如果已经锁定了敌方
   if (last_lock_id != -1)
