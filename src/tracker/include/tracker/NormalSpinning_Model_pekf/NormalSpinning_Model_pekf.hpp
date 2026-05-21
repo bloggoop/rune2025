@@ -66,6 +66,7 @@
 
 // AdaptiveEKF
 #include "tracker/NormalSpinning_Model_pekf/EKF_PEKF.hpp"
+#include "tracker/NormalSpinning_Model/EKF.hpp"
 
 namespace rm
 {
@@ -106,7 +107,8 @@ private:
         std::string        unit_type;
         std::string        armor_size;
         std::string        armor_label;
-        EKF_PEKFSharePtr    ekf_pekf;
+        EKFSharePtr        ekf;
+        EKF_PEKFSharePtr   ekf_pekf;
         double             last_yaw = 0;
         size_t             switch_count = 0;
         size_t             error_armor_count = 0;

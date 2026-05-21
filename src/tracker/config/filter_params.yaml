@@ -65,7 +65,11 @@
 
     normal_spinning_model_pekf_measurement_r_uv_at_1m: 70.0
     normal_spinning_model_pekf_measurement_r_uv_min: 30.0
-    
+
+    normal_spinning_model_pekf_measurement_sigma_r: 0.001
+    normal_spinning_model_pekf_measurement_sigma_theta: 0.00005
+    normal_spinning_model_pekf_measurement_sigma_phi: 0.0001
+    normal_spinning_model_pekf_measurement_sigma_alpha: 0.001
     #Windows optimization
     # normal_spinning_model_pekf_windows_size: 50
     # normal_spinning_model_pekf_min_samples: 10
