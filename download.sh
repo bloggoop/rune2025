@@ -12,5 +12,6 @@ rsync -azv \
     --exclude='install/' \
     --exclude='.git/' \
     --exclude='MvSdkLog/' \
+    --exclude='*.sh' \
     "pc${PC}@192.168.2.1${PC}:/home/pc${PC}/workspace/AutoAim" \
     ..
