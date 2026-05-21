@@ -15,3 +15,5 @@ float64 chi_square_0
 float64 chi_square_1
 float64 chi_square_2
 float64 chi_square_3
+
+SpinningState ekf_ss

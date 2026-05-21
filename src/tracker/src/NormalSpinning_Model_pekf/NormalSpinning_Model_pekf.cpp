@@ -576,6 +576,24 @@ void NormalSpinning_Model_pekf::unitsCallback
                     std::vector<int> possible_armor_ids = {0, 1, 2, 3};
 
                     unit_tracker.ekf->update(EKF::Measure(best_armor_id), Z);
+
+                    //debug
+                    {
+                        const auto& Xe = unit_tracker.ekf->Xe();
+                        debug_msg_.ekf_ss.center_x  = Xe[EKF::Predict::X];
+                        debug_msg_.ekf_ss.center_dx = Xe[EKF::Predict::dX];
+                        debug_msg_.ekf_ss.center_y  = Xe[EKF::Predict::Y];
+                        debug_msg_.ekf_ss.center_dy = Xe[EKF::Predict::dY];
+                        debug_msg_.ekf_ss.center_z  = Xe[EKF::Predict::Z];
+                        debug_msg_.ekf_ss.center_dz = Xe[EKF::Predict::dZ];
+                        debug_msg_.ekf_ss.z1        = Xe[EKF::Predict::Z];
+                        debug_msg_.ekf_ss.z2        = Xe[EKF::Predict::Z] + Xe[EKF::Predict::pZ];
+                        debug_msg_.ekf_ss.pz        = Xe[EKF::Predict::pZ];
+                        debug_msg_.ekf_ss.theta = std_rad(Xe[EKF::Predict::ALPHA]);
+                        debug_msg_.ekf_ss.dtheta = Xe[EKF::Predict::dALPHA];
+                        debug_msg_.ekf_ss.r1 = Xe[EKF::Predict::R1];
+                        debug_msg_.ekf_ss.r2 = Xe[EKF::Predict::R2];
+                    }
                 }
 
 
