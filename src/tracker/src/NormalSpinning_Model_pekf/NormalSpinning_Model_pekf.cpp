@@ -710,22 +710,22 @@ void NormalSpinning_Model_pekf::unitsCallback
                 const double unit_r1 = unit_tracker.ekf_pekf->Xe()[EKF_PEKF::Predict::R1];
                 const double unit_r2 = unit_tracker.ekf_pekf->Xe()[EKF_PEKF::Predict::R2];
 
-                if (unit_r1 < 0.0675 || unit_r2 < 0.0675)
-                {
-                    EKF_PEKF::VectorX Xe_protected_full = unit_tracker.ekf_pekf->Xe();
-                    if (unit_r1 < 0.0675)
-                    {
-                        Xe_protected_full[EKF_PEKF::Predict::R1] = r_protected;
-                        RCLCPP_WARN(this->get_logger(), "Unit r1 is too small(%lf), protect.", unit_r1);
-                    }
-                    if (unit_r2 < 0.0675)
-                    {
-                        Xe_protected_full[EKF_PEKF::Predict::R2] = r_protected;
-                        RCLCPP_WARN(this->get_logger(), "Unit r2 is too small(%lf), protect.", unit_r2);
-                    }
+                // if (unit_r1 < 0.0675 || unit_r2 < 0.0675)
+                // {
+                //     EKF_PEKF::VectorX Xe_protected_full = unit_tracker.ekf_pekf->Xe();
+                //     if (unit_r1 < 0.0675)
+                //     {
+                //         Xe_protected_full[EKF_PEKF::Predict::R1] = r_protected;
+                //         RCLCPP_WARN(this->get_logger(), "Unit r1 is too small(%lf), protect.", unit_r1);
+                //     }
+                //     if (unit_r2 < 0.0675)
+                //     {
+                //         Xe_protected_full[EKF_PEKF::Predict::R2] = r_protected;
+                //         RCLCPP_WARN(this->get_logger(), "Unit r2 is too small(%lf), protect.", unit_r2);
+                //     }
 
-                    unit_tracker.ekf_pekf->updateVirtual(Xe_protected_full);
-                }
+                //     unit_tracker.ekf_pekf->updateVirtual(Xe_protected_full);
+                // }
             }
 
         }

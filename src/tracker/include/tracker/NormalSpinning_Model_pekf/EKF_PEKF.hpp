@@ -166,7 +166,7 @@ public:
         T R = (pair_id_) ? x0[Predict::R2] : x0[Predict::R1];
         T armor_pz = (pair_id_) ? x0[Predict::pZ] : T(0);
         T total_yaw = std_rad(x0[Predict::ALPHA] + T(armor_id_) * T(M_PI_2));
-        //TODO: Need check the std_rad
+        
         T sin_total_yaw = ceres::sin(total_yaw);
         T cos_total_yaw = ceres::cos(total_yaw);
 
@@ -606,8 +606,12 @@ public:
       //   J(x) = ||x - Xp||^2_{P^-1} + ||Z - h(x)||^2_{R^-1}
 
       VectorZ innovation = after_process_Z - Zp_i;
-      VectorX Xi_new = Xp_ + K_i * (innovation + H_i * (Xi - Xp_));
-
+      VectorX delta_X;
+      delta_X = Xi - Xp_;
+      delta_X[Predict::ALPHA] = std_rad(Xi[Predict::ALPHA] - Xp_[Predict::ALPHA]);
+      VectorX Xi_new = Xp_ + K_i * (innovation + H_i * delta_X);
+      // Xi_new[Predict::R1] = std::max(Xi_new[Predict::R1], 0.075); 
+      // Xi_new[Predict::R2] = std::max(Xi_new[Predict::R2], 0.075); 
       double delta_norm = (Xi_new - Xi).norm();
       Xi = Xi_new;
       
