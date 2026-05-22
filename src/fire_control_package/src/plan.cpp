@@ -299,7 +299,7 @@ void FireControlNode::updateTargetFromSpinningModel_Plan(FireControlNode::SpinRe
 }
 
 
-FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip, size_t armor_count = 4)
+FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& plan_stamp, const autoaim_sys_interfaces::msg::SpinningState& plan_state, int use_skip, size_t armor_count)
 {
   double bullet_flight_time = 0;
   {  // 粗预测
@@ -340,9 +340,9 @@ FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& pla
       );
     }
   }
-
+  std::array<ArmorInfo, 4> armors_info{};
+  if (armor_count == 4)
   { // 选择装甲板, 用限制射击角度死限制
-    std::array<ArmorInfo, 4> armors_info{};
     // auto start = std::chrono::high_resolution_clock::now();
 
     for (size_t armor_id = 0; armor_id <= 3; ++armor_id)
@@ -419,6 +419,92 @@ FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& pla
         }
       }
     }
+  } 
+  else if (armor_count == 3)
+  {
+    for (size_t armor_id = 0; armor_id <= 2; ++armor_id)
+    {
+      auto& ainfo = armors_info.at(armor_id);
+      ainfo.armor_bullet_flight_time = bullet_flight_time;
+      ainfo.aim_pitch = 0;
+      ainfo.aim_yaw = 0;
+      ainfo.aim_yaw_dot = 0;
+      ainfo.armor_id = armor_id;
+      Eigen::Vector3d aim_position{}; // 瞄准的虚拟点
+      for (int step = 0; step < 2; ++step)
+      {
+        const double now_2_hit = ainfo.armor_bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time;
+        auto hs = updateSpinStatus(plan_state, now_2_hit);
+        
+        double r = hs.r1;
+        double z = [&](){
+          if (armor_id == 0) return hs.z1;
+          else if (armor_id == 1) return hs.z2;
+          else if (armor_id == 2) return hs.z3;
+        }();
+        double theta = std_rad(hs.theta - armor_id * 2 * M_PI / 3);
+
+        aim_position.x() = hs.center_x - r * cos(theta);
+        aim_position.y() = hs.center_y - r * sin(theta);
+        aim_position.z() = z;
+        const double horizontal_dist = std::sqrt(aim_position.x()*aim_position.x() + aim_position.y()*aim_position.y());
+        if (shoot_params_.is_new_or_old)
+        {
+          const auto target_p_1 = BulletSolveType::Point2D{ horizontal_dist, aim_position.z() };
+          auto calcresult_spin_1 = bullet_solve_ -> calcTheta(target_p_1);
+          if(not calcresult_spin_1)
+          {
+            ainfo.aim_pitch = bullet_solve_->bulletCompensation(
+              horizontal_dist, aim_position.z(), hs.center_dz, bullet_params.bullet_v, ainfo.armor_bullet_flight_time);
+          }
+          else
+          {
+            ainfo.aim_pitch = calcresult_spin_1->theta;
+            ainfo.armor_bullet_flight_time = calcresult_spin_1->bullet_flight_time.count();
+          }
+        }
+        else
+        {
+          ainfo.aim_pitch = bullet_solve_->bulletCompensation(
+            horizontal_dist, aim_position.z(), hs.center_dz, bullet_params.bullet_v, ainfo.armor_bullet_flight_time);
+        }
+      }
+      
+      ainfo.hit_state = updateSpinStatus(plan_state, ainfo.armor_bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time);
+      ainfo.hit_stamp = plan_stamp + rclcpp::Duration::from_seconds(ainfo.armor_bullet_flight_time + shoot_params_.shoot_delay_time + shoot_params_.serial_delay_time);
+      ainfo.aim_position = aim_position;
+      
+      ainfo.aim_yaw = std::atan2(aim_position.y(), aim_position.x());
+      { // calc yaw dot
+        double r = ainfo.hit_state.r1;
+        double z = [&](){
+          if (armor_id == 0) return ainfo.hit_state.z1;
+          else if (armor_id == 1) return ainfo.hit_state.z2;
+          else if (armor_id == 2) return ainfo.hit_state.z3;
+        }();
+        double theta = std_rad(ainfo.hit_state.theta - armor_id * 2 * M_PI / 3);
+
+        double x = aim_position.x();
+        double y = aim_position.y();
+        double denominator = x * x + y * y;
+        if (std::abs(x) > 1e-6 && std::abs(denominator) > 1e-6) 
+        {
+          ainfo.aim_yaw_dot = 
+            x * 
+            (
+            ( - y / x * (ainfo.hit_state.center_dx + r * std::sin(theta) * ainfo.hit_state.dtheta) )
+              + (ainfo.hit_state.center_dy - r * std::cos(theta) * ainfo.hit_state.dtheta)
+            ) / 
+            denominator;
+        } 
+        else 
+        {
+          RCLCPP_WARN(this->get_logger(), "Division by zero detected in solving_speed computation. Setting speed to 0.");
+          ainfo.aim_yaw_dot = 0;
+        }
+      }
+    }
+  }
 
 
     // auto end = std::chrono::high_resolution_clock::now();
@@ -449,10 +535,20 @@ FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& pla
           if (armor_id != 0) continue;
         }
       }
+      else if (armor_id == 3)
+      {
+        if (use_skip == 2)
+        {
+          if (armor_id != 0) continue;
+        }
+      }
 
       const auto& ainfo = armors_info.at(armor_id);
       const double center_aim_yaw = std::atan2(ainfo.hit_state.center_y, ainfo.hit_state.center_x);
-      double armor_angle = std_rad(armors_info.at(armor_id).hit_state.theta + armor_id * M_PI / 2);
+
+      double armor_angle = (armor_count == 4)? 
+        std_rad(armors_info.at(armor_id).hit_state.theta + armor_id * M_PI / 2) :
+        std_rad(armors_info.at(armor_id).hit_state.theta - armor_id * 2 * M_PI / 3);
       double diff_angle =  std_rad((M_PI - (armor_angle - center_aim_yaw))-M_PI);
 
       // RCLCPP_INFO(this->get_logger(), "time_offset_i: %d, armor_id: %lu, diff_angle: %lf", time_offset_i, armor_id, rad2deg(diff_angle));
@@ -474,10 +570,6 @@ FireControlNode::ArmorInfo FireControlNode::getArmorInfo(const rclcpp::Time& pla
     {
       select_ainfo.is_in_fire_range = 1;
     }
-
-   
     return select_ainfo;
-  }
 }
-
 } // namespace rm
